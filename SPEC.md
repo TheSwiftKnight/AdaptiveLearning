@@ -1,0 +1,368 @@
+# SPEC — Adaptive Learning Companion (Group 10)
+
+> 來源：`docs/Adaptive_Learning_Companion_Proposal_中文版.pdf`
+> 狀態：Draft v0.3（2026-11-10）。標記 **[TBD]** 的地方要等團隊（尤其是幼教系）確認。
+
+---
+
+## 1. 專案概述
+
+這是一個在**平板**上玩的網頁版圖片選擇遊戲（有 3 宮格和 9 宮格）。遊戲會用語音念出指令，例如「請找出紅色的圓形」，幼兒依照指令點選圖片。
+
+系統會記錄每一筆作答，然後：
+- 用機器學習預測幼兒在某一題答對的機率。
+- 用 IRT 估計幼兒在「依特徵辨識圖形」這項任務上的能力 θ。
+- 依照 θ 做**適性選題（Adaptive Testing）**。
+
+**核心研究問題**：和不依作答表現調整難度的測驗相比，ML-based Adaptive Testing 能不能更準、或用更少題目，估計出幼兒在特定任務上的能力？
+
+**明確不做的事（Non-goals）**
+- 不診斷整體認知發展，也不產生智力或正式發展評量分數。θ 只是「特定任務上的相對尺度」。
+- 不預先假設 ML 一定比固定策略好。這是小規模 Pilot Study，要報告效果大小和不確定性。
+- 沒有提示（Hint）機制。
+- 沒有登入／帳號系統。
+
+---
+
+## 2. 技術架構
+
+| 層 | 選擇 | 說明 |
+|---|---|---|
+| 裝置 | 平板瀏覽器 | 用 Chrome／Safari 開網頁即可，可以「加到主畫面」全螢幕執行 |
+| 前端 | Vite + TypeScript | 圖形（顏色／形狀／大小）用 **SVG 直接畫**，不需要圖片素材 |
+| Hosting | Firebase Hosting | 放前端程式、語音檔、題庫 JSON |
+| 資料庫 | **Firebase Realtime Database** | 用免費的 Spark 方案就夠：1 GB 儲存、每月 10 GB 下載，30 位孩子的資料用量遠低於上限 |
+| 驗證 | **不使用 Authentication** | 用資料庫的 security rules 限制「只能新增、不能讀取或修改」（見 §5.4） |
+| ML | Python（離線） | 匯出資料庫 JSON 後做分析和訓練 |
+
+> 不使用 Firebase Storage：新建的 Storage bucket 需要付費的 Blaze 方案。素材（音檔）直接放在 Hosting 就好。
+
+---
+
+## 3. 角色
+
+| 角色 | 職責 |
+|---|---|
+| 資工系 | 遊戲前後端、作答資料紀錄、資料清理、IRT 與預測模型、適性選題、實驗與統計分析 |
+| 幼教系 | 審查題目是否適齡、錄製或審核語音、招募幼兒並施測、設計參考測驗、解讀教育意義 |
+| 施測者 | 在現場操作平板：輸入 child ID 和月齡、選擇 Round 和條件、必要時作廢 session |
+| 幼兒 | 玩遊戲 |
+
+---
+
+## 4. 功能需求（Functional Requirements）
+
+### FR-1 前端：兩個版本
+- FR-1.1 **測試版**：給團隊成員測試平台。作答**完全不寫進資料庫**，只顯示在畫面上或印在 console。
+- FR-1.2 **正式版**：給施測使用，session 完成後才上傳資料（見 FR-4）。
+- FR-1.3 兩個版本用不同的網址或 build 區分，例如 `/test` 和 `/`，或用 `VITE_MODE=test|prod`。畫面上要明顯標示目前是哪個版本，避免施測時誤用測試版。
+
+### FR-2 遊戲流程
+1. **施測者設定畫面**：
+   - 第一次施測時，按「新孩子」，系統產生匿名 `child_id`，施測者在紙本對照表記下來。
+   - 再次施測時，輸入既有的 `child_id`。
+   - 另外輸入月齡，並選擇 Round 和條件。
+2. **操作教學畫面**：用動畫示範「聽語音 → 點圖片」，接著做第零關的練習題。
+3. **正式 10 題**（1 個 session = 10 題，不含第零關）。
+4. **結束畫面**：上傳資料，並顯示上傳成功或失敗。
+
+### FR-3 作答規則
+- FR-3.1 **每題只算第一次點擊**：點對就是答對，點錯就是答錯，兩種情況都直接換下一題。
+- FR-3.2 **語音播放時選項會鎖住**，播完才能點。反應時間從「第一次語音播完」開始算，到點擊為止。
+- FR-3.3 語音可以重播，重播次數記在 `audio_replays`。
+- FR-3.4 答對或答錯都給同樣的中性回饋，例如同一個轉場動畫，不讓孩子察覺自己答錯。
+- FR-3.5 **語音用預先錄好的音檔**，用音檔的 `ended` 事件當作反應時間的起點。不建議用瀏覽器內建的語音合成（Web Speech API）：不同平板的中文語音不一樣，而且「播完」事件在部分瀏覽器不可靠，會影響反應時間的準確度。
+
+### FR-4 資料上傳與作廢
+- FR-4.1 作答過程中，資料只暫存在前端（記憶體＋`localStorage`）。**10 題全部完成後，才把整個 session 一次上傳**到資料庫。
+- FR-4.2 **作廢**（孩子跑開等狀況）：
+  - 只給施測者用，要讓孩子不容易誤觸：在畫面左上角**長按 3 秒**才出現確認視窗，畫面上不顯示任何按鈕圖示。
+  - 確認後直接**丟棄暫存資料**，什麼都不上傳。
+  - 孩子沒做完就關掉網頁，資料同樣不會上傳。
+  - 因此資料庫裡只有完成的 session，不需要額外的狀態欄位。
+- FR-4.3 如果上傳失敗（例如沒網路），保留 `localStorage` 裡的資料，並在設定畫面顯示「有 N 筆待上傳」，讓施測者手動重送。
+- FR-4.4 作廢後重做時，盡量出**同一關卡、但這個孩子沒做過的題目**。
+
+### FR-5 關卡設計
+
+| 關卡 | 選項數 | 題型 | 例子 | `question_type` |
+|---|---|---|---|---|
+| 第零關 | 1 | 練習（只有一個選項，一定答對） | 點圓形 | `practice` |
+| 第一關 | 3 | 單一簡單特徵（顏色或大小） | 找紅色的 | `color` / `size` |
+| 第二關 | 3 | 單一困難特徵（形狀） | 找三角形 | `shape` |
+| 第三關 | 3 | 兩個特徵 | 找紅色的圓形 | `hybrid` |
+| 第四關 | 9 | 單一簡單特徵 | 找紅色的 | `color` / `size` |
+| 第五關 | 9 | 單一困難特徵 | 找三角形 | `shape` |
+| 第六關 | 9 | 兩個特徵 | 找紅色的圓形 | `hybrid` |
+
+- 第零關只用來教學和暖身，因為一定答對，**不進入 IRT 分析**。
+- 關卡其實是 **2（選項數 3／9）× 3（特徵：簡單／困難／兩個）** 的設計。分析時可以分別估計這兩個因素的效果（見 §6 任務 B）。
+- 「形狀比顏色難」是預設假設，Round 1 的資料要驗證這個順序。如果不成立，就調整關卡順序。
+
+### FR-6 題庫
+- FR-6.1 題庫用一份檔案維護：`content/question_bank.json`，放在 repo 裡，跟著前端一起 build 和部署。**不放進資料庫**，所以不需要同步腳本。
+- FR-6.2 題目和正解只改這份檔案。改動要開 PR，並經過幼教系確認。
+- FR-6.3 用 `npm run validate:bank` 檢查格式，CI 和 build 前都會自動跑。檢查項目：
+  - `item_id` 沒有重複
+  - `options` 的數量等於 `n_options`
+  - `correct_option_id` 存在，而且**只有正解符合** `target_features`
+  - 音檔存在
+- FR-6.4 題庫有 `bank_version`。Round 2 開始後**凍結**，不能再改。
+- FR-6.5 題量建議：第一到第六關每關至少 8–10 題，總共約 50–60 題。Round 1 和 Round 2 都從這個題庫抽題。
+
+### FR-7 Round 1：資料蒐集模式
+- FR-7.1 依預先排好的順序出題。每個 session 的 10 題涵蓋第一到第六關，每關至少 1 題。
+- FR-7.2 建議的排法：先做 3 宮格（第一到第三關），再做 9 宮格（第四到第六關），同一種宮格內的順序隨機。**[TBD]**
+- FR-7.3 安排幾題所有孩子都會做的**共同校準題（anchor）**，用來把不同孩子的難度尺度連在一起。
+- FR-7.4 **每位孩子在 Round 1 做 1 個 session**。目標招募 **140 名幼兒**，所以 140 × 10 = **約 1,400 筆作答**。實際數量以招募情況為準。
+- FR-7.5 每個孩子只做 10 題，題目分配要讓**每一題的作答數量差不多**：
+  - 以 60 題的題庫來算，每題平均約 20 筆作答，其中 anchor 題約 140 筆。
+  - 建議每個 session 放 2–3 題 anchor 題，其餘 7–8 題依關卡分層，從題庫中輪流分配（類似 balanced incomplete block design）。
+  - 寫成題目分配腳本，事先產生 140 份出題表，不要讓前端執行時才隨機抽題。
+
+### FR-8 Round 2：對照實驗模式
+- FR-8.0 **Round 2 招募另一批新的 140 名幼兒**，和 Round 1 的孩子不重疊。和原提案「同一批幼兒」不同。
+  - 好處一：沒有跨輪的練習效應。
+  - 好處二：Round 1 訓練好的模型可以在完全沒看過的孩子身上驗證（見 §7.1 外部驗證）。
+- FR-8.1 每位孩子做兩個 session：**A** 非適性（固定順序）和 **B** ML-based Adaptive，各 10 題。140 × 20 = **約 2,800 筆作答**。
+- FR-8.2 用 counterbalancing：隨機分成一半 A→B、一半 B→A，每組 70 人。
+- FR-8.3 兩個條件都從**同一個題庫抽題**，可以用 Round 1 用過的題目，因為是不同的孩子。同一個孩子在 A 和 B 之間不能出現重複題。
+- FR-8.4 每個條件都從相同的初始 θ（prior）開始，只用該條件裡已經作答的資料更新 θ。
+- FR-8.6 條件 A 的固定題組在 6 個關卡之間要平衡，而且所有 Round 2 孩子都做同一份題組。這樣才能拿來做 §7.1 的外部驗證，也能和條件 B 公平比較。
+- FR-8.5 模型和題目參數用 Round 1 結束時凍結的版本，並記錄 `model_version`。
+
+### FR-9 適性選題引擎（條件 B）
+- FR-9.1 流程：出題 → 記錄作答 → 更新 θ（用 EAP，並算出 SE）→ 預測候選題的答對率 → 選下一題 → 重複，共 10 題。
+- FR-9.2 選題規則：在這個孩子沒做過的題目中，選 **Fisher information 最大**的那題。因為有猜對的機率（見 §6 任務 B），資訊量最大的題目會比目前 θ 稍微難一點，不是剛好等於 θ。同一關卡有多題時，隨機挑一題。
+- FR-9.3 每一步的 θ、SE、所選題目和預測機率都要記錄下來。
+- FR-9.4 選題邏輯寫在前端（`web/src/adaptive/`，純函式），模型參數從凍結的 `models/item_params_vX.json` 讀取。
+
+---
+
+## 5. 資料設計
+
+### 5.1 題庫：`content/question_bank.json`
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `item_id` | string（唯一） | 題目代號，例如 `color_shape_003` |
+| `level` | int | 關卡 0–6 |
+| `question_type` | string | `practice` / `color` / `size` / `shape` / `hybrid` |
+| `prompt_text` | string | 實際念給孩子聽的指令，例如「請找出紅色的圓形」 |
+| `audio_ref` | string | 音檔路徑，例如 `audio/color_shape_003.mp3` |
+| `target_features` | object | 正解必須符合的條件，例如 `{"color":"red","shape":"circle"}` |
+| `options` | array | 所有選項。陣列順序就是畫面上的位置（0 起算） |
+| `options[].option_id` | string | 題內唯一，例如 `"A"` |
+| `options[].features` | object | 例如 `{"color":"red","shape":"circle","size":"large"}`，前端依此畫出 SVG |
+| `correct_option_id` | string | 正解的 `option_id` |
+| `n_options` | int | 1、3 或 9 |
+| `is_anchor` | bool | 是否為共同校準題 |
+
+> 選項位置固定寫在題庫裡，執行時**不隨機打亂**。這樣每個孩子看到的畫面一樣，比較好重現和分析。如果要避免正解老是出現在同一格，在出題時就安排好位置。
+
+### 5.2 Realtime Database 結構
+
+```
+/children/{child_id}
+    created_at: number            // ms, ServerValue.TIMESTAMP
+
+/sessions/{session_id}            // session 完成後一次寫入，之後不能修改
+    child_id: string
+    age_month: int
+    round: 1 | 2
+    condition: "R1" | "A" | "B"
+    order_in_round2: 1 | 2 | null
+    started_at: number            // ms epoch（遊戲開始時間）
+    ended_at: number
+    uploaded_at: number           // ServerValue.TIMESTAMP
+    bank_version: string
+    model_version: string | null
+    app_version: string
+    device: string                // userAgent 簡述
+    responses: {
+      "1": { ...response },       // key = seq_num
+      ...
+      "10": { ...response }
+    }
+```
+
+每一筆 `response`：
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `seq_num` | int | 這個 session 中的第幾題（1–10） |
+| `question_id` | string | 對應題庫的 `item_id` |
+| `question_difficulty` | int | 關卡 1–6 |
+| `question_type` | string | `color` / `size` / `shape` / `hybrid` |
+| `n_options` | int | 3 或 9 |
+| `selected_option` | int | 實際點的位置（0 起算） |
+| `selected_option_id` | string | 點到的 `option_id` |
+| `is_correct` | bool | 是否答對 |
+| `response_time` | float | **秒**，從第一次語音播完到點擊 |
+| `audio_replays` | int | 重播次數 |
+| `presented_at` | number | 題目出現的時間（ms epoch） |
+| `theta_before`, `se_before`, `p_predicted`, `theta_after`, `se_after` | float | 只有條件 B 才有 |
+
+### 5.3 分析用格式（一列 = 一次作答）
+- 匯出時把 session 的欄位（`child_id`、`age_month`、`round`、`condition`、`started_at`…）**複製到每一列 response**，變成一張平的表。
+- 每一列的欄位包含：`child_id`、`age_month`、`response_time`、`session_id`、`time_stamp`（= `started_at`）、`question_difficulty`、`is_correct`、`question_type`、`question_id`、`selected_option`、`seq_num`。
+- 匯出腳本：`ml/scripts/export_rtdb.py`。它用 Admin SDK 和 service account 讀取資料，金鑰**不進 git**。也可以從 Firebase Console 手動匯出 JSON。
+
+### 5.4 Security Rules（沒有 Authentication 的保護方式）
+因為沒有登入，任何拿到網址的人理論上都能寫入資料。所以 rules 只允許「新增」，並且檢查資料格式：
+
+```json
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "children": {
+      "$cid": {
+        ".write": "!data.exists()",
+        ".validate": "$cid.matches(/^[A-Z2-9]{6}$/) && newData.hasChildren(['created_at'])"
+      }
+    },
+    "sessions": {
+      "$sid": {
+        ".write": "!data.exists()",
+        ".validate": "newData.hasChildren(['child_id','age_month','round','condition','started_at','responses']) && newData.child('age_month').isNumber() && newData.child('age_month').val() >= 24 && newData.child('age_month').val() <= 96"
+      }
+    }
+  }
+}
+```
+
+- 不允許從前端讀取、覆寫或刪除，資料只能由 Admin SDK 匯出。
+- 這對 Pilot Study 足夠。如果之後要更安全，可以開 **Anonymous Auth**：孩子和施測者都不會看到登入畫面，但 rules 能限制寫入者，而且同樣免費。
+- `child_id` 由前端隨機產生 6 碼，不使用 0／O／1／I 這些容易看錯的字，例如 `K7F3QM`。施測者記在紙本對照表上，Round 2 時再輸入。**資料庫裡不放姓名**。
+
+### 5.5 Metric 決定事項
+- [x] 反應時間：從**第一次語音播完**開始算，單位是秒
+- [x] 答錯定義：第一次點擊就決定對錯，點錯直接換下一題
+- [x] 中途離開：用作廢功能丟棄，或不上傳（FR-4）
+- [x] 測試資料：測試版完全不寫入
+- [x] Round 1：每位孩子 1 個 session（10 題），目標 140 人，約 1,400 筆作答
+- [x] Round 2：另外招募 140 名新幼兒，每人做 A、B 各 1 個 session，約 2,800 筆作答
+- [ ] Round 1 每個 session 的出題排法 **[TBD]**
+- [ ] 參考測驗的資料格式（評估二要用）**[TBD]**
+
+---
+
+## 6. ML 問題定義
+
+### 任務 A：答對率預測
+預測 `P(is_correct | 作答歷史, 候選題目)`。
+
+| 模型 | 角色 |
+|---|---|
+| Baseline：每關的平均答對率 | 下限參考 |
+| Logistic Regression | 線性基準 |
+| IRT（見任務 B） | **主要方法**，也用來做能力估計和選題 |
+| Random Forest | 非線性比較 |
+| XGBoost | 非線性比較 |
+
+候選特徵：`age_month`、`n_options`、`question_type`、`level`、到目前為止的答對率、目前的 θ̂、最近 k 題的表現、平均 `response_time`、`seq_num`。
+**注意**：特徵只能用該題**之前**的作答，不能偷看未來。
+
+### 任務 B：能力估計（IRT，固定猜測參數）
+
+選擇題可以用猜的答對：3 宮格猜對的機率是 1/3，9 宮格是 1/9。標準的 Rasch 模型沒有考慮這點，對低能力的孩子會**系統性低估答對率**，校準圖也會因此偏掉。所以用固定猜測參數的版本：
+
+```
+P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（固定，不估計）
+```
+
+**難度 b 的參數化**，以下三種都試，用 §7.1 的指標比較：
+1. **因素式（LLTM）**：`b = β_grid[3 或 9] + β_feature[簡單／困難／兩個]`，參數最少，資料量小時最穩。
+2. **每關一個 b**：`b_level`，共 6 個參數。
+3. **階層式**：`b_item = b_level + ε_item`，其中 ε ~ N(0, σ²)，讓資料少的題目往該關卡的平均值縮。
+
+**估計方式**
+- Round 1：用全部作答資料估計 b 和 θ，建議用 Bayesian 方法（例如 PyMC 或 NumPyro）或 MML。
+- 線上（條件 B）：b 固定，θ 用 EAP 估計，prior 為 N(0, 1)。
+- 每個 b 都要回報不確定性（SE 或 posterior SD）。
+- 也要和「沒有猜測參數的標準 Rasch」比較，作為對照實驗。
+
+### 非 ML 基準
+- 固定選題（條件 A）
+- 規則式調難度：例如答對兩題升一關、答錯一題降一關（模擬比較用）
+
+---
+
+## 7. 評估（Evaluation）
+
+### 7.1 評估一：答對率預測（**目前優先**）
+
+**目的**：判斷模型預測「某個孩子在某個難度的題目上會答對的機率」準不準。
+
+**資料切分（避免資料洩漏）**
+- 用 **GroupKFold，以 `child_id` 分組**（建議 5-fold）：同一個孩子的資料不能同時出現在 train 和 test。
+- **新孩子情境（cold-start）**：test 的孩子先用前 k 題（k = 0、3、5）估 θ，再預測剩下的題目。對 k 畫一條學習曲線。k = 0 表示只用月齡和題目特徵來預測。
+- 140 位孩子做 5-fold，每個 fold 的 test 約有 28 位孩子、280 筆作答。
+- 題目參數 b 只能用 train fold 的資料估計。
+
+**指標**
+
+| 指標 | 說明 |
+|---|---|
+| Brier Score | 機率的平方誤差，越低越好 |
+| Log Loss | 對過度自信的錯誤懲罰較重 |
+| ROC-AUC | 鑑別力（排序對不對） |
+| ECE（Expected Calibration Error） | 校準的量化指標 |
+| Calibration slope／intercept | 判斷是過度自信還是不夠自信 |
+
+**Calibration graph（Reliability diagram）**
+- X 軸是預測機率，Y 軸是實際答對率，畫對角線 y = x 當作完美校準的參考。
+- Round 1 約 1,400 筆作答，建議用 **10 個等頻 bin（quantile bins）**，每個 bin 約 140 筆；如果再依關卡分組，每組改用 5 個 bin，每個點附上 **95% 信賴區間**（Wilson 或 bootstrap），下方再加一張預測機率分佈的直方圖。
+- 每個模型各畫一張，再疊一張比較圖。
+- **依關卡分組**：每一關各畫一張「預測答對率 vs 實際答對率」的圖，直接回答「在特定難度下準不準」。
+- 必要時可以比較 Platt／isotonic 校準前後的差異。校準器只能在 train fold 內 fit。
+
+**報告方式**：每個指標都報 fold 平均 ± 標準差，或 bootstrap 95% CI（以孩子為單位重抽樣）。
+
+**外部驗證（Round 2 資料）**
+- 把只用 Round 1 訓練、已經凍結的模型，拿去預測 Round 2 新孩子在**條件 A** 的作答（約 1,400 筆），再算一次上面所有指標和校準圖。
+- 這是最乾淨的測試：孩子沒看過、時間點也不同，可以看出模型能不能推廣到新的一批孩子。
+- 條件 B 的題目是依照模型選的，預測答對率會集中在中間，校準圖只能當作參考，不能和條件 A 直接比較。
+
+### 7.2 評估二：能力估計效度
+- 幼教系設計或審查一份獨立的參考測驗。
+- 比較條件 A 和 B 估出來的 θ 跟參考測驗表現的 Pearson／Spearman 相關、排序一致性（Kendall τ），以及 SE(θ)。
+- 參考測驗**不是**真實能力的絕對標準。**如果拿不到參考測驗，這部分結論要降級為探索性分析。**
+
+### 7.3 評估三：適性測驗效率
+- 在相同題數預算下，比較兩個條件在第 n 題（n = 3、5、7、10）時的效度和 SE(θ)。
+- 如果有明確可達成的精度門檻 τ，再比較兩個條件達標所需的題數。
+- 可以先用 Round 1 的參數做**模擬**（simulated CAT），預估 Round 2 的效果。
+
+---
+
+## 8. 非功能需求
+
+- **隱私與倫理**：資料庫只存匿名 `child_id` 和月齡。姓名和 ID 的對照表由幼教系用紙本保管，**不上傳**。要取得家長知情同意，以及幼兒適當的參與同意。
+- **資料完整性**：只上傳完成的 session，寫入後不能修改。上傳失敗要保留在本機，可以重送。
+- **可重現性**：題庫、模型、前端都要有版本號，記錄在每個 session 上。分析用固定的 random seed。
+- **成本**：全程只用 Firebase 免費的 Spark 方案（Hosting＋Realtime Database）。
+
+---
+
+## 9. 預期成果（Deliverables）
+
+1. 答對率預測模型，以及和基準模型的比較（含校準圖）。
+2. 估計關卡難度和幼兒特定任務能力的 IRT 模型。
+3. 有適性選題功能的平板遊戲原型。
+4. 適性 vs 非適性測驗在效度與效率上的實驗報告（含效果量與不確定性）。
+
+---
+
+## 10. 風險與限制
+
+- **每位孩子的題數少**：Round 1 每人只有 10 題，所以每個孩子的 θ 估計不確定性很大，但 140 人加起來足夠估計題目難度。要分開報告「題目參數」和「個人 θ」的不確定性。
+- **招募不足**：如果實際人數遠少於 140 人，改用因素式（LLTM）或關卡層級的難度參數，不要估每一題的難度。
+- **年齡範圍廣**：140 人的月齡差距可能很大。要檢查同一題對不同年齡的孩子難度是否一致（DIF 分析），也可以把 `age_month` 加進 θ 的 prior。
+- **適性選題的空間有限**：10 題、6 個關卡的情況下，適性選題能調整的範圍不大，效率差異可能很小，要誠實報告。
+- **練習效應**：兩輪是不同的孩子，所以沒有跨輪的練習效應；但 Round 2 每個孩子要連續做 A 和 B → 用 counterbalancing、兩個條件不出重複題，並在分析時檢查順序效應。
+- **兩批孩子不一樣**：如果 Round 2 孩子的年齡分佈和 Round 1 差很多，外部驗證的結果可能變差 → 要比較兩批孩子的月齡分佈。
+- **沒有 Authentication**：任何人都能寫入資料 → 用 rules 限制只能新增並驗證格式，分析前再檢查有沒有異常 session。
+- **關卡順序假設**：如果 Round 1 的資料顯示預設的關卡順序和實際答對率不一致，要回報給幼教系，在 Round 2 前調整。
+- 單一遊戲任務只能支持特定技能的估計。
