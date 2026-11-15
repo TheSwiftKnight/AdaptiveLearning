@@ -1,0 +1,3828 @@
+{
+  "bank_version": "prototype-0.2.0",
+  "items": [
+    {
+      "item_id": "practice_01",
+      "level": 0,
+      "question_type": "practice",
+      "prompt_text": "請點一下圓形",
+      "audio_ref": "audio/practice.mp3",
+      "target_features": {
+        "shape": "circle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "shape": "circle",
+            "color": "blue",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 1,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level1_01",
+      "level": 1,
+      "question_type": "color",
+      "prompt_text": "請找出藍色的圖形",
+      "audio_ref": "audio/blue.mp3",
+      "target_features": {
+        "color": "blue"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 3,
+      "is_anchor": true
+    },
+    {
+      "item_id": "level1_02",
+      "level": 1,
+      "question_type": "size",
+      "prompt_text": "請找出大的圖形",
+      "audio_ref": "audio/large.mp3",
+      "target_features": {
+        "size": "large"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level1_03",
+      "level": 1,
+      "question_type": "color",
+      "prompt_text": "請找出黃色的圖形",
+      "audio_ref": "audio/yellow.mp3",
+      "target_features": {
+        "color": "yellow"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level1_04",
+      "level": 1,
+      "question_type": "size",
+      "prompt_text": "請找出小的圖形",
+      "audio_ref": "audio/small.mp3",
+      "target_features": {
+        "size": "small"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level1_05",
+      "level": 1,
+      "question_type": "color",
+      "prompt_text": "請找出綠色的圖形",
+      "audio_ref": "audio/green.mp3",
+      "target_features": {
+        "color": "green"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level1_06",
+      "level": 1,
+      "question_type": "size",
+      "prompt_text": "請找出大的圖形",
+      "audio_ref": "audio/large.mp3",
+      "target_features": {
+        "size": "large"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level1_07",
+      "level": 1,
+      "question_type": "color",
+      "prompt_text": "請找出紅色的圖形",
+      "audio_ref": "audio/red.mp3",
+      "target_features": {
+        "color": "red"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level1_08",
+      "level": 1,
+      "question_type": "size",
+      "prompt_text": "請找出小的圖形",
+      "audio_ref": "audio/small.mp3",
+      "target_features": {
+        "size": "small"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level1_09",
+      "level": 1,
+      "question_type": "color",
+      "prompt_text": "請找出藍色的圖形",
+      "audio_ref": "audio/blue.mp3",
+      "target_features": {
+        "color": "blue"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level1_10",
+      "level": 1,
+      "question_type": "size",
+      "prompt_text": "請找出大的圖形",
+      "audio_ref": "audio/large.mp3",
+      "target_features": {
+        "size": "large"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level2_01",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "請找出正方形",
+      "audio_ref": "audio/square.mp3",
+      "target_features": {
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level2_02",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "請找出菱形",
+      "audio_ref": "audio/diamond.mp3",
+      "target_features": {
+        "shape": "diamond"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level2_03",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "請找出圓形",
+      "audio_ref": "audio/circle.mp3",
+      "target_features": {
+        "shape": "circle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level2_04",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "請找出三角形",
+      "audio_ref": "audio/triangle.mp3",
+      "target_features": {
+        "shape": "triangle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level2_05",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "請找出正方形",
+      "audio_ref": "audio/square.mp3",
+      "target_features": {
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level2_06",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "請找出菱形",
+      "audio_ref": "audio/diamond.mp3",
+      "target_features": {
+        "shape": "diamond"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level2_07",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "請找出圓形",
+      "audio_ref": "audio/circle.mp3",
+      "target_features": {
+        "shape": "circle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level2_08",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "請找出三角形",
+      "audio_ref": "audio/triangle.mp3",
+      "target_features": {
+        "shape": "triangle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "diamond",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level2_09",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "請找出正方形",
+      "audio_ref": "audio/square.mp3",
+      "target_features": {
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level2_10",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "請找出菱形",
+      "audio_ref": "audio/diamond.mp3",
+      "target_features": {
+        "shape": "diamond"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level3_01",
+      "level": 3,
+      "question_type": "hybrid",
+      "prompt_text": "請找出綠色的菱形",
+      "audio_ref": "audio/green-diamond.mp3",
+      "target_features": {
+        "color": "green",
+        "shape": "diamond"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level3_02",
+      "level": 3,
+      "question_type": "hybrid",
+      "prompt_text": "請找出綠色的圓形",
+      "audio_ref": "audio/green-circle.mp3",
+      "target_features": {
+        "color": "green",
+        "shape": "circle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level3_03",
+      "level": 3,
+      "question_type": "hybrid",
+      "prompt_text": "請找出綠色的三角形",
+      "audio_ref": "audio/green-triangle.mp3",
+      "target_features": {
+        "color": "green",
+        "shape": "triangle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level3_04",
+      "level": 3,
+      "question_type": "hybrid",
+      "prompt_text": "請找出綠色的正方形",
+      "audio_ref": "audio/green-square.mp3",
+      "target_features": {
+        "color": "green",
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level3_05",
+      "level": 3,
+      "question_type": "hybrid",
+      "prompt_text": "請找出紅色的菱形",
+      "audio_ref": "audio/red-diamond.mp3",
+      "target_features": {
+        "color": "red",
+        "shape": "diamond"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level3_06",
+      "level": 3,
+      "question_type": "hybrid",
+      "prompt_text": "請找出紅色的圓形",
+      "audio_ref": "audio/red-circle.mp3",
+      "target_features": {
+        "color": "red",
+        "shape": "circle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level3_07",
+      "level": 3,
+      "question_type": "hybrid",
+      "prompt_text": "請找出紅色的三角形",
+      "audio_ref": "audio/red-triangle.mp3",
+      "target_features": {
+        "color": "red",
+        "shape": "triangle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level3_08",
+      "level": 3,
+      "question_type": "hybrid",
+      "prompt_text": "請找出紅色的正方形",
+      "audio_ref": "audio/red-square.mp3",
+      "target_features": {
+        "color": "red",
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level3_09",
+      "level": 3,
+      "question_type": "hybrid",
+      "prompt_text": "請找出藍色的菱形",
+      "audio_ref": "audio/blue-diamond.mp3",
+      "target_features": {
+        "color": "blue",
+        "shape": "diamond"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level3_10",
+      "level": 3,
+      "question_type": "hybrid",
+      "prompt_text": "請找出藍色的圓形",
+      "audio_ref": "audio/blue-circle.mp3",
+      "target_features": {
+        "color": "blue",
+        "shape": "circle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 3,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level4_01",
+      "level": 4,
+      "question_type": "color",
+      "prompt_text": "請找出紅色的圖形",
+      "audio_ref": "audio/red.mp3",
+      "target_features": {
+        "color": "red"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "yellow",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "fish",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "E",
+      "n_options": 9,
+      "is_anchor": true
+    },
+    {
+      "item_id": "level4_02",
+      "level": 4,
+      "question_type": "size",
+      "prompt_text": "請找出小的圖形",
+      "audio_ref": "audio/small.mp3",
+      "target_features": {
+        "size": "small"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "F",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level4_03",
+      "level": 4,
+      "question_type": "color",
+      "prompt_text": "請找出藍色的圖形",
+      "audio_ref": "audio/blue.mp3",
+      "target_features": {
+        "color": "blue"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "fish",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "G",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level4_04",
+      "level": 4,
+      "question_type": "size",
+      "prompt_text": "請找出大的圖形",
+      "audio_ref": "audio/large.mp3",
+      "target_features": {
+        "size": "large"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "green",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "H",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level4_05",
+      "level": 4,
+      "question_type": "color",
+      "prompt_text": "請找出黃色的圖形",
+      "audio_ref": "audio/yellow.mp3",
+      "target_features": {
+        "color": "yellow"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "fish",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "fish",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "fish",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "I",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level4_06",
+      "level": 4,
+      "question_type": "size",
+      "prompt_text": "請找出小的圖形",
+      "audio_ref": "audio/small.mp3",
+      "target_features": {
+        "size": "small"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level4_07",
+      "level": 4,
+      "question_type": "color",
+      "prompt_text": "請找出綠色的圖形",
+      "audio_ref": "audio/green.mp3",
+      "target_features": {
+        "color": "green"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "fish",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level4_08",
+      "level": 4,
+      "question_type": "size",
+      "prompt_text": "請找出大的圖形",
+      "audio_ref": "audio/large.mp3",
+      "target_features": {
+        "size": "large"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level4_09",
+      "level": 4,
+      "question_type": "color",
+      "prompt_text": "請找出紅色的圖形",
+      "audio_ref": "audio/red.mp3",
+      "target_features": {
+        "color": "red"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "fish",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "D",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level4_10",
+      "level": 4,
+      "question_type": "size",
+      "prompt_text": "請找出小的圖形",
+      "audio_ref": "audio/small.mp3",
+      "target_features": {
+        "size": "small"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "umbrella",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "E",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level5_01",
+      "level": 5,
+      "question_type": "shape",
+      "prompt_text": "請找出三角形",
+      "audio_ref": "audio/triangle.mp3",
+      "target_features": {
+        "shape": "triangle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "F",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level5_02",
+      "level": 5,
+      "question_type": "shape",
+      "prompt_text": "請找出正方形",
+      "audio_ref": "audio/square.mp3",
+      "target_features": {
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "G",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level5_03",
+      "level": 5,
+      "question_type": "shape",
+      "prompt_text": "請找出菱形",
+      "audio_ref": "audio/diamond.mp3",
+      "target_features": {
+        "shape": "diamond"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "H",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level5_04",
+      "level": 5,
+      "question_type": "shape",
+      "prompt_text": "請找出圓形",
+      "audio_ref": "audio/circle.mp3",
+      "target_features": {
+        "shape": "circle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "I",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level5_05",
+      "level": 5,
+      "question_type": "shape",
+      "prompt_text": "請找出三角形",
+      "audio_ref": "audio/triangle.mp3",
+      "target_features": {
+        "shape": "triangle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level5_06",
+      "level": 5,
+      "question_type": "shape",
+      "prompt_text": "請找出正方形",
+      "audio_ref": "audio/square.mp3",
+      "target_features": {
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level5_07",
+      "level": 5,
+      "question_type": "shape",
+      "prompt_text": "請找出菱形",
+      "audio_ref": "audio/diamond.mp3",
+      "target_features": {
+        "shape": "diamond"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level5_08",
+      "level": 5,
+      "question_type": "shape",
+      "prompt_text": "請找出圓形",
+      "audio_ref": "audio/circle.mp3",
+      "target_features": {
+        "shape": "circle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "D",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level5_09",
+      "level": 5,
+      "question_type": "shape",
+      "prompt_text": "請找出三角形",
+      "audio_ref": "audio/triangle.mp3",
+      "target_features": {
+        "shape": "triangle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "E",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level5_10",
+      "level": 5,
+      "question_type": "shape",
+      "prompt_text": "請找出正方形",
+      "audio_ref": "audio/square.mp3",
+      "target_features": {
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "F",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level6_01",
+      "level": 6,
+      "question_type": "hybrid",
+      "prompt_text": "請找出黃色的正方形",
+      "audio_ref": "audio/yellow-square.mp3",
+      "target_features": {
+        "color": "yellow",
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "G",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level6_02",
+      "level": 6,
+      "question_type": "hybrid",
+      "prompt_text": "請找出黃色的菱形",
+      "audio_ref": "audio/yellow-diamond.mp3",
+      "target_features": {
+        "color": "yellow",
+        "shape": "diamond"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "diamond",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "H",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level6_03",
+      "level": 6,
+      "question_type": "hybrid",
+      "prompt_text": "請找出黃色的圓形",
+      "audio_ref": "audio/yellow-circle.mp3",
+      "target_features": {
+        "color": "yellow",
+        "shape": "circle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "I",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level6_04",
+      "level": 6,
+      "question_type": "hybrid",
+      "prompt_text": "請找出黃色的三角形",
+      "audio_ref": "audio/yellow-triangle.mp3",
+      "target_features": {
+        "color": "yellow",
+        "shape": "triangle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "green",
+            "shape": "diamond",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level6_05",
+      "level": 6,
+      "question_type": "hybrid",
+      "prompt_text": "請找出綠色的正方形",
+      "audio_ref": "audio/green-square.mp3",
+      "target_features": {
+        "color": "green",
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level6_06",
+      "level": 6,
+      "question_type": "hybrid",
+      "prompt_text": "請找出綠色的菱形",
+      "audio_ref": "audio/green-diamond.mp3",
+      "target_features": {
+        "color": "green",
+        "shape": "diamond"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level6_07",
+      "level": 6,
+      "question_type": "hybrid",
+      "prompt_text": "請找出綠色的圓形",
+      "audio_ref": "audio/green-circle.mp3",
+      "target_features": {
+        "color": "green",
+        "shape": "circle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "D",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level6_08",
+      "level": 6,
+      "question_type": "hybrid",
+      "prompt_text": "請找出綠色的三角形",
+      "audio_ref": "audio/green-triangle.mp3",
+      "target_features": {
+        "color": "green",
+        "shape": "triangle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "E",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level6_09",
+      "level": 6,
+      "question_type": "hybrid",
+      "prompt_text": "請找出紅色的正方形",
+      "audio_ref": "audio/red-square.mp3",
+      "target_features": {
+        "color": "red",
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "F",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "level6_10",
+      "level": 6,
+      "question_type": "hybrid",
+      "prompt_text": "請找出紅色的菱形",
+      "audio_ref": "audio/red-diamond.mp3",
+      "target_features": {
+        "color": "red",
+        "shape": "diamond"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "diamond",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "diamond",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "G",
+      "n_options": 9,
+      "is_anchor": false
+    }
+  ]
+}
