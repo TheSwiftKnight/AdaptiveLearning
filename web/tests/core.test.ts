@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { estimateAbility, information, probability, selectMostInformative } from '../src/adaptive/irt.ts'
+import { createLocalStore, type ChildProgress } from '../src/session/local.ts'
+import { adaptivePool, fixedPlan, nextCondition } from '../src/setup/plans.ts'
+import type { CompletedSession, Item } from '../src/types/index.ts'
+
+function memoryStorage() {
+  const values = new Map<string, string>()
+  return {
+    get length() { return values.size },
+    key: (index: number) => [...values.keys()][index] ?? null,
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value) },
+    removeItem: (key: string) => { values.delete(key) },
+  }
+}
+
+test('EAP matches the Python reference for 3- and 9-option items', () => {
+  const observations = Array.from({ length: 10 }, (_, index) => ({
+    difficulty: index / 3 - 1.5,
+    optionCount: index % 2 === 0 ? 3 : 9,
+    correct: index % 3 !== 0,
+  }))
+  const histories = [[], observations.slice(0, 1), observations.slice(0, 3), observations]
+  const expected = JSON.parse(execFileSync('python3', ['tests/irt-reference.py'], {
+    input: JSON.stringify(histories),
+    encoding: 'utf8',
+  }))
+  for (const [index, history] of histories.entries()) {
+    const { theta, se } = estimateAbility(history)
+    assert.ok(Math.abs(theta - expected[index].theta) < 1e-6)
+    assert.ok(Math.abs(se - expected[index].se) < 1e-6)
+  }
+})
+
+test('candidate selection maximizes Fisher information using the fixed guess rate', () => {
+  const options = [
+    { difficulty: -2, optionCount: 3 },
+    { difficulty: 0.2, optionCount: 9 },
+    { difficulty: 3, optionCount: 9 },
+  ]
+  assert.equal(probability(-100, options[0]), 1 / 3)
+  assert.equal(probability(-100, options[1]), 1 / 9)
+  const selected = selectMostInformative(0, options, () => 0)!
+  assert.equal(information(0, selected), Math.max(...options.map((item) => information(0, item))))
+})
+
+test('testing keeps responses out of storage, and preview retries complete sessions once', async () => {
+  const storage = memoryStorage()
+  const tabStorage = memoryStorage()
+  const preview = createLocalStore(false, storage, tabStorage)
+  const testing = createLocalStore(true, storage, tabStorage)
+  const session: CompletedSession = JSON.parse(readFileSync(
+    new URL('../../data/synthetic/completed_session.json', import.meta.url), 'utf8',
+  ))
+
+  testing.saveDraft('example', session)
+  testing.enqueue('example', session)
+  await testing.upload('example', true)
+  assert.equal(storage.length, 0)
+
+  preview.saveDraft('example', session)
+  assert.equal(storage.length, 1)
+  assert.throws(() => preview.enqueue('example', { ...session, responses: {} }))
+  assert.deepEqual(preview.pendingIds(), [])
+  preview.enqueue('example', session)
+  preview.clearDraft()
+  assert.deepEqual(preview.pendingIds(), ['example'])
+  await assert.rejects(preview.upload('example', true))
+  assert.deepEqual(preview.pendingIds(), ['example'])
+  await Promise.all([preview.upload('example', false), preview.upload('example', false)])
+  assert.deepEqual(preview.pendingIds(), [])
+  assert.equal(storage.length, 1)
+  assert.ok(storage.key(0)?.endsWith('receipt:example'))
+})
+
+test('local assignment is separated by mode and round', () => {
+  const storage = memoryStorage()
+  const tab = memoryStorage()
+  const store = createLocalStore(false, storage, tab)
+  const progress: ChildProgress = { round: 2, assignment: 0, seen: [], completed: [] }
+  store.saveChild('K7F3QM', progress)
+  assert.equal(store.nextAssignment(2), 1)
+  assert.equal(store.nextAssignment(1), 0)
+  assert.equal(createLocalStore(true, storage, tab).nextAssignment(2), 0)
+})
+
+test('Round 2 honors the chosen order, and B cannot consume the fixed A questions', () => {
+  const { items }: { items: Item[] } = JSON.parse(readFileSync(
+    new URL('../../content/question_bank.json', import.meta.url), 'utf8',
+  ))
+  const aFirst: ChildProgress = { round: 2, assignment: 1, firstCondition: 'A', seen: [], completed: [] }
+  const bFirst: ChildProgress = { round: 2, assignment: 0, firstCondition: 'B', seen: [], completed: [] }
+  assert.equal(nextCondition(aFirst), 'A')
+  assert.equal(nextCondition(bFirst), 'B')
+  const plan = fixedPlan(items, aFirst, 'A')
+  assert.deepEqual(fixedPlan(items, bFirst, 'A'), plan)
+  const pool = adaptivePool(items, bFirst)
+  assert.ok(pool.length >= 10 && pool.every((item) => item.level > 0 && !plan.includes(item)))
+  bFirst.seen = pool.slice(0, 10).map((item) => item.item_id)
+  bFirst.completed = ['B']
+  assert.equal(nextCondition(bFirst), 'A')
+  assert.deepEqual(fixedPlan(items, bFirst, 'A'), plan)
+  aFirst.seen = [plan[0].item_id]
+  const retry = fixedPlan(items, aFirst, 'A')
+  assert.equal(retry[0].level, plan[0].level)
+  assert.notEqual(retry[0].item_id, plan[0].item_id)
+  assert.equal(new Set(retry).size, 10)
+})

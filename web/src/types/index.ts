@@ -1,0 +1,68 @@
+export const geometricShapes = ['circle', 'square', 'triangle', 'diamond'] as const
+export const everydayShapes = ['rabbit', 'watering_can', 'fish', 'umbrella'] as const
+
+export interface Features {
+  color: 'red' | 'blue' | 'yellow' | 'green'
+  shape: typeof geometricShapes[number] | typeof everydayShapes[number]
+  size: 'small' | 'medium' | 'large'
+}
+
+export interface Option {
+  option_id: string
+  features: Features
+}
+
+export interface Item {
+  item_id: string
+  level: number
+  question_type: 'practice' | 'color' | 'size' | 'shape' | 'hybrid'
+  prompt_text: string
+  audio_ref: string
+  target_features: Partial<Features>
+  options: Option[]
+  correct_option_id: string
+  n_options: number
+  is_anchor: boolean
+}
+
+export type Condition = 'R1' | 'A' | 'B'
+
+export interface Setup {
+  child_id: string
+  age_month: number
+  round: 1 | 2
+  condition: Condition
+  order_in_round2: 1 | 2 | null
+}
+
+export interface Response {
+  seq_num: number
+  question_id: string
+  question_difficulty: number
+  question_type: Exclude<Item['question_type'], 'practice'>
+  n_options: number
+  selected_option: number
+  selected_option_id: string
+  is_correct: boolean
+  response_time: number
+  audio_replays: number
+  presented_at: number
+  theta_before?: number
+  se_before?: number
+  p_predicted?: number
+  theta_after?: number
+  se_after?: number
+}
+
+export interface SessionDraft extends Setup {
+  started_at: number
+  bank_version: string
+  model_version: string | null
+  app_version: string
+  device: string
+  responses: Record<string, Response>
+}
+
+export interface CompletedSession extends SessionDraft {
+  ended_at: number
+}
