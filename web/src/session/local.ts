@@ -11,7 +11,21 @@ export interface ChildProgress {
   completed: Condition[]
 }
 
-export function createLocalStore(testing: boolean, storage: LocalStorage, tabStorage: LocalStorage) {
+/** 上傳函式的型別，可在測試時注入替代實作。 */
+export type Uploader = (id: string, session: CompletedSession) => Promise<{ uploadedAt: number }>
+
+/** 預設上傳實作：呼叫真實的 Firebase。 */
+const firebaseUploader: Uploader = async (id, session) => {
+  await ensureChild(session.child_id, false)
+  return uploadSession(id, session, false)
+}
+
+export function createLocalStore(
+  testing: boolean,
+  storage: LocalStorage,
+  tabStorage: LocalStorage,
+  uploader: Uploader = firebaseUploader,
+) {
   const prefix = `shape-hunt:v1:${testing ? 'test' : 'preview'}:`
   const key = (name: string) => prefix + name
   const keys = (name: string) => Array.from({ length: storage.length }, (_, index) => storage.key(index))
@@ -57,10 +71,7 @@ export function createLocalStore(testing: boolean, storage: LocalStorage, tabSto
         storage.removeItem(key(`pending:${id}`))
         return
       }
-      // 建立 /children 記錄（已存在時靜默忽略）
-      await ensureChild(pending.child_id, testing)
-      // 寫入 /sessions/{id}
-      const result = await uploadSession(id, pending, testing)
+      const result = await uploader(id, pending)
       write(`receipt:${id}`, { ...pending, uploaded_at: result.uploadedAt })
       storage.removeItem(key(`pending:${id}`))
     },
