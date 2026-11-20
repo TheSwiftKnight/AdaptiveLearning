@@ -1,0 +1,16 @@
+{
+  "projects": {
+    "dev": "shape-hunt-dev",
+    "prod": "shape-hunt-prod"
+  },
+  "targets": {
+    "shape-hunt-prod": {
+      "hosting": {
+        "prod": [
+          "shape-hunt-prod"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
