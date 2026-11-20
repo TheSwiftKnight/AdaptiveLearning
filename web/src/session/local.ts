@@ -1,3 +1,4 @@
+import { ensureChild, uploadSession } from '../firebase/index.ts'
 import type { CompletedSession, Condition, SessionDraft } from '../types/index.ts'
 
 type LocalStorage = Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'>
@@ -47,14 +48,20 @@ export function createLocalStore(testing: boolean, storage: LocalStorage, tabSto
       write(`pending:${id}`, session)
     },
     pendingIds: () => testing ? [] : keys('pending:').map((entry) => entry.slice(key('pending:').length)),
-    async upload(id: string, fail: boolean) {
+    async upload(id: string) {
       if (testing) return
       const pending = read<CompletedSession>(`pending:${id}`)
       if (!pending) return
-      if (fail) throw new Error('模擬傳送失敗')
-      if (!read(`receipt:${id}`)) {
-        write(`receipt:${id}`, { ...pending, uploaded_at: Date.now() })
+      // 已有收據代表上傳過，直接清掉 pending 即可（冪等）
+      if (read(`receipt:${id}`)) {
+        storage.removeItem(key(`pending:${id}`))
+        return
       }
+      // 建立 /children 記錄（已存在時靜默忽略）
+      await ensureChild(pending.child_id, testing)
+      // 寫入 /sessions/{id}
+      const result = await uploadSession(id, pending, testing)
+      write(`receipt:${id}`, { ...pending, uploaded_at: result.uploadedAt })
       storage.removeItem(key(`pending:${id}`))
     },
   }

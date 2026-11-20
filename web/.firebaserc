@@ -1,0 +1,8 @@
+{
+  "projects": {
+    "default": "shape-hunt-dev",
+    "staging": "shape-hunt-dev"
+  },
+  "targets": {},
+  "etags": {}
+}

@@ -31,7 +31,6 @@ let active: ActiveSession | undefined
 let audio: ReturnType<typeof questionAudio> | undefined
 let feedbackAudio: HTMLAudioElement | undefined
 let nextTimer: number | undefined
-let simulateFailure = false
 let lastSetup: Setup | undefined
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -42,7 +41,7 @@ function layout(content: string, inSession = false) {
   app.innerHTML = `
     <header class="topbar">
       <span class="wordmark"><span aria-hidden="true" class="brand-mark"><i></i><i></i><i></i><i></i></span> 圖形尋寶</span>
-      ${testing === undefined ? '' : `<span class="mode ${testing ? 'test-mode' : ''}">${testing ? '測試版' : '正式版 · 本機模擬'}</span>`}
+      ${testing === undefined ? '' : `<span class="mode ${testing ? 'test-mode' : ''}">${testing ? '測試版' : '正式版'}</span>`}
     </header>
     ${inSession ? '<div id="discard-zone" class="discard-zone" aria-hidden="true"></div>' : ''}
     ${content}
@@ -96,7 +95,6 @@ function stopSession() {
 function showHome() {
   lastSetup = undefined
   testing = undefined
-  simulateFailure = false
   layout(homeView(testOnly))
 
   function enter(isTesting: boolean) {
@@ -242,21 +240,17 @@ function showDeliveryControls(message = '') {
   const pending = store.pendingIds()
   root.innerHTML = `
     <details class="delivery-details" ${pending.length || message ? 'open' : ''}>
-      <summary>模擬上傳設定</summary>
-      <label class="check"><input type="checkbox" id="fail-upload" ${simulateFailure ? 'checked' : ''}> 模擬傳送失敗</label>
-      ${pending.length ? `<button id="retry" class="button secondary" type="button">重送待上傳的 ${pending.length} 筆紀錄</button>` : ''}
+      <summary>待上傳紀錄</summary>
+      ${pending.length ? `<p>有 ${pending.length} 筆紀錄尚未上傳至資料庫。</p><button id="retry" class="button secondary" type="button">重新上傳</button>` : '<p>目前沒有待上傳的紀錄。</p>'}
       <p id="retry-status" class="delivery-status" role="status"></p>
     </details>`
   element('retry-status').textContent = message
-  element<HTMLInputElement>('fail-upload').addEventListener('change', (event) => {
-    simulateFailure = (event.target as HTMLInputElement).checked
-  })
   element<HTMLButtonElement>('retry')?.addEventListener('click', async (event) => {
     (event.currentTarget as HTMLButtonElement).disabled = true
-    const results = await Promise.allSettled(pending.map((id) => store.upload(id, simulateFailure)))
+    const results = await Promise.allSettled(pending.map((id) => store.upload(id)))
     const failed = results.filter((result) => result.status === 'rejected').length
     if (!root.isConnected) return
-    showDeliveryControls(failed ? `有 ${failed} 筆紀錄仍待上傳。` : '待上傳的紀錄已完成模擬傳送。')
+    showDeliveryControls(failed ? `有 ${failed} 筆紀錄上傳失敗，請確認網路後再試。` : '所有紀錄已上傳成功。')
   })
 }
 
@@ -434,10 +428,10 @@ async function finish(session: ActiveSession) {
     }
     if (saved && !testing) {
       try {
-        await store.upload(session.id, simulateFailure)
-        message = '模擬上傳成功，紀錄已儲存在這個瀏覽器。'
+        await store.upload(session.id)
+        message = '資料已成功上傳至資料庫。'
       } catch {
-        message = '模擬上傳失敗，可從正式版的施測設定重送。'
+        message = '上傳失敗，可從正式版的施測設定重送。'
       }
     }
     return { message, saved }
