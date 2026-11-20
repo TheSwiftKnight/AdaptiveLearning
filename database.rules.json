@@ -1,0 +1,18 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "children": {
+      "$cid": {
+        ".write": "!data.exists()",
+        ".validate": "$cid.matches(/^[A-Z2-9]{6}$/) && newData.hasChildren(['created_at'])"
+      }
+    },
+    "sessions": {
+      "$sid": {
+        ".write": "!data.exists()",
+        ".validate": "newData.hasChildren(['child_id','age_month','round','condition','started_at','responses']) && newData.child('age_month').isNumber() && newData.child('age_month').val() >= 24 && newData.child('age_month').val() <= 96"
+      }
+    }
+  }
+}

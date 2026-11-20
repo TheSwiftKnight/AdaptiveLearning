@@ -51,17 +51,27 @@ test('candidate selection maximizes Fisher information using the fixed guess rat
 test('testing keeps responses out of storage, and preview retries complete sessions once', async () => {
   const storage = memoryStorage()
   const tabStorage = memoryStorage()
-  const preview = createLocalStore(false, storage, tabStorage)
-  const testing = createLocalStore(true, storage, tabStorage)
+
+  // 注入可控制的 uploader：呼叫 fail() 讓它失敗，呼叫 succeed() 讓它成功
+  let shouldFail = false
+  const uploader = async (id: string, session: CompletedSession) => {
+    if (shouldFail) throw new Error('模擬傳送失敗')
+    return { uploadedAt: Date.now() }
+  }
+
+  const preview = createLocalStore(false, storage, tabStorage, uploader)
+  const testing = createLocalStore(true, storage, tabStorage, uploader)
   const session: CompletedSession = JSON.parse(readFileSync(
     new URL('../../data/synthetic/completed_session.json', import.meta.url), 'utf8',
   ))
 
+  // 測試版：所有操作都是 no-op，storage 保持空白
   testing.saveDraft('example', session)
   testing.enqueue('example', session)
-  await testing.upload('example', true)
+  await testing.upload('example')
   assert.equal(storage.length, 0)
 
+  // 正式版：draft 存入 storage
   preview.saveDraft('example', session)
   assert.equal(storage.length, 1)
   assert.throws(() => preview.enqueue('example', { ...session, responses: {} }))
@@ -69,9 +79,15 @@ test('testing keeps responses out of storage, and preview retries complete sessi
   preview.enqueue('example', session)
   preview.clearDraft()
   assert.deepEqual(preview.pendingIds(), ['example'])
-  await assert.rejects(preview.upload('example', true))
+
+  // 上傳失敗：pending 保留
+  shouldFail = true
+  await assert.rejects(preview.upload('example'))
   assert.deepEqual(preview.pendingIds(), ['example'])
-  await Promise.all([preview.upload('example', false), preview.upload('example', false)])
+
+  // 上傳成功（同時呼叫兩次，確保冪等）
+  shouldFail = false
+  await Promise.all([preview.upload('example'), preview.upload('example')])
   assert.deepEqual(preview.pendingIds(), [])
   assert.equal(storage.length, 1)
   assert.ok(storage.key(0)?.endsWith('receipt:example'))

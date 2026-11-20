@@ -66,15 +66,18 @@ AdaptiveLearning/
 - 改到資料 schema（SPEC §5）時，要在同一個 PR 一起更新 SPEC.md、`web/src/types/`、`database.rules.json`。
 
 ## Firebase 設定注意事項
-- **絕對不要 commit**：service account 金鑰（`*serviceAccount*.json`、`*-firebase-adminsdk-*.json`）、`.env`、`.env.local`。這些都已經列在 `.gitignore`。
-- 前端的 Firebase web config（apiKey、`databaseURL` 等）本身不算機密，但仍然放在 `web/.env`（`VITE_FIREBASE_*`），repo 只放 `.env.example`。
+- **絕對不要 commit**：service account 金鑰（`*serviceAccount*.json`、`*-firebase-adminsdk-*.json`）、`.env.local`、`.env.production`。這些都已經列在 `.gitignore`。
+- 前端的 Firebase web config（`apiKey`、`databaseURL` 等）放在 `web/.env.local`（開發）和 `web/.env.production`（正式 build），repo 只放 `.env.example` 範本。
 - **沒有 Authentication，所以安全完全靠 `database.rules.json`**：
   - 根節點 `.read` 和 `.write` 都設成 `false`。
   - `sessions` 和 `children` 只允許「新增」：`!data.exists()`。
   - 用 `.validate` 檢查必要欄位和型別。
   - 絕對不要寫成 `".read": true` 或 `".write": true`。
-- 分 `dev` 和 `prod` 兩個 Firebase 專案（`.firebaserc` 設別名），兩個都在免費方案內。**本機開發用 Emulator**（`firebase emulators:start`），不要對 prod 寫入測試資料。
-- 部署前先確認目標專案：`firebase use` 看目前是哪個專案，再 `firebase deploy --only hosting` 或 `--only database`。
+- 分 `dev`（`shape-hunt-dev`）和 `prod`（`shape-hunt-prod`）兩個 Firebase 專案（`.firebaserc` 設別名），兩個都在免費 Spark 方案內。
+  - 開發時 `npm run dev` 連 dev 資料庫（讀 `web/.env.local`）。
+  - `npm run build` 自動連 prod 資料庫（讀 `web/.env.production`）。
+  - 本機也可選擇用 Emulator（`firebase emulators:start --only database`，並設 `VITE_USE_EMULATOR=true`），完全不需要 dev 專案。
+- 部署前先確認目標專案：`firebase use` 看目前是哪個專案，再執行 `firebase deploy`。
 - 不要加入需要 Blaze 付費方案的服務，例如 Cloud Functions 或新建的 Storage bucket。
 
 ## 前端規則
@@ -97,17 +100,28 @@ AdaptiveLearning/
 - `web/src/adaptive/`（TS）和 `ml/src/adaptive_ml/cat/`（Python）必須算出相同結果，要有 parity test（同一組輸入，θ 和 SE 的誤差 < 1e-6）。
 - 固定 random seed，評估結果要附不確定性（CI 或 fold 標準差）。
 
-## 常用指令（建好專案骨架後更新）
+## 常用指令
 ```bash
 # 前端
-cd web && npm install
-npm run dev            # 正式版
-npm run dev:test       # 測試版
+cd web
+npm ci
+npm run dev            # 正式版（連 shape-hunt-dev，讀 .env.local）
+npm run dev:test       # 測試版（不寫 DB）
 npm run validate:bank
 npm run test
+npm run build          # 正式版 build（連 shape-hunt-prod，讀 .env.production）
+npm run build:test     # 測試版 build
+
 # Firebase
-firebase emulators:start
-firebase use dev && firebase deploy --only hosting,database
+firebase use dev
+firebase deploy --only database          # 部署 Security Rules 到 dev
+firebase use prod
+firebase deploy --only hosting,database  # 部署前端 + Security Rules 到 prod
+
+# （選用）本機 Emulator，不需要 dev 專案
+firebase emulators:start --only database
+# 並在 web/.env.local 設 VITE_USE_EMULATOR=true
+
 # ML
 cd ml && pip install -e ".[dev]"
 python scripts/export_rtdb.py --out ../data/raw/
