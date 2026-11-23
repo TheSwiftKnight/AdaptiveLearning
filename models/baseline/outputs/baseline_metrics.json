@@ -1,0 +1,40 @@
+{
+  "model": "xgboost",
+  "features": [
+    "age_month",
+    "question_difficulty",
+    "n_options",
+    "seq_num",
+    "type_color",
+    "type_shape",
+    "type_size",
+    "type_hybrid"
+  ],
+  "val": {
+    "n": 120,
+    "log_loss": 0.6260945782923735,
+    "brier": 0.21742899652587078,
+    "roc_auc": 0.7151986662961933,
+    "ece_10bin": 0.06979048413534959,
+    "mean_pred": 0.4671562910079956,
+    "mean_true": 0.5083333333333333
+  },
+  "test": {
+    "n": 120,
+    "log_loss": 0.5848907496490862,
+    "brier": 0.19994062885758676,
+    "roc_auc": 0.760627952208947,
+    "ece_10bin": 0.04511208099623521,
+    "mean_pred": 0.507908046245575,
+    "mean_true": 0.49166666666666664
+  },
+  "test_constant_prior_reference": {
+    "n": 120,
+    "log_loss": 0.6931472835321348,
+    "brier": 0.25,
+    "roc_auc": 0.5,
+    "ece_10bin": 0.008333333333333304,
+    "mean_pred": 0.48333333333333334,
+    "mean_true": 0.49166666666666664
+  }
+}
