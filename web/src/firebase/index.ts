@@ -46,7 +46,7 @@ function getDb(): Database {
   if (!config.databaseURL) {
     throw new Error(
       '[firebase] VITE_FIREBASE_DATABASE_URL 未設定。\n' +
-      '請複製 web/.env.example 為 專案根目錄的 .env.local，填入 Firebase Console 的設定值。',
+      '請複製 web/.env.example 為 web/.env.local（亦相容根目錄 .env.local），填入 Firebase Console 的設定值。',
     )
   }
 

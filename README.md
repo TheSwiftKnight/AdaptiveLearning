@@ -14,7 +14,7 @@ firebase emulators:start --project demo-shape-hunt --only database
 npm run dev --prefix web
 ```
 
-Vite 從**專案根目錄**讀取 `.env.local`（相容現有設定），不用移到 `web/`。本機開發一律連 `127.0.0.1:9000` 的資料庫模擬器。正式 build 用根目錄 `.env.production` 設定，`VITE_USE_EMULATOR=false` 才連實際資料庫。沒有 Auth、Firestore、Storage 或 Functions。
+Vite 同時支援根目錄與 `web/` 的環境設定：同一變數以 `web/` 優先，未提供的值回退至根目錄，既有設定不需搬移。本機開發一律連 `127.0.0.1:9000` 的資料庫模擬器。正式 build 讀取 `.env.production`（同樣以 `web/` 優先），`VITE_USE_EMULATOR=false` 才連實際資料庫。沒有 Auth、Firestore、Storage 或 Functions。
 
 首頁可選正式版或測試版，`/test` 與 `npm run dev:test --prefix web` 只提供測試入口。年齡選擇完成後看操作教學，再做練習及 10 題。Round 2 可選 A→B 或 B→A，同一位孩子兩場使用相同匿名代號。
 
