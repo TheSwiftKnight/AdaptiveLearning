@@ -1,41 +1,67 @@
 # 圖形尋寶
 
-幼兒在平板上聽語音指令，再從 3 或 9 個圖形中點選答案。第一版包含施測設定、操作教學、第零關練習、正式 10 題，以及完成後的模擬上傳。研究設計與資料格式見 [SPEC.md](SPEC.md)。
+幼兒在平板上聽語音指令，從 3、6 或 9 格圖片中選答案。每場 10 題，正式版完成後上傳 Firebase Realtime Database，測試版完全不寫入。研究規格見 [SPEC.md](SPEC.md)。
 
 ## 本機啟動
 
-使用 Node.js 24。執行測試另需 Python 3。
+使用 Node.js 24，測試另需 Python 3。從專案根目錄執行：
 
 ```sh
-cd web
-npm ci
-npm run dev
+npm ci --prefix web
+cp web/.env.example .env.local
+# 填入根目錄 .env.local 的 VITE_FIREBASE_* 設定
+firebase emulators:start --project demo-shape-hunt --only database
+npm run dev --prefix web
 ```
 
-開啟終端機顯示的網址。首頁可選擇正式版或測試版。正式版目前使用本機模擬上傳。`/test` 和 `npm run dev:test` 僅提供測試版入口。
+Vite 從**專案根目錄**讀取 `.env.local`（相容現有設定），不用移到 `web/`。本機開發一律連 `127.0.0.1:9000` 的資料庫模擬器。正式 build 用根目錄 `.env.production` 設定，`VITE_USE_EMULATOR=false` 才連實際資料庫。沒有 Auth、Firestore、Storage 或 Functions。
 
-## 試玩施測
+首頁可選正式版或測試版，`/test` 與 `npm run dev:test --prefix web` 只提供測試入口。年齡選擇完成後看操作教學，再做練習及 10 題。Round 2 可選 A→B 或 B→A，同一位孩子兩場使用相同匿名代號。
 
-1. 從首頁選擇版本。每次進入代表一位新孩子。按鈕選擇 3、4 或 5 歲，再從下拉選單選擇 0–11 個月。
-2. Round 1 使用預產題組，每組包含 6 個關卡及 2 題共同校準題。Round 2 由施測者選擇 A→B 或 B→A。完成第一場後，點「繼續第二場」。兩場沿用年齡與選定的順序。
-3. 看完操作示範後完成練習，再作答 10 題。若裝置擋住自動播放，按「聽題目」即可。要作廢時，長按畫面最左上角 3 秒，再確認。
-4. 模擬版在第 10 題完成後才傳送。可在施測設定展開「模擬上傳設定」，勾選「模擬傳送失敗」。完成後回設定，取消勾選並按重送。測試版可在結束畫面查看作答 JSON。
+正式版只在完成 10 題後傳送，上傳失敗或等待超過 15 秒時保留待傳紀錄，可在設定畫面重送。長按最左上角 3 秒確認作廢，或中途關閉，均不上傳。新上傳佇列與舊模擬版的本機資料隔離，避免模擬紀錄被送入資料庫。出題分派仍在本機，跨裝置協調待團隊確認。
 
-試玩請使用模擬資料，並在同一瀏覽器使用一個分頁。題庫、出題紀錄、分派和上傳均在本機運作，尚無跨裝置同步。
+## 題庫與 TTS 交付
 
-## 構建與檢查
+已按[新版五階段文件](https://docs.google.com/document/d/1SnXQ9OV8Bh6aQJuCyTTKjp1ce5Ol0XSfsKldxdbqj1I/edit)改為單一特徵指令，保留 **60 題正式題＋1 題練習**。每階段 12 題：文件原有 10 題加 2 題選項位置變體。題庫版本為 `prototype-0.3.2`；題目、變體與正式施測排法仍須幼教系確認。
+
+- 題目文字與正解唯一來源：[content/question_bank.json](content/question_bank.json)，每題的 `prompt_text` 是完整朗讀稿。
+- 給 TTS 使用的不重複指令清單：[content/tts-scripts.tsv](content/tts-scripts.tsv)，只含 `prompt_text` 與 `audio_paths` 兩欄，可用試算表開啟。每種文字至少 10 個中文字（不計標點），只列一次；多個路徑以 `; ` 分隔，生成一次後複製到各路徑即可。
+- 新 MP3 放在 **content/audio/**；檔名依清單 `audio_path` 欄。相同文字共用音檔，目前共 **16 個不同 MP3**。
+- 舊 TTS MP3 已移除，新版 16 個 MP3 已由使用者提供並補齊；正確／錯誤的短音效保留在 `content/sounds/`。
+- 答對顯示「答對了，你太棒了！」及煙火星光約 1.8 秒；沒有加入新的鼓勵語音。
+
+**補齊音檔前無法完整試玩**：缺少音檔會顯示提示並保持選項鎖定，反應時間仍從音檔真正播完開始計算。
+
+修改文字後重新匯出清單：
 
 ```sh
-cd web
-npm run validate:bank
-npm test
-npm run build
-npm run build:test
+npm run export:prompts --prefix web
+npm run validate:bank --prefix web
+# 補齊所有 MP3 後，正式部署前執行：
+npm run validate:audio --prefix web
 ```
 
-兩個 build 分別輸出至 `web/dist/` 和 `web/dist-test/`，並先執行題庫檢查。測試涵蓋 TypeScript 與 Python 的 EAP 對照，以及模擬傳送與測試版隔離。
+`validate:bank` 檢查唯一正解、階段變化維度、選項數、最大／最小措辭及出題表版本；`validate:audio` 額外要求所有音檔存在且非空。一般 build 允許音檔待補，以便審查畫面。
 
-- [原型題庫](content/question_bank.json) 是題目與正解的唯一來源。MP3 在 `content/audio/`，以台灣華語合成後預先存檔。題目、語音和正式出題排法待幼教系審查。
-- 出題表位於 [question-plans.json](web/src/setup/question-plans.json)，可用 `cd web && node scripts/generate-plans.ts` 重建。
-- 條件 B 讀取 [模擬難度參數](models/item_params_mock_v1.json)，用規格中的 EAP 和 Fisher information 選題。校準模型與正式分派仍待接入。
-- [本機傳送](web/src/session/local.ts) 是 Firebase 的替代介面。完成的模擬紀錄留在瀏覽器本機，測試版的作答只在結束畫面顯示。
+## 驗證與部署
+
+```sh
+npm test --prefix web
+npm run build --prefix web
+npm run build:test --prefix web
+# 需 Firebase CLI 與 Java 21+，只對 demo 模擬器操作：
+npm run test:integration --prefix web
+```
+
+整合測試使用實際 Firebase 寫入介面驗證完整 session、伺服器時間戳、測試版不寫入，以及拒絕讀取、覆寫、刪除及未完成 session。單元測試包括 TS/Python EAP parity（3／6／9 選項）、重送與重複上傳隔離。
+
+兩個 build 輸出至 `web/dist/`、`web/dist-test/`。部署前先補齊音檔，確認 Firebase 目標：
+
+```sh
+npm run validate:audio --prefix web
+firebase use
+# 確認 dev/prod 目標與對應環境設定後：
+firebase deploy --only hosting,database
+```
+
+Firebase 設定與規則整合自 `origin/backend`；`database.rules.json` 僅允許新增、拒絕讀取或改寫。條件 B 仍使用[模擬參數](models/item_params_mock_v1.json)，新版五階段的正式校準尚待研究資料。出題表可用 `node web/scripts/generate-plans.ts` 重建。

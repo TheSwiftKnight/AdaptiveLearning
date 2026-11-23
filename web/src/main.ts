@@ -31,7 +31,6 @@ let active: ActiveSession | undefined
 let audio: ReturnType<typeof questionAudio> | undefined
 let feedbackAudio: HTMLAudioElement | undefined
 let nextTimer: number | undefined
-let simulateFailure = false
 let lastSetup: Setup | undefined
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -42,7 +41,7 @@ function layout(content: string, inSession = false) {
   app.innerHTML = `
     <header class="topbar">
       <span class="wordmark"><span aria-hidden="true" class="brand-mark"><i></i><i></i><i></i><i></i></span> 圖形尋寶</span>
-      ${testing === undefined ? '' : `<span class="mode ${testing ? 'test-mode' : ''}">${testing ? '測試版' : '正式版 · 本機模擬'}</span>`}
+      ${testing === undefined ? '' : `<span class="mode ${testing ? 'test-mode' : ''}">${testing ? '測試版' : '正式版'}</span>`}
     </header>
     ${inSession ? '<div id="discard-zone" class="discard-zone" aria-hidden="true"></div>' : ''}
     ${content}
@@ -96,7 +95,6 @@ function stopSession() {
 function showHome() {
   lastSetup = undefined
   testing = undefined
-  simulateFailure = false
   layout(homeView(testOnly))
 
   function enter(isTesting: boolean) {
@@ -196,7 +194,7 @@ function showSetup(message = '') {
     const age = lastSetup?.age_month ?? Number(fields.get('years')) * 12 + Number(fields.get('months'))
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
     const setup: Setup = {
-      child_id: lastSetup?.child_id ?? id,
+      child_id: lastSetup?.child_id ?? Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ23456789'[byte % 32]).join(''),
       age_month: age,
       round: round(),
       condition: selected,
@@ -242,21 +240,17 @@ function showDeliveryControls(message = '') {
   const pending = store.pendingIds()
   root.innerHTML = `
     <details class="delivery-details" ${pending.length || message ? 'open' : ''}>
-      <summary>模擬上傳設定</summary>
-      <label class="check"><input type="checkbox" id="fail-upload" ${simulateFailure ? 'checked' : ''}> 模擬傳送失敗</label>
-      ${pending.length ? `<button id="retry" class="button secondary" type="button">重送待上傳的 ${pending.length} 筆紀錄</button>` : ''}
+      <summary>待上傳紀錄</summary>
+      ${pending.length ? `<p>有 ${pending.length} 筆紀錄尚未上傳至資料庫。</p><button id="retry" class="button secondary" type="button">重新上傳</button>` : '<p>目前沒有待上傳的紀錄。</p>'}
       <p id="retry-status" class="delivery-status" role="status"></p>
     </details>`
   element('retry-status').textContent = message
-  element<HTMLInputElement>('fail-upload').addEventListener('change', (event) => {
-    simulateFailure = (event.target as HTMLInputElement).checked
-  })
   element<HTMLButtonElement>('retry')?.addEventListener('click', async (event) => {
     (event.currentTarget as HTMLButtonElement).disabled = true
-    const results = await Promise.allSettled(pending.map((id) => store.upload(id, simulateFailure)))
+    const results = await Promise.allSettled(pending.map((id) => store.upload(id)))
     const failed = results.filter((result) => result.status === 'rejected').length
     if (!root.isConnected) return
-    showDeliveryControls(failed ? `有 ${failed} 筆紀錄仍待上傳。` : '待上傳的紀錄已完成模擬傳送。')
+    showDeliveryControls(failed ? `有 ${failed} 筆紀錄上傳失敗，請確認網路後再試。` : '所有紀錄已上傳成功。')
   })
 }
 
@@ -307,7 +301,7 @@ function showQuestion(item: Item) {
   const sync = () => {
     play.disabled = player.playing || outcome !== undefined
     element('audio-label').textContent = player.playing ? '播放中' : player.ready ? '再聽一次' : '聽題目'
-    element('audio-status').textContent = outcome ? (outcome === 'correct' ? '答對了' : '答錯了') : player.failed ? '語音未播完，請再試一次。'
+    element('audio-status').textContent = outcome ? (outcome === 'correct' ? '答對了' : '答錯了') : player.failed ? '題目語音缺少或無法播放，請施測者確認音檔。'
       : player.playing ? '先聽聲音' : player.ready ? '點一下圖片' : '按一下喇叭'
     for (const choice of choices) choice.disabled = !player.ready || outcome !== undefined
   }
@@ -375,15 +369,16 @@ function showQuestion(item: Item) {
       choice.append(mark)
       feedbackAudio = new Audio(base + `sounds/${outcome}.wav`)
       void feedbackAudio.play().catch(() => {})
+      if (correct) celebrate()
       if (!practice && seq === sessionLength) {
         element('discard-zone').hidden = true
-        void finish(session)
+        void finish(session, correct ? 1800 : 700)
       } else {
         nextTimer = window.setTimeout(() => {
           feedbackAudio?.pause()
           feedbackAudio = undefined
           showNextQuestion()
-        }, 700)
+        }, correct ? 1800 : 700)
       }
     })
   }
@@ -391,7 +386,15 @@ function showQuestion(item: Item) {
   void player.play()
 }
 
-async function finish(session: ActiveSession) {
+function celebrate() {
+  const celebration = document.createElement('div')
+  celebration.className = 'celebration'
+  celebration.setAttribute('role', 'status')
+  celebration.innerHTML = `<strong>答對了，你太棒了！</strong><div class="fireworks" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--angle:${i * 137.5}deg;--distance:${90 + i % 5 * 26}px;--spark:${['#f4b740', '#e55457', '#367cdc', '#299d72'][i % 4]}">★</i>`).join('')}</div>`
+  app.append(celebration)
+}
+
+async function finish(session: ActiveSession, feedbackMs: number) {
   const completed: CompletedSession = { ...session.draft, ended_at: Date.now() }
   const showEnd = (message: string, saved: boolean, canRetry = false) => {
     const hasNext = saved && nextCondition(session.progress) !== undefined
@@ -434,21 +437,22 @@ async function finish(session: ActiveSession) {
     }
     if (saved && !testing) {
       try {
-        await store.upload(session.id, simulateFailure)
-        message = '模擬上傳成功，紀錄已儲存在這個瀏覽器。'
+        await store.upload(session.id)
+        message = '資料已成功上傳至資料庫。'
       } catch {
-        message = '模擬上傳失敗，可從正式版的施測設定重送。'
+        message = '上傳失敗，可從正式版的施測設定重送。'
       }
     }
     return { message, saved }
   }
 
+  const feedbackStarted = performance.now()
   const result = await saveAndSend()
   nextTimer = window.setTimeout(() => {
     if (active !== session) return
     stopSession()
     showEnd(result.message, result.saved, !result.saved)
-  }, 700)
+  }, Math.max(0, feedbackMs - (performance.now() - feedbackStarted)))
 }
 
 window.addEventListener('pagehide', () => { if (active) stopSession() })

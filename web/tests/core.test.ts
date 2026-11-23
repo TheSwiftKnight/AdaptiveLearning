@@ -18,10 +18,10 @@ function memoryStorage() {
   }
 }
 
-test('EAP matches the Python reference for 3- and 9-option items', () => {
+test('EAP matches the Python reference for 3-, 6- and 9-option items', () => {
   const observations = Array.from({ length: 10 }, (_, index) => ({
     difficulty: index / 3 - 1.5,
-    optionCount: index % 2 === 0 ? 3 : 9,
+    optionCount: [3, 6, 9][index % 3],
     correct: index % 3 !== 0,
   }))
   const histories = [[], observations.slice(0, 1), observations.slice(0, 3), observations]
@@ -51,17 +51,30 @@ test('candidate selection maximizes Fisher information using the fixed guess rat
 test('testing keeps responses out of storage, and preview retries complete sessions once', async () => {
   const storage = memoryStorage()
   const tabStorage = memoryStorage()
-  const preview = createLocalStore(false, storage, tabStorage)
-  const testing = createLocalStore(true, storage, tabStorage)
+
+  // 注入可控制的 uploader：呼叫 fail() 讓它失敗，呼叫 succeed() 讓它成功
+  let calls = 0
+  let shouldFail = false
+  const uploader = async (id: string, session: CompletedSession) => {
+    calls++
+    if (shouldFail) throw new Error('模擬傳送失敗')
+    return { uploadedAt: Date.now() }
+  }
+
+  const preview = createLocalStore(false, storage, tabStorage, uploader)
+  const testing = createLocalStore(true, storage, tabStorage, uploader)
   const session: CompletedSession = JSON.parse(readFileSync(
     new URL('../../data/synthetic/completed_session.json', import.meta.url), 'utf8',
   ))
 
+  // 測試版：所有操作都是 no-op，storage 保持空白
   testing.saveDraft('example', session)
   testing.enqueue('example', session)
-  await testing.upload('example', true)
+  await testing.upload('example')
   assert.equal(storage.length, 0)
+  assert.equal(calls, 0)
 
+  // 正式版：draft 存入 storage
   preview.saveDraft('example', session)
   assert.equal(storage.length, 1)
   assert.throws(() => preview.enqueue('example', { ...session, responses: {} }))
@@ -69,10 +82,17 @@ test('testing keeps responses out of storage, and preview retries complete sessi
   preview.enqueue('example', session)
   preview.clearDraft()
   assert.deepEqual(preview.pendingIds(), ['example'])
-  await assert.rejects(preview.upload('example', true))
+
+  // 上傳失敗：pending 保留
+  shouldFail = true
+  await assert.rejects(preview.upload('example'))
   assert.deepEqual(preview.pendingIds(), ['example'])
-  await Promise.all([preview.upload('example', false), preview.upload('example', false)])
+
+  // 上傳成功（同時呼叫兩次，確保冪等）
+  shouldFail = false
+  await Promise.all([preview.upload('example'), preview.upload('example')])
   assert.deepEqual(preview.pendingIds(), [])
+  assert.equal(calls, 2)
   assert.equal(storage.length, 1)
   assert.ok(storage.key(0)?.endsWith('receipt:example'))
 })
@@ -109,4 +129,23 @@ test('Round 2 honors the chosen order, and B cannot consume the fixed A question
   assert.equal(retry[0].level, plan[0].level)
   assert.notEqual(retry[0].item_id, plan[0].item_id)
   assert.equal(new Set(retry).size, 10)
+})
+
+test('timed-out uploads preserve pending data and reuse the write when retried', async () => {
+  const storage = memoryStorage()
+  let calls = 0
+  let complete!: (result: { uploadedAt: number }) => void
+  const store = createLocalStore(false, storage, memoryStorage(), () => {
+    calls++
+    return new Promise((resolve) => { complete = resolve })
+  }, 10)
+  const session = JSON.parse(readFileSync(new URL('../../data/synthetic/completed_session.json', import.meta.url), 'utf8'))
+  store.enqueue('offline', session)
+  await assert.rejects(store.upload('offline'), /逾時/)
+  assert.deepEqual(store.pendingIds(), ['offline'])
+  const retry = store.upload('offline')
+  complete({ uploadedAt: Date.now() })
+  await retry
+  assert.equal(calls, 1)
+  assert.deepEqual(store.pendingIds(), [])
 })

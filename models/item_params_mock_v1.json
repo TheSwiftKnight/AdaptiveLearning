@@ -1,12 +1,11 @@
 {
-  "model_version": "mock-v1",
-  "bank_version": "prototype-0.2.0",
+  "model_version": "mock-v2-five-stages",
+  "bank_version": "prototype-0.3.2",
   "difficulty_by_level": {
     "1": -1.8,
     "2": -1.1,
     "3": -0.4,
     "4": 0.3,
-    "5": 1.0,
-    "6": 1.7
+    "5": 1.0
   }
 }

@@ -1,4 +1,4 @@
-export const geometricShapes = ['circle', 'square', 'triangle', 'diamond'] as const
+export const geometricShapes = ['circle', 'square', 'triangle', 'star', 'heart'] as const
 export const everydayShapes = ['rabbit', 'watering_can', 'fish', 'umbrella'] as const
 
 export interface Features {
