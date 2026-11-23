@@ -34,3 +34,6 @@ Thumbs.db
 
 # Test build
 web/dist-test/
+
+# Realtime Database emulator logs
+database-debug.log*

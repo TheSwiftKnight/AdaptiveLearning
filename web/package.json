@@ -11,7 +11,10 @@
     "build": "tsc --noEmit && vite build",
     "prebuild:test": "npm run validate:bank",
     "build:test": "tsc --noEmit && vite build --mode testing --outDir dist-test",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "export:prompts": "node scripts/export-prompts.ts",
+    "validate:audio": "node scripts/validate-bank.ts --require-audio",
+    "test:integration": "cd .. && firebase emulators:exec --project demo-shape-hunt --only database \"cd web && node tests/firebase.integration.ts\""
   },
   "devDependencies": {
     "typescript": "5.9.3",

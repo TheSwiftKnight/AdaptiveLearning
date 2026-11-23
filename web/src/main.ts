@@ -194,7 +194,7 @@ function showSetup(message = '') {
     const age = lastSetup?.age_month ?? Number(fields.get('years')) * 12 + Number(fields.get('months'))
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
     const setup: Setup = {
-      child_id: lastSetup?.child_id ?? id,
+      child_id: lastSetup?.child_id ?? Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ23456789'[byte % 32]).join(''),
       age_month: age,
       round: round(),
       condition: selected,
@@ -301,7 +301,7 @@ function showQuestion(item: Item) {
   const sync = () => {
     play.disabled = player.playing || outcome !== undefined
     element('audio-label').textContent = player.playing ? '播放中' : player.ready ? '再聽一次' : '聽題目'
-    element('audio-status').textContent = outcome ? (outcome === 'correct' ? '答對了' : '答錯了') : player.failed ? '語音未播完，請再試一次。'
+    element('audio-status').textContent = outcome ? (outcome === 'correct' ? '答對了' : '答錯了') : player.failed ? '題目語音缺少或無法播放，請施測者確認音檔。'
       : player.playing ? '先聽聲音' : player.ready ? '點一下圖片' : '按一下喇叭'
     for (const choice of choices) choice.disabled = !player.ready || outcome !== undefined
   }
@@ -369,15 +369,16 @@ function showQuestion(item: Item) {
       choice.append(mark)
       feedbackAudio = new Audio(base + `sounds/${outcome}.wav`)
       void feedbackAudio.play().catch(() => {})
+      if (correct) celebrate()
       if (!practice && seq === sessionLength) {
         element('discard-zone').hidden = true
-        void finish(session)
+        void finish(session, correct ? 1800 : 700)
       } else {
         nextTimer = window.setTimeout(() => {
           feedbackAudio?.pause()
           feedbackAudio = undefined
           showNextQuestion()
-        }, 700)
+        }, correct ? 1800 : 700)
       }
     })
   }
@@ -385,7 +386,15 @@ function showQuestion(item: Item) {
   void player.play()
 }
 
-async function finish(session: ActiveSession) {
+function celebrate() {
+  const celebration = document.createElement('div')
+  celebration.className = 'celebration'
+  celebration.setAttribute('role', 'status')
+  celebration.innerHTML = `<strong>答對了，你太棒了！</strong><div class="fireworks" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--angle:${i * 137.5}deg;--distance:${90 + i % 5 * 26}px;--spark:${['#f4b740', '#e55457', '#367cdc', '#299d72'][i % 4]}">★</i>`).join('')}</div>`
+  app.append(celebration)
+}
+
+async function finish(session: ActiveSession, feedbackMs: number) {
   const completed: CompletedSession = { ...session.draft, ended_at: Date.now() }
   const showEnd = (message: string, saved: boolean, canRetry = false) => {
     const hasNext = saved && nextCondition(session.progress) !== undefined
@@ -437,12 +446,13 @@ async function finish(session: ActiveSession) {
     return { message, saved }
   }
 
+  const feedbackStarted = performance.now()
   const result = await saveAndSend()
   nextTimer = window.setTimeout(() => {
     if (active !== session) return
     stopSession()
     showEnd(result.message, result.saved, !result.saved)
-  }, 700)
+  }, Math.max(0, feedbackMs - (performance.now() - feedbackStarted)))
 }
 
 window.addEventListener('pagehide', () => { if (active) stopSession() })

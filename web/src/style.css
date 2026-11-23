@@ -301,3 +301,11 @@ select:disabled { opacity: 1; color: var(--muted); }
   .tile-rabbit { left: 11%; top: 5%; }
   .tile-can { left: 80%; top: 13%; }
 }
+
+.grid-6 { --card: min(25vw, max(70px, calc((100svh - 201px) / 2)), 180px); }
+.celebration { position: fixed; inset: 0; z-index: 3; pointer-events: none; display: grid; place-content: center; text-align: center; }
+.celebration strong { z-index: 1; padding: 20px 28px; border-radius: 24px; background: #fff9e7; color: #235c42; border: 3px solid #f4b740; font-size: clamp(1.4rem, 4vw, 2.3rem); box-shadow: 0 8px 30px #235c4233; }
+.fireworks { position: absolute; left: 50%; top: 50%; }
+.fireworks i { position: absolute; color: var(--spark); font-style: normal; font-size: 28px; animation: firework 1.6s ease-out both; }
+@keyframes firework { from { transform: translate(-50%, -50%) rotate(var(--angle)) translateX(0) scale(.3); opacity: 0; } 20% { opacity: 1; } to { transform: translate(-50%, -50%) rotate(var(--angle)) translateX(var(--distance)) scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fireworks i { animation: none; transform: translate(-50%, -50%) rotate(var(--angle)) translateX(var(--distance)); } }

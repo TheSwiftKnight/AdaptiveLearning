@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, existsSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { everydayShapes, geometricShapes, type Item } from '../src/types/index.ts'
 
@@ -11,7 +11,7 @@ const allowed = {
   shape: [...geometricShapes, ...everydayShapes],
   size: ['small', 'medium', 'large'],
 }
-const expectedTypes = [['practice'], ['color', 'size'], ['shape'], ['hybrid'], ['color', 'size'], ['shape'], ['hybrid']]
+const expectedTypes = [['practice'], ...Array.from({ length: 5 }, () => ['color', 'size', 'shape'])]
 const targetKeys = { practice: ['shape'], color: ['color'], size: ['size'], shape: ['shape'], hybrid: ['color', 'shape'] }
 const ids = new Map<string, Item>()
 const prompts = new Map<string, string>()
@@ -21,7 +21,7 @@ for (const item of bank.items) {
   assert.ok(typeof id === 'string' && id && !ids.has(id), `重複或無效的題號 ${id}`)
   ids.set(id, item)
   assert.ok(expectedTypes[item.level]?.includes(item.question_type), id)
-  assert.equal(item.n_options, item.level === 0 ? 1 : item.level <= 3 ? 3 : 9, id)
+  assert.equal(item.n_options, [1, 3, 6, 3, 9, 9][item.level], id)
   assert.equal(item.options.length, item.n_options, id)
   assert.equal(typeof item.is_anchor, 'boolean', id)
   assert.ok(!item.is_anchor || item.level > 0, id)
@@ -34,19 +34,19 @@ for (const item of bank.items) {
       assert.ok(allowed[key].includes(option.features[key]), id)
     }
   }
-  const asksAboutAppearance = item.question_type === 'color' || item.question_type === 'size'
-  if (!asksAboutAppearance) {
-    assert.ok(item.options.every(({ features }) => geometricShapes.some((shape) => shape === features.shape)), id)
-  }
-  if (asksAboutAppearance && item.n_options === 3) {
-    assert.equal(new Set(item.options.map(({ features }) => features.shape)).size, 1, id)
+  const varying = Object.keys(allowed).filter((key) => new Set(item.options.map(({ features }) => features[key as keyof typeof allowed])).size > 1)
+  assert.equal(varying.length, [0, 1, 1, 2, 2, 3][item.level], id)
+  if (item.question_type === 'size') {
+    assert.match(item.prompt_text, item.target_features.size === 'large' ? /最大的/ : /最小的/, id)
   }
   const matches = item.options.filter((option) => Object.entries(item.target_features)
     .every(([key, value]) => option.features[key as keyof typeof allowed] === value))
   assert.deepEqual(matches.map((option) => option.option_id), [item.correct_option_id], id)
   assert.ok(typeof item.prompt_text === 'string' && item.prompt_text.trim(), id)
+  assert.ok((item.prompt_text.match(/\p{Script=Han}/gu) ?? []).length >= 10, `${id}：語音指令需至少 10 個中文字（不計標點）`)
   assert.match(item.audio_ref, /^audio\/[a-z0-9-]+\.mp3$/)
-  assert.ok(statSync(new URL(item.audio_ref, content)).size > 0, id)
+  const audioFile = new URL(item.audio_ref, content)
+  if (process.argv.includes('--require-audio')) assert.ok(existsSync(audioFile) && statSync(audioFile).size > 0, `缺少音檔：${item.audio_ref}`)
   assert.equal(prompts.get(item.audio_ref) ?? item.prompt_text, item.prompt_text, id)
   prompts.set(item.audio_ref, item.prompt_text)
 }
@@ -60,14 +60,14 @@ for (const plan of [plans.conditionA, ...plans.round1] as string[][]) {
   assert.equal(plan.length, 10)
   assert.equal(new Set(plan).size, 10)
   const levels = plan.map((id) => ids.get(id)?.level)
-  assert.deepEqual([...new Set(levels)].sort(), [1, 2, 3, 4, 5, 6])
+  assert.deepEqual([...new Set(levels)].sort(), [1, 2, 3, 4, 5])
   if (plan !== plans.conditionA) {
     assert.ok(anchorIds.every((id) => plan.includes(id)))
     assert.deepEqual(levels, [...levels].sort())
   }
 }
-for (let level = 1; level <= 6; level++) {
-  assert.ok(bank.items.filter((item) => item.level === level).length >= 8)
+for (let level = 1; level <= 5; level++) {
+  assert.ok(bank.items.filter((item) => item.level === level).length >= 12)
   assert.ok(Number.isFinite(model.difficulty_by_level[level]))
 }
-console.log(`已驗證 ${bank.items.length} 題、${prompts.size} 個音檔與兩輪出題表`)
+console.log(`已驗證 ${bank.items.length} 題、${prompts.size} 份語音文字與兩輪出題表（音檔齊備檢查另跑 validate:audio）`)

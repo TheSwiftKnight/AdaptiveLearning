@@ -1,13 +1,13 @@
 # SPEC — Adaptive Learning Companion (Group 10)
 
 > 來源：`docs/Adaptive_Learning_Companion_Proposal_中文版.pdf`
-> 狀態：Draft v0.3（2026-11-10）。標記 **[TBD]** 的地方要等團隊（尤其是幼教系）確認。
+> 狀態：Draft v0.4（2026-11-23）。標記 **[TBD]** 的地方要等團隊（尤其是幼教系）確認。
 
 ---
 
 ## 1. 專案概述
 
-這是一個在**平板**上玩的網頁版圖片選擇遊戲（有 3 宮格和 9 宮格）。遊戲會用語音念出指令，例如「請找出紅色的圓形」，幼兒依照指令點選圖片。
+這是一個在**平板**上玩的網頁版圖片選擇遊戲（有 3、6、9 格）。遊戲會用語音念出指令，例如「請找出紅色的」，幼兒依照指令點選圖片。
 
 系統會記錄每一筆作答，然後：
 - 用機器學習預測幼兒在某一題答對的機率。
@@ -70,7 +70,7 @@
 - FR-3.1 **每題只算第一次點擊**：點對就是答對，點錯就是答錯，兩種情況都在短暫回饋後自動換下一題。
 - FR-3.2 **語音播放時選項會鎖住**，播完才能點。反應時間從「第一次語音播完」開始算，到點擊為止。
 - FR-3.3 語音可以重播，重播次數記在 `audio_replays`。
-- FR-3.4 原型在點選後短暫標記所選圖片。答對顯示綠色勾號並播放上行音效，答錯顯示紅色叉號並播放下行音效。兩個版本都提供相同回饋。正式研究採用的回饋方式待幼教系確認 **[TBD]**。
+- FR-3.4 原型在點選後短暫標記所選圖片。答對顯示綠色勾號、「答對了，你太棒了！」及煙火星光動畫約 1.8 秒並播放上行音效（減少動態效果設定下使用靜態星光），答錯顯示紅色叉號並播放下行音效。兩個版本都提供相同回饋。正式研究採用的回饋方式待幼教系確認 **[TBD]**。
 - FR-3.5 **語音用預先錄好的音檔**，用音檔的 `ended` 事件當作反應時間的起點。不建議用瀏覽器內建的語音合成（Web Speech API）：不同平板的中文語音不一樣，而且「播完」事件在部分瀏覽器不可靠，會影響反應時間的準確度。
 
 ### FR-4 資料上傳與作廢
@@ -83,23 +83,22 @@
 - FR-4.3 如果上傳失敗（例如沒網路），保留 `localStorage` 裡的資料，並在設定畫面顯示「有 N 筆待上傳」，讓施測者手動重送。
 - FR-4.4 作廢後重做時，盡量出**同一關卡、但這個孩子沒做過的題目**。
 
-### FR-5 關卡設計
+### FR-5 關卡設計（2026-11-23 更新）
 
-| 關卡 | 選項數 | 題型 | 例子 | `question_type` |
-|---|---|---|---|---|
-| 第零關 | 1 | 練習（只有一個選項，一定答對） | 點圓形 | `practice` |
-| 第一關 | 3 | 單一簡單特徵（顏色或大小） | 找紅色的 | `color` / `size` |
-| 第二關 | 3 | 單一困難特徵（形狀） | 找三角形 | `shape` |
-| 第三關 | 3 | 兩個特徵 | 找紅色的圓形 | `hybrid` |
-| 第四關 | 9 | 單一簡單特徵 | 找紅色的 | `color` / `size` |
-| 第五關 | 9 | 單一困難特徵 | 找三角形 | `shape` |
-| 第六關 | 9 | 兩個特徵 | 找紅色的圓形 | `hybrid` |
+依團隊提供的[新版題庫文件](https://docs.google.com/document/d/1SnXQ9OV8Bh6aQJuCyTTKjp1ce5Ol0XSfsKldxdbqj1I/edit)改為五階段。每題只問一個特徵，其他變化為干擾維度。
 
-- 第零關只用來教學和暖身，因為一定答對，**不進入 IRT 分析**。
-- 關卡其實是 **2（選項數 3／9）× 3（特徵：簡單／困難／兩個）** 的設計。分析時可以分別估計這兩個因素的效果（見 §6 任務 B）。
-- 「形狀比顏色難」是預設假設，Round 1 的資料要驗證這個順序。如果不成立，就調整關卡順序。
+| 關卡 | 選項數 | 盤面變化維度 |
+|---|---|---|
+| 0 | 1 | 圓形練習，不進入 IRT |
+| 1 | 3（1×3） | 1 |
+| 2 | 6（2×3） | 1 |
+| 3 | 3（1×3） | 2 |
+| 4 | 9（3×3） | 2 |
+| 5 | 9（3×3） | 3 |
 
-只問顏色或大小的題目可用動物或日常用品的單色 SVG，圖案種類記在選項的 `features.shape`。正解仍由指定的顏色或大小判定。三選項題會固定同一種圖案，讓孩子專注於語音指定的特徵。問形狀的題目、混合題與練習題使用幾何圖形。
+單一指令可問顏色、圖案或大小，`question_type` 使用 `color` / `shape` / `size`；不再出混合指令。圖案包括圓形、正方形、三角形、星星、愛心、兔子、水壺、魚、雨傘，以星星／愛心取代菱形。大小一律念「最大的」或「最小的」，全場只有一個相符極值。尺寸面積比例大／中／小為 100%／65%／35%。
+
+保留 60 題正式題＋1 題練習：文件每階段的 10 題原樣轉錄，再各加 2 題只旋轉選項位置的變體；每階段 12 題。變體的教育等值性、共同校準題、正式出題排法與新關卡難度需幼教系確認 **[TBD]**。模型僅使用更新版本的模擬參數，不視為校準結果。Round 2 正式開始前仍須凍結題庫與模型。
 
 ### FR-6 題庫
 - FR-6.1 題庫用一份檔案維護：`content/question_bank.json`，放在 repo 裡，跟著前端一起 build 和部署。**不放進資料庫**，所以不需要同步腳本。
@@ -108,13 +107,13 @@
   - `item_id` 沒有重複
   - `options` 的數量等於 `n_options`
   - `correct_option_id` 存在，而且**只有正解符合** `target_features`
-  - 音檔存在
+  - 音檔路徑與文字稿一致；`validate:audio` 額外檢查所有 MP3 是否齊備（正式部署前必跑）
 - FR-6.4 題庫有 `bank_version`。Round 2 開始後**凍結**，不能再改。
-- FR-6.5 題量建議：第一到第六關每關至少 8–10 題，總共約 50–60 題。Round 1 和 Round 2 都從這個題庫抽題。
+- FR-6.5 題量建議：第一到第五關每關至少 8–10 題，本版維持 60 題正式題。Round 1 和 Round 2 都從這個題庫抽題。
 
 ### FR-7 Round 1：資料蒐集模式
-- FR-7.1 依預先排好的順序出題。每個 session 的 10 題涵蓋第一到第六關，每關至少 1 題。
-- FR-7.2 建議的排法：先做 3 宮格（第一到第三關），再做 9 宮格（第四到第六關），同一種宮格內的順序隨機。**[TBD]**
+- FR-7.1 依預先排好的順序出題。每個 session 的 10 題涵蓋第一到第五關，每關至少 1 題。
+- FR-7.2 建議的排法：依第一至第五階段順序（3→6→3→9→9 格）。**[TBD]**
 - FR-7.3 安排幾題所有孩子都會做的**共同校準題（anchor）**，用來把不同孩子的難度尺度連在一起。
 - FR-7.4 **每位孩子在 Round 1 做 1 個 session**。目標招募 **140 名幼兒**，所以 140 × 10 = **約 1,400 筆作答**。實際數量以招募情況為準。
 - FR-7.5 每個孩子只做 10 題，題目分配要讓**每一題的作答數量差不多**：
@@ -130,7 +129,7 @@
 - FR-8.2 用 counterbalancing：隨機分成一半 A→B、一半 B→A，每組 70 人。施測者依分派結果在前端選擇順序，同一次施測的兩場沿用該順序。
 - FR-8.3 兩個條件都從**同一個題庫抽題**，可以用 Round 1 用過的題目，因為是不同的孩子。同一個孩子在 A 和 B 之間不能出現重複題。
 - FR-8.4 每個條件都從相同的初始 θ（prior）開始，只用該條件裡已經作答的資料更新 θ。
-- FR-8.6 條件 A 的固定題組在 6 個關卡之間要平衡，而且所有 Round 2 孩子都做同一份題組。這樣才能拿來做 §7.1 的外部驗證，也能和條件 B 公平比較。
+- FR-8.6 條件 A 的固定題組在 5 個關卡之間要平衡，而且所有 Round 2 孩子都做同一份題組。這樣才能拿來做 §7.1 的外部驗證，也能和條件 B 公平比較。
 - FR-8.5 模型和題目參數用 Round 1 結束時凍結的版本，並記錄 `model_version`。
 
 ### FR-9 適性選題引擎（條件 B）
@@ -148,16 +147,16 @@
 | 欄位 | 型別 | 說明 |
 |---|---|---|
 | `item_id` | string（唯一） | 題目代號，例如 `color_shape_003` |
-| `level` | int | 關卡 0–6 |
-| `question_type` | string | `practice` / `color` / `size` / `shape` / `hybrid` |
-| `prompt_text` | string | 實際念給孩子聽的指令，例如「請找出紅色的圓形」 |
+| `level` | int | 關卡 0–5 |
+| `question_type` | string | `practice` / `color` / `size` / `shape`（`hybrid` 僅保留相容歷史紀錄） |
+| `prompt_text` | string | 實際念給孩子聽的指令，例如「請找出紅色的」 |
 | `audio_ref` | string | 音檔路徑，例如 `audio/color_shape_003.mp3` |
 | `target_features` | object | 正解必須符合的條件，例如 `{"color":"red","shape":"circle"}` |
 | `options` | array | 所有選項。陣列順序就是畫面上的位置（0 起算） |
 | `options[].option_id` | string | 題內唯一，例如 `"A"` |
 | `options[].features` | object | 例如 `{"color":"red","shape":"circle","size":"large"}`，前端依此畫出 SVG |
 | `correct_option_id` | string | 正解的 `option_id` |
-| `n_options` | int | 1、3 或 9 |
+| `n_options` | int | 1、3、6 或 9 |
 | `is_anchor` | bool | 是否為共同校準題 |
 
 > 選項位置固定寫在題庫裡，執行時**不隨機打亂**。這樣每個孩子看到的畫面一樣，比較好重現和分析。如果要避免正解老是出現在同一格，在出題時就安排好位置。
@@ -194,9 +193,9 @@
 |---|---|---|
 | `seq_num` | int | 這個 session 中的第幾題（1–10） |
 | `question_id` | string | 對應題庫的 `item_id` |
-| `question_difficulty` | int | 關卡 1–6 |
-| `question_type` | string | `color` / `size` / `shape` / `hybrid` |
-| `n_options` | int | 3 或 9 |
+| `question_difficulty` | int | 關卡 1–5 |
+| `question_type` | string | `color` / `size` / `shape`（歷史資料可能為 `hybrid`） |
+| `n_options` | int | 3、6 或 9 |
 | `selected_option` | int | 實際點的位置（0 起算） |
 | `selected_option_id` | string | 點到的 `option_id` |
 | `is_correct` | bool | 是否答對 |
@@ -227,7 +226,12 @@
     "sessions": {
       "$sid": {
         ".write": "!data.exists()",
-        ".validate": "newData.hasChildren(['child_id','age_month','round','condition','started_at','responses']) && newData.child('age_month').isNumber() && newData.child('age_month').val() >= 24 && newData.child('age_month').val() <= 96"
+        ".validate": "newData.hasChildren(['child_id','age_month','round','condition','started_at','responses']) && newData.child('age_month').isNumber() && newData.child('age_month').val() >= 24 && newData.child('age_month').val() <= 96 && newData.child('responses').hasChildren(['1','2','3','4','5','6','7','8','9','10']) && newData.child('child_id').isString() && newData.child('started_at').isNumber() && newData.child('ended_at').isNumber() && newData.child('uploaded_at').isNumber() && (newData.child('round').val() == 1 || newData.child('round').val() == 2) && (newData.child('condition').val() == 'R1' || newData.child('condition').val() == 'A' || newData.child('condition').val() == 'B')",
+        "responses": {
+          "$seq": {
+            ".validate": "$seq.matches(/^(10|[1-9])$/) && newData.hasChildren(['seq_num','question_id','n_options','is_correct','response_time']) && newData.child('seq_num').isNumber() && newData.child('question_id').isString() && newData.child('is_correct').isBoolean() && newData.child('response_time').isNumber() && newData.child('response_time').val() >= 0 && (newData.child('n_options').val() == 3 || newData.child('n_options').val() == 6 || newData.child('n_options').val() == 9)"
+          }
+        }
       }
     }
   }
@@ -236,7 +240,7 @@
 
 - 不允許從前端讀取、覆寫或刪除，資料只能由 Admin SDK 匯出。
 - 這對 Pilot Study 足夠。如果之後要更安全，可以開 **Anonymous Auth**：孩子和施測者都不會看到登入畫面，但 rules 能限制寫入者，而且同樣免費。
-- 作答資料沿用匿名 `child_id` 作為分組欄位。前端原型直接沿用該次進入流程的首個 `session_id`，Round 2 兩場共用此欄位。原型只使用 session 紀錄。正式串接若需要建立 `/children` 記錄，須確認內部識別值和該路徑的規則。
+- 作答資料沿用匿名 `child_id` 作為分組欄位。前端使用隨機產生的 6 碼 A–Z／2–9 匿名識別值，Round 2 兩場共用此欄位。完成 10 題後才建立 `/children` 並上傳 `/sessions`；測試版完全不寫入。
 
 ### 5.5 Metric 決定事項
 - [x] 反應時間：從**第一次語音播完**開始算，單位是秒
@@ -268,15 +272,15 @@
 
 ### 任務 B：能力估計（IRT，固定猜測參數）
 
-選擇題可以用猜的答對：3 宮格猜對的機率是 1/3，9 宮格是 1/9。標準的 Rasch 模型沒有考慮這點，對低能力的孩子會**系統性低估答對率**，校準圖也會因此偏掉。所以用固定猜測參數的版本：
+選擇題可以用猜的答對：3 宮格猜對的機率是 1/3，6 宮格為 1/6，9 宮格是 1/9。標準的 Rasch 模型沒有考慮這點，對低能力的孩子會**系統性低估答對率**，校準圖也會因此偏掉。所以用固定猜測參數的版本：
 
 ```
 P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（固定，不估計）
 ```
 
 **難度 b 的參數化**，以下三種都試，用 §7.1 的指標比較：
-1. **因素式（LLTM）**：`b = β_grid[3 或 9] + β_feature[簡單／困難／兩個]`，參數最少，資料量小時最穩。
-2. **每關一個 b**：`b_level`，共 6 個參數。
+1. **因素式（LLTM）**：`b = β_grid[3、6 或 9] + β_dimensions[1／2／3]`，參數最少，資料量小時最穩。
+2. **每關一個 b**：`b_level`，共 5 個參數。
 3. **階層式**：`b_item = b_level + ε_item`，其中 ε ~ N(0, σ²)，讓資料少的題目往該關卡的平均值縮。
 
 **估計方式**
@@ -362,7 +366,7 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 - **每位孩子的題數少**：Round 1 每人只有 10 題，所以每個孩子的 θ 估計不確定性很大，但 140 人加起來足夠估計題目難度。要分開報告「題目參數」和「個人 θ」的不確定性。
 - **招募不足**：如果實際人數遠少於 140 人，改用因素式（LLTM）或關卡層級的難度參數，不要估每一題的難度。
 - **年齡範圍廣**：140 人的月齡差距可能很大。要檢查同一題對不同年齡的孩子難度是否一致（DIF 分析），也可以把 `age_month` 加進 θ 的 prior。
-- **適性選題的空間有限**：10 題、6 個關卡的情況下，適性選題能調整的範圍不大，效率差異可能很小，要誠實報告。
+- **適性選題的空間有限**：10 題、5 個關卡的情況下，適性選題能調整的範圍不大，效率差異可能很小，要誠實報告。
 - **練習效應**：兩輪是不同的孩子，所以沒有跨輪的練習效應；但 Round 2 每個孩子要連續做 A 和 B → 用 counterbalancing、兩個條件不出重複題，並在分析時檢查順序效應。
 - **兩批孩子不一樣**：如果 Round 2 孩子的年齡分佈和 Round 1 差很多，外部驗證的結果可能變差 → 要比較兩批孩子的月齡分佈。
 - **沒有 Authentication**：任何人都能寫入資料 → 用 rules 限制只能新增並驗證格式，分析前再檢查有沒有異常 session。
@@ -371,6 +375,22 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 
 ## 附錄：第一版前端試玩範圍
 
-題庫、語音、共同校準題與出題表均為原型素材，幼教系審查與 Round 1 正式出題排法仍為 **[TBD]**。Round 1 試玩使用事先產生的 140 份出題表，先出 3 宮格，再出 9 宮格。Round 2 試玩可手動選擇 A→B 或 B→A。跨裝置的正式分派仍待研究團隊確認。
+題庫、語音、共同校準題與出題表均為原型素材，幼教系審查與 Round 1 正式出題排法仍為 **[TBD]**。Round 1 試玩使用事先產生的 140 份出題表，依第一至第五階段順序出題。Round 2 試玩可手動選擇 A→B 或 B→A。跨裝置的正式分派仍待研究團隊確認。
 
-條件 B 使用模擬題目難度及 §6 的 IRT 機率與 EAP。正式版畫面透過本機模擬上傳與重送，顯示模擬狀態。試玩紀錄請使用虛構的施測資料。
+條件 B 使用模擬題目難度及 §6 的 IRT 機率與 EAP。正式版使用 Firebase RTDB 上傳，開發環境只使用 Emulator。試玩紀錄請使用虛構的施測資料。
+
+### 語音交付（2026-11-23）
+
+依使用者要求移除所有舊 TTS MP3，不生成新語音。題目文字唯一來源為 `content/question_bank.json` 的 `prompt_text`；`web/scripts/export-prompts.ts` 產生 `content/tts-scripts.tsv`（依 `prompt_text` 去重，每種指令一列，欄位為 `prompt_text`、`audio_paths`；多個路徑以 `; ` 分隔）。新音檔放在每題 `audio_ref` 指定的 `content/audio/` 路徑。缺音檔時顯示明確訊息並保持選項鎖定，不使用假計時或瀏覽器 TTS；補齊前無法完整試玩。
+
+整合版使用新的本機佇列命名空間，舊模擬版 pending／receipt 不會被正式上傳流程讀取。
+
+Firebase 上傳等待超過 15 秒時顯示失敗並保留 pending。SDK 尚在等待網路時，重送沿用同一筆寫入，避免重複新增。
+
+為符合 TTS 服務要求，每種語音指令至少 10 個中文字（不計標點），並由題庫驗證程式檢查。指令採親切的「一起來找找看，…在哪裡呢？」，練習題為「一起試試看，點一下圓形吧！」；保留單一目標特徵及「最大／最小」語意，不增加提示或尺寸形容詞。文字稿是給音檔製作者使用的衍生清單，遊戲仍只讀題庫。
+
+新版 16 個 MP3 已由使用者提供並補齊，與題庫 `prototype-0.3.2` 對應；舊 TTS 不再使用。
+
+合併 main 後，根目錄與 `web/` 的 Firebase 部署入口均使用根目錄 `database.rules.json`；`web/database.rules.json` 保留相同安全規則，禁止使用限時開放讀寫的規則。
+
+環境設定同時相容既有根目錄與 main 的 `web/` 配置：同一變數以 `web/` 的設定優先，未提供的值回退至根目錄；本機開發仍使用 Emulator，正式 build 依 `VITE_USE_EMULATOR` 決定連線目標。

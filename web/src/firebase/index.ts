@@ -46,14 +46,14 @@ function getDb(): Database {
   if (!config.databaseURL) {
     throw new Error(
       '[firebase] VITE_FIREBASE_DATABASE_URL 未設定。\n' +
-      '請複製 web/.env.example 為 web/.env，填入 Firebase Console 的設定值。',
+      '請複製 web/.env.example 為 web/.env.local（亦相容根目錄 .env.local），填入 Firebase Console 的設定值。',
     )
   }
 
   app = initializeApp(config)
   db = getDatabase(app)
 
-  if (import.meta.env.VITE_USE_EMULATOR === 'true') {
+  if (import.meta.env.DEV || import.meta.env.VITE_USE_EMULATOR === 'true') {
     connectDatabaseEmulator(db, '127.0.0.1', 9000)
   }
 

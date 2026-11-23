@@ -1,6 +1,23 @@
 {
   "rules": {
-    ".read": "now < 1797696000000",  // 2026-12-20
-    ".write": "now < 1797696000000",  // 2026-12-20
+    ".read": false,
+    ".write": false,
+    "children": {
+      "$cid": {
+        ".write": "!data.exists()",
+        ".validate": "$cid.matches(/^[A-Z2-9]{6}$/) && newData.hasChildren(['created_at'])"
+      }
+    },
+    "sessions": {
+      "$sid": {
+        ".write": "!data.exists()",
+        ".validate": "newData.hasChildren(['child_id','age_month','round','condition','started_at','responses']) && newData.child('age_month').isNumber() && newData.child('age_month').val() >= 24 && newData.child('age_month').val() <= 96 && newData.child('responses').hasChildren(['1','2','3','4','5','6','7','8','9','10']) && newData.child('child_id').isString() && newData.child('started_at').isNumber() && newData.child('ended_at').isNumber() && newData.child('uploaded_at').isNumber() && (newData.child('round').val() == 1 || newData.child('round').val() == 2) && (newData.child('condition').val() == 'R1' || newData.child('condition').val() == 'A' || newData.child('condition').val() == 'B')",
+        "responses": {
+          "$seq": {
+            ".validate": "$seq.matches(/^(10|[1-9])$/) && newData.hasChildren(['seq_num','question_id','n_options','is_correct','response_time']) && newData.child('seq_num').isNumber() && newData.child('question_id').isString() && newData.child('is_correct').isBoolean() && newData.child('response_time').isNumber() && newData.child('response_time').val() >= 0 && (newData.child('n_options').val() == 3 || newData.child('n_options').val() == 6 || newData.child('n_options').val() == 9)"
+          }
+        }
+      }
+    }
   }
 }

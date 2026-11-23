@@ -25,7 +25,7 @@ export function homeView(testOnly: boolean) {
     <div class="mode-options">
       ${testOnly ? '' : `<div class="mode-option">
         <button type="button" id="enter-preview" class="button primary full">進入正式版 <span aria-hidden="true">→</span></button>
-        <p>目前使用本機模擬上傳。</p>
+        <p>完成 10 題後上傳施測紀錄。</p>
       </div>`}
       <div class="mode-option">
         <button type="button" id="enter-test" class="button secondary full">進入測試版 <span aria-hidden="true">→</span></button>

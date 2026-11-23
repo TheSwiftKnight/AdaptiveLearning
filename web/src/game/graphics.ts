@@ -26,9 +26,10 @@ const paths: Record<Features['shape'], string> = {
   circle: '<circle cx="50" cy="50" r="35"/>',
   square: '<rect x="17" y="17" width="66" height="66" rx="4"/>',
   triangle: '<path d="M50 12 90 84H10Z" stroke-linejoin="round" stroke-width="4"/>',
-  diamond: '<path d="m50 11 38 39-38 39L12 50Z" stroke-linejoin="round" stroke-width="4"/>',
+  star: '<path d="m50 8 12 27 30 3-23 20 7 30-26-16-26 16 7-30L8 38l30-3Z"/>',
+  heart: '<path d="M50 87 14 51C-8 24 24 4 50 29 76 4 108 24 86 51Z"/>',
 }
-const sizes: Record<Features['size'], number> = { small: 0.34, medium: 0.72, large: 1.17 }
+const sizes: Record<Features['size'], number> = { small: Math.sqrt(0.35), medium: Math.sqrt(0.65), large: 1 }
 
 export function shape({ color, shape, size }: Features): string {
   const scale = sizes[size]

@@ -25,8 +25,16 @@ export function createLocalStore(
   storage: LocalStorage,
   tabStorage: LocalStorage,
   uploader: Uploader = firebaseUploader,
+  uploadTimeoutMs = 15000,
 ) {
-  const prefix = `shape-hunt:v1:${testing ? 'test' : 'preview'}:`
+  const prefix = `shape-hunt:v2:${testing ? 'test' : 'production'}:`
+  const inFlight = new Map<string, Promise<void>>()
+  function waitForUpload(work: Promise<void>): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('上傳逾時，資料已保留待重送')), uploadTimeoutMs)
+      work.then(() => { clearTimeout(timer); resolve() }, (error) => { clearTimeout(timer); reject(error) })
+    })
+  }
   const key = (name: string) => prefix + name
   const keys = (name: string) => Array.from({ length: storage.length }, (_, index) => storage.key(index))
     .filter((entry): entry is string => entry !== null && entry.startsWith(key(name)))
@@ -64,16 +72,22 @@ export function createLocalStore(
     pendingIds: () => testing ? [] : keys('pending:').map((entry) => entry.slice(key('pending:').length)),
     async upload(id: string) {
       if (testing) return
-      const pending = read<CompletedSession>(`pending:${id}`)
-      if (!pending) return
-      // 已有收據代表上傳過，直接清掉 pending 即可（冪等）
-      if (read(`receipt:${id}`)) {
+      const existing = inFlight.get(id)
+      if (existing) return waitForUpload(existing)
+      const work = (async () => {
+        const pending = read<CompletedSession>(`pending:${id}`)
+        if (!pending) return
+        if (!read(`receipt:${id}`)) {
+          const result = await uploader(id, pending)
+          write(`receipt:${id}`, { ...pending, uploaded_at: result.uploadedAt })
+        }
         storage.removeItem(key(`pending:${id}`))
-        return
-      }
-      const result = await uploader(id, pending)
-      write(`receipt:${id}`, { ...pending, uploaded_at: result.uploadedAt })
-      storage.removeItem(key(`pending:${id}`))
+      })()
+      inFlight.set(id, work)
+      // A timed-out SDK write can still finish when the network returns. Reuse it on
+      // retry instead of sending a second create-only write for the same session.
+      void work.then(() => inFlight.delete(id), () => inFlight.delete(id))
+      await waitForUpload(work)
     },
   }
 }
