@@ -30,7 +30,7 @@
 |---|---|---|
 | 裝置 | 平板瀏覽器 | 用 Chrome／Safari 開網頁即可，可以「加到主畫面」全螢幕執行 |
 | 前端 | Vite + TypeScript | 圖形（顏色／形狀／大小）用 **SVG 直接畫**，不需要圖片素材 |
-| Hosting | Firebase Hosting | 放前端程式、語音檔、題庫 JSON |
+| Hosting | Vercel Hobby／Firebase Hosting | 放前端程式、語音檔、題庫 JSON；Vercel 以 `web/` 為 Root Directory，建置需包含根目錄的 `content/` 與 `models/` |
 | 資料庫 | **Firebase Realtime Database** | 用免費的 Spark 方案就夠：1 GB 儲存、每月 10 GB 下載，30 位孩子的資料用量遠低於上限 |
 | 驗證 | **不使用 Authentication** | 用資料庫的 security rules 限制「只能新增、不能讀取或修改」（見 §5.4） |
 | ML | Python（離線） | 匯出資料庫 JSON 後做分析和訓練 |
@@ -56,6 +56,7 @@
 - FR-1.1 **測試版**：給團隊成員測試平台。作答**完全不寫進資料庫**，只顯示在畫面上或印在 console。
 - FR-1.2 **正式版**：給施測使用，session 完成後才上傳資料（見 FR-4）。
 - FR-1.3 首頁提供「測試版」和「正式版」入口。進入後要明顯標示目前版本。專用測試 build 與 `/test` 僅提供測試版入口。
+- FR-1.4 Vercel 部署須將前端路由轉送至 `index.html`，支援直接開啟與重新整理 `/test`；題庫、語音與其他靜態檔案仍直接提供原始檔案。
 
 ### FR-2 遊戲流程
 1. **施測者設定畫面**：
@@ -348,7 +349,7 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 - **隱私與倫理**：資料庫只存匿名 `child_id` 和月齡。若需保留姓名對照，交由幼教系另外保管。要取得家長知情同意，以及幼兒適當的參與同意。
 - **資料完整性**：只上傳完成的 session，寫入後不能修改。上傳失敗要保留在本機，可以重送。
 - **可重現性**：題庫、模型、前端都要有版本號，記錄在每個 session 上。分析用固定的 random seed。
-- **成本**：全程只用 Firebase 免費的 Spark 方案（Hosting＋Realtime Database）。
+- **成本**：Firebase 只用免費的 Spark 方案（Hosting＋Realtime Database）；前端亦可部署至 Vercel Hobby。
 
 ---
 
