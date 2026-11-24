@@ -70,6 +70,7 @@ export function createLocalStore(
       write(`pending:${id}`, session)
     },
     pendingIds: () => testing ? [] : keys('pending:').map((entry) => entry.slice(key('pending:').length)),
+    isUploaded: (id: string) => !testing && read(`receipt:${id}`) !== null,
     async upload(id: string) {
       if (testing) return
       const existing = inFlight.get(id)

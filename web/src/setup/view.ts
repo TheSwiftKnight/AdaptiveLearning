@@ -1,4 +1,5 @@
 import { rabbit, shape, wateringCan } from '../game/graphics.ts'
+import { testers } from './testers.ts'
 
 const introView = `
   <section class="intro" aria-labelledby="intro-title">
@@ -42,6 +43,13 @@ export const setupView = `
   <section class="setup-panel" aria-labelledby="setup-title">
     <h2 id="setup-title">施測設定</h2>
     <form id="setup-form">
+      <div class="field">
+        <label for="tester">施測者</label>
+        <select id="tester" name="tester" required>
+          <option value="" disabled selected>選擇施測者</option>
+          ${testers.map((tester) => `<option value="${tester.id}">${tester.name}</option>`).join('')}
+        </select>
+      </div>
       <fieldset class="field">
         <legend>年齡</legend>
         <div class="segmented">
