@@ -1,6 +1,6 @@
 {
   "model_version": "mock-v2-five-stages",
-  "bank_version": "prototype-0.3.2",
+  "bank_version": "prototype-0.3.3",
   "difficulty_by_level": {
     "1": -1.8,
     "2": -1.1,

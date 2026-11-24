@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { estimateAbility, information, probability, selectMostInformative } from '../src/adaptive/irt.ts'
 import { createLocalStore, type ChildProgress } from '../src/session/local.ts'
 import { adaptivePool, fixedPlan, nextCondition } from '../src/setup/plans.ts'
+import { setupView } from '../src/setup/view.ts'
 import type { CompletedSession, Item } from '../src/types/index.ts'
 
 function memoryStorage() {
@@ -17,6 +18,25 @@ function memoryStorage() {
     removeItem: (key: string) => { values.delete(key) },
   }
 }
+
+test('size questions use both extremes and keep exactly one correct option', () => {
+  const { items }: { items: Item[] } = JSON.parse(readFileSync(
+    new URL('../../content/question_bank.json', import.meta.url), 'utf8'))
+  const questions = items.filter((item) => item.question_type === 'size')
+  assert.ok(questions.length > 0)
+  for (const item of questions) {
+    assert.deepEqual([...new Set(item.options.map((option) => option.features.size))].sort(), ['large', 'small'], item.item_id)
+    const matching = item.options.filter((option) => option.features.size === item.target_features.size)
+    assert.deepEqual(matching.map((option) => option.option_id), [item.correct_option_id], item.item_id)
+  }
+})
+
+test('production disables Round 2 while testing keeps it selectable', () => {
+  assert.match(setupView(false), /name="round" value="1" checked/)
+  assert.match(setupView(false), /name="round" value="2" disabled/)
+  assert.match(setupView(false), /目前僅開放 Round 1/)
+  assert.doesNotMatch(setupView(true), /name="round" value="2"[^>]*disabled/)
+})
 
 test('EAP matches the Python reference for 3-, 6- and 9-option items', () => {
   const observations = Array.from({ length: 10 }, (_, index) => ({

@@ -37,7 +37,8 @@ export function homeView(testOnly: boolean) {
 </main>`
 }
 
-export const setupView = `
+export function setupView(testing: boolean) {
+  return `
 <main class="setup-layout">
   ${introView}
   <section class="setup-panel" aria-labelledby="setup-title">
@@ -67,8 +68,9 @@ export const setupView = `
         <legend>施測輪次</legend>
         <div class="segmented">
           <label><input type="radio" name="round" value="1" checked><span>Round 1</span></label>
-          <label><input type="radio" name="round" value="2"><span>Round 2</span></label>
+          <label><input type="radio" name="round" value="2" ${testing ? '' : 'disabled'}><span>Round 2</span></label>
         </div>
+        ${testing ? '' : '<small>目前僅開放 Round 1。</small>'}
       </fieldset>
       <fieldset class="field" id="round2-order" hidden disabled>
         <legend>Round 2 施測順序</legend>
@@ -92,5 +94,6 @@ export const setupView = `
     <button class="home-link" id="setup-home" type="button">← 回首頁</button>
   </section>
 </main>`
+}
 
 export const conditionLabels = { R1: 'R1 · 資料蒐集', A: 'A · 固定選題', B: 'B · 適性選題' }

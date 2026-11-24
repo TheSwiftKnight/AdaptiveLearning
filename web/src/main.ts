@@ -116,7 +116,7 @@ function showHome() {
 }
 
 function showSetup(message = '') {
-  layout(setupView)
+  layout(setupView(Boolean(testing)))
   const form = element<HTMLFormElement>('setup-form')
   const months = element<HTMLSelectElement>('months')
   const tester = element<HTMLSelectElement>('tester')
@@ -126,7 +126,9 @@ function showSetup(message = '') {
   const condition = element('condition')
   const assignment = element('assignment')
   const error = element('setup-error')
-  const round = () => lastSetup?.round ?? Number(new FormData(form).get('round')) as 1 | 2
+  const round = (): 1 | 2 => testing
+    ? lastSetup?.round ?? Number(new FormData(form).get('round')) as 1 | 2
+    : 1
   const currentProgress = (): ChildProgress => {
     if (lastSetup) {
       const saved = store.getChild(lastSetup.child_id)

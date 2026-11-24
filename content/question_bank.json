@@ -1,5 +1,5 @@
 {
-  "bank_version": "prototype-0.3.2",
+  "bank_version": "prototype-0.3.3",
   "items": [
     {
       "item_id": "practice_01",
@@ -328,7 +328,7 @@
           "features": {
             "color": "green",
             "shape": "umbrella",
-            "size": "medium"
+            "size": "small"
           }
         }
       ],
@@ -367,7 +367,7 @@
           "features": {
             "color": "yellow",
             "shape": "fish",
-            "size": "medium"
+            "size": "large"
           }
         }
       ],
@@ -390,7 +390,7 @@
           "features": {
             "color": "red",
             "shape": "heart",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -484,7 +484,7 @@
           "features": {
             "color": "red",
             "shape": "heart",
-            "size": "medium"
+            "size": "small"
           }
         }
       ],
@@ -633,7 +633,7 @@
           "features": {
             "color": "blue",
             "shape": "circle",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -649,7 +649,7 @@
           "features": {
             "color": "blue",
             "shape": "circle",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -657,7 +657,7 @@
           "features": {
             "color": "blue",
             "shape": "circle",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -665,7 +665,7 @@
           "features": {
             "color": "blue",
             "shape": "circle",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -673,7 +673,7 @@
           "features": {
             "color": "blue",
             "shape": "circle",
-            "size": "medium"
+            "size": "small"
           }
         }
       ],
@@ -822,7 +822,7 @@
           "features": {
             "color": "red",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -830,7 +830,7 @@
           "features": {
             "color": "red",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -838,7 +838,7 @@
           "features": {
             "color": "red",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -854,7 +854,7 @@
           "features": {
             "color": "red",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -862,7 +862,7 @@
           "features": {
             "color": "red",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         }
       ],
@@ -1074,7 +1074,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1082,7 +1082,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1090,7 +1090,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1098,7 +1098,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1106,7 +1106,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1200,7 +1200,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1208,7 +1208,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1216,7 +1216,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1224,7 +1224,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1240,7 +1240,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         }
       ],
@@ -1357,7 +1357,7 @@
           "features": {
             "color": "blue",
             "shape": "circle",
-            "size": "medium"
+            "size": "small"
           }
         }
       ],
@@ -1427,7 +1427,7 @@
           "features": {
             "color": "blue",
             "shape": "umbrella",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -1552,7 +1552,7 @@
           "features": {
             "color": "red",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         }
       ],
@@ -1905,7 +1905,7 @@
           "features": {
             "color": "yellow",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1921,7 +1921,7 @@
           "features": {
             "color": "green",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1929,7 +1929,7 @@
           "features": {
             "color": "red",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1937,7 +1937,7 @@
           "features": {
             "color": "yellow",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1945,7 +1945,7 @@
           "features": {
             "color": "blue",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1953,7 +1953,7 @@
           "features": {
             "color": "green",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1961,7 +1961,7 @@
           "features": {
             "color": "red",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1969,7 +1969,7 @@
           "features": {
             "color": "yellow",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         }
       ],
@@ -2079,7 +2079,7 @@
           "features": {
             "color": "green",
             "shape": "umbrella",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2095,7 +2095,7 @@
           "features": {
             "color": "green",
             "shape": "watering_can",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2103,7 +2103,7 @@
           "features": {
             "color": "green",
             "shape": "fish",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2119,7 +2119,7 @@
           "features": {
             "color": "green",
             "shape": "fish",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2127,7 +2127,7 @@
           "features": {
             "color": "green",
             "shape": "watering_can",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2135,7 +2135,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2514,7 +2514,7 @@
           "features": {
             "color": "red",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2522,7 +2522,7 @@
           "features": {
             "color": "yellow",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2530,7 +2530,7 @@
           "features": {
             "color": "blue",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2538,7 +2538,7 @@
           "features": {
             "color": "green",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2546,7 +2546,7 @@
           "features": {
             "color": "red",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2554,7 +2554,7 @@
           "features": {
             "color": "yellow",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2570,7 +2570,7 @@
           "features": {
             "color": "blue",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2578,7 +2578,7 @@
           "features": {
             "color": "red",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         }
       ],
@@ -2688,7 +2688,7 @@
           "features": {
             "color": "yellow",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2696,7 +2696,7 @@
           "features": {
             "color": "blue",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2704,7 +2704,7 @@
           "features": {
             "color": "green",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2712,7 +2712,7 @@
           "features": {
             "color": "red",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2720,7 +2720,7 @@
           "features": {
             "color": "yellow",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2736,7 +2736,7 @@
           "features": {
             "color": "blue",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2744,7 +2744,7 @@
           "features": {
             "color": "red",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2752,7 +2752,7 @@
           "features": {
             "color": "red",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         }
       ],
@@ -2799,7 +2799,7 @@
           "features": {
             "color": "blue",
             "shape": "circle",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2807,7 +2807,7 @@
           "features": {
             "color": "blue",
             "shape": "triangle",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2815,7 +2815,7 @@
           "features": {
             "color": "red",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2823,7 +2823,7 @@
           "features": {
             "color": "yellow",
             "shape": "star",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -2839,7 +2839,7 @@
           "features": {
             "color": "blue",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         }
       ],
@@ -3044,7 +3044,7 @@
           "features": {
             "color": "blue",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3052,7 +3052,7 @@
           "features": {
             "color": "green",
             "shape": "umbrella",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3060,7 +3060,7 @@
           "features": {
             "color": "yellow",
             "shape": "fish",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3068,7 +3068,7 @@
           "features": {
             "color": "red",
             "shape": "umbrella",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3226,7 +3226,7 @@
           "features": {
             "color": "green",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3242,7 +3242,7 @@
           "features": {
             "color": "green",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3250,7 +3250,7 @@
           "features": {
             "color": "red",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3258,7 +3258,7 @@
           "features": {
             "color": "red",
             "shape": "star",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3274,7 +3274,7 @@
           "features": {
             "color": "blue",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         }
       ],
@@ -3471,7 +3471,7 @@
           "features": {
             "color": "yellow",
             "shape": "square",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3503,7 +3503,7 @@
           "features": {
             "color": "green",
             "shape": "square",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3511,7 +3511,7 @@
           "features": {
             "color": "red",
             "shape": "square",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3519,7 +3519,7 @@
           "features": {
             "color": "red",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3535,7 +3535,7 @@
           "features": {
             "color": "blue",
             "shape": "square",
-            "size": "medium"
+            "size": "small"
           }
         }
       ],
@@ -3661,7 +3661,7 @@
           "features": {
             "color": "blue",
             "shape": "circle",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3669,7 +3669,7 @@
           "features": {
             "color": "blue",
             "shape": "triangle",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3677,7 +3677,7 @@
           "features": {
             "color": "red",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3685,7 +3685,7 @@
           "features": {
             "color": "yellow",
             "shape": "star",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3701,7 +3701,7 @@
           "features": {
             "color": "blue",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {

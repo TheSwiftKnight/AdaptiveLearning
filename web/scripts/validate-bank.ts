@@ -37,6 +37,8 @@ for (const item of bank.items) {
   const varying = Object.keys(allowed).filter((key) => new Set(item.options.map(({ features }) => features[key as keyof typeof allowed])).size > 1)
   assert.equal(varying.length, [0, 1, 1, 2, 2, 3][item.level], id)
   if (item.question_type === 'size') {
+    assert.ok(item.target_features.size === 'large' || item.target_features.size === 'small', `${id}：大小題只能找最大或最小`)
+    assert.ok(item.options.every((option) => option.features.size !== 'medium'), `${id}：大小題不得含中等尺寸`)
     assert.match(item.prompt_text, item.target_features.size === 'large' ? /最大的/ : /最小的/, id)
   }
   const matches = item.options.filter((option) => Object.entries(item.target_features)

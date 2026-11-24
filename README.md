@@ -22,7 +22,7 @@ Vite 同時支援根目錄與 `web/` 的環境設定：同一變數以 `web/` �
 
 ## 題庫與 TTS 交付
 
-已按[新版五階段文件](https://docs.google.com/document/d/1SnXQ9OV8Bh6aQJuCyTTKjp1ce5Ol0XSfsKldxdbqj1I/edit)改為單一特徵指令，保留 **60 題正式題＋1 題練習**。每階段 12 題：文件原有 10 題加 2 題選項位置變體。題庫版本為 `prototype-0.3.2`；題目、變體與正式施測排法仍須幼教系確認。
+已按[新版五階段文件](https://docs.google.com/document/d/1SnXQ9OV8Bh6aQJuCyTTKjp1ce5Ol0XSfsKldxdbqj1I/edit)改為單一特徵指令，保留 **60 題正式題＋1 題練習**。每階段 12 題：文件原有 10 題加 2 題選項位置變體。題庫版本為 `prototype-0.3.3`；題目、變體與正式施測排法仍須幼教系確認。
 
 - 題目文字與正解唯一來源：[content/question_bank.json](content/question_bank.json)，每題的 `prompt_text` 是完整朗讀稿。
 - 給 TTS 使用的不重複指令清單：[content/tts-scripts.tsv](content/tts-scripts.tsv)，只含 `prompt_text` 與 `audio_paths` 兩欄，可用試算表開啟。每種文字至少 10 個中文字（不計標點），只列一次；多個路徑以 `; ` 分隔，生成一次後複製到各路徑即可。
