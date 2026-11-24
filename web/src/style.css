@@ -209,7 +209,7 @@ progress { width: clamp(70px, 21vw, 160px); height: 8px; accent-color: #44836a; 
   padding: 0;
   box-shadow: 0 4px 0 #dce5d8;
 }
-.choice svg { width: 77%; max-width: 150px; pointer-events: none; }
+.choice svg { width: 88%; max-width: 176px; pointer-events: none; }
 .choice:disabled { border-color: #959f96; box-shadow: 0 3px 0 #a7b0a7; background: #b9c2b8; }
 .choice:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
 

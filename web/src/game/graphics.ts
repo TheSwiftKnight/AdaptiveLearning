@@ -29,7 +29,7 @@ const paths: Record<Features['shape'], string> = {
   star: '<path d="m50 8 12 27 30 3-23 20 7 30-26-16-26 16 7-30L8 38l30-3Z"/>',
   heart: '<path d="M50 87 14 51C-8 24 24 4 50 29 76 4 108 24 86 51Z"/>',
 }
-const sizes: Record<Features['size'], number> = { small: Math.sqrt(0.35), medium: Math.sqrt(0.65), large: 1 }
+const sizes: Record<Features['size'], number> = { small: Math.sqrt(0.1), medium: Math.sqrt(0.4), large: 1 }
 
 export function shape({ color, shape, size }: Features): string {
   const scale = sizes[size]
