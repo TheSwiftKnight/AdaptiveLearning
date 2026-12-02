@@ -100,9 +100,11 @@ Fixture 有 53 個結構性缺值紀錄（2 個場次欄位、1 個未上傳時�
 
 ### Milestone 2 進入條件
 
-M1 已驗收，可開始 T4 答前特徵與 T5 以 `child_id` 分組的共用 folds。T4 以完整場次為輸入，驗證空歷史、混場與 prefix mutation；T5 驗證幼兒互斥及 fold map 重現性。正式資料首次驗收需要授權的本機匯出及相符題庫快照。
+M1 已驗收，可開始 T4 答前特徵與 T5 以 `child_id` 分組的共用 folds。T4 以完整場次為輸入，驗證空歷史、混場與 prefix mutation；T5 驗證幼兒互斥及 fold map 重現性。首份正式交付的驗收結果見 [M1.1 最終驗收](#m11-最終驗收)。
 
 ## 跨 session 更新方式
+
+以下更新方法適用於後續里程碑；本次 M1 的最終狀態見上方初驗及下方補驗紀錄。
 
 先讀 AGENTS.md、SPEC.md、docs/ml/ 下的 AUDIT_REPORT、DATA_SCHEMA、RESEARCH_DECISIONS、IMPLEMENTATION_PLAN 與本頁。核對 branch、HEAD、working tree 及相關 source 差異。用實際測試結果勾選 task／milestone，保留舊紀錄；規劃或尚未執行的測試用「待驗」標示。
 
@@ -113,3 +115,33 @@ M1 已驗收，可開始 T4 答前特徵與 T5 以 `child_id` 分組的共用 fo
 |Tests executed／results|實際命令、通過／失敗／略過、必要環境|
 |重要決策|設定、資料政策與原因，研究決議同步更新決策頁|
 |Known issues／blockers／next|未驗事項、受影響任務、下一個可執行步驟|
+
+## M1.1 最終驗收
+
+2026-12-03，`feat/ml-data-infrastructure`，T1–T3 基準 `05d6b02b461c7a046a49668a69dd4c12e852d07d`。本次收尾使用前兩輪已逐筆核對的本機驗收結果；Regression 使用人工資料。現行 [m1-v1 政策](VALIDATION_POLICY.md) 與[部署快照規範](VERSION_MANAGEMENT.md) 分別記錄執行規則與版本相容性。
+
+| 原始交付與 m1-v1 現版驗證 | 結果 |
+|---|---|
+| Root child nodes／合法節點 | 37／37，全部被引用 |
+| Raw sessions／responses | 40／400 |
+| Valid／rejected sessions | 35／5；pending、deduplicated 均 0 |
+| Valid／隨場隔離 responses | 350／50；直接 rejected、missing、unreadable 均 0 |
+| Valid correct／incorrect | 346／4，錯答分布於 3 個 child groups |
+| R1 eligible／formal R1 eligible sessions | 35／35，均為團隊確認的 prototype-0.3.3 |
+| Structural missing／warning records | 2,027／0 |
+
+Quality report 的 children 欄來自 session 引用且格式合法的相異 ID sets。children.rejected 的 2 個六碼 ID 各有合法 root node，其場次因版號被隔離。另有 3 場舊版引用兩個 32 碼 ID 且缺對應節點，產生 3 個 session child_id 錯誤；它們沒有進入六碼 ID sets。5 個 unknown_bank_version 依場次計數。Structural missing 包含隔離場次，38 個 R1 order、39 個非 B model version，加上 390 筆非 B 作答各 5 欄，合計 2,027。
+
+| 已執行的快照組合 | 技術驗證結果 |
+|---|---|
+| 僅載入現版 0.3.3 bank/plans | 35 valid、5 rejected。0.3.2 兩場與 0.2.0 三場皆缺同版 bank。 |
+| 三版 bank 與可載入的兩份 plans | 37 valid、3 rejected。0.3.2 兩場可驗；0.2.0 三場仍有 legacy Child ID。歷史快照取自 05960f0、c81d173、8661ce2。 |
+| 另載入 0.2.0 的六關 R1 plans | 140 份 plans 均含 Level 6；m1-v1 要求恰為 1–5，於設定階段拒絕整份檔案。 |
+
+正式研究範圍為上述已確認的 35 場。歷史版本重驗只用於判斷相容性。
+
+**最終測試。** 原有 58 項加上 [10 個 regression 案例](../../ml/tests/test_policy_compatibility.py)，共 68 passed（5.61 s）。一般 sandbox 預設 pytest 暫存目錄遇到 WinError 5；以一般使用者、全新 TEMP 子目錄執行 `python -m pytest -q ml --basetemp "$testDir" -p no:cacheprovider` 完成。先前已驗收的 fixture 10 筆、synthetic 10 人 100 筆與 140 人 1,400 筆沿用原紀錄。此次只有文件與測試異動。
+
+**驗收結論。** M1 通過，可送人工 review 後合回 model-opt，M2 可開始。M2 的資料母體、fold 單類風險與 bundle 相容性依[實作計畫](IMPLEMENTATION_PLAN.md)。
+
+**延後項目。** Root/session child 統計擴充、RT quantiles 與 short-RT 診斷、類別失衡與 plan 曝光報表、plans fingerprint 輸出、歷史六關 plans 與通用版本化政策，均待實際需求再評估。T4–T10 依原里程碑進行。研究來源由交付端確認，research manifest／allowlist 已結案。

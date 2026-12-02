@@ -52,6 +52,8 @@ adaptive-ml validate --input data/processed/real/r1/raw --bank content/question_
 
 ## 輸出與對帳
 
+正式交付的研究來源由團隊確認，操作者依交付範圍指定 `source_kind` 與題庫快照。讀取報告時，`children` 的分母是 session 引用的合法格式 Child ID 集合；root 節點合法性須另外核對。各欄位處置、跨版本重驗和已驗收的正式範圍分見 [m1-v1 規則表](../docs/ml/VALIDATION_POLICY.md)、[版本保存規範](../docs/ml/VERSION_MANAGEMENT.md) 與 [M1.1 最終驗收](../docs/ml/DEVELOPMENT_PROGRESS.md#m11-最終驗收)。
+
 | 階段 | 檔案 | 內容 |
 |---|---|---|
 | ingest | `raw_responses.jsonl`、`session_index.jsonl`、`ingestion_summary.json` | 逐題原值、場次 metadata、檔案雜湊、原始鍵與 JSON path、欄位存在性、解析或缺題診斷 |

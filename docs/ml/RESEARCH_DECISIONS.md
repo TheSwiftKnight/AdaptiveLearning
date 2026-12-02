@@ -6,7 +6,7 @@
 
 |階段|資料、目的與可支持的結論|
 |---|---|
-|Round 1|正式收案進行中，目標 140 位幼兒，各做一場 10 道正式題。使用現行題庫和預先產生的 Round 1 plans。用實收資料校準 IRT、訓練及比較答對機率模型。實收人數 UNKNOWN。以幼兒分組做交叉驗證，報告對新幼兒在此施測設計下的逐題預測表現。|
+|Round 1|正式收案進行中，目標 140 位幼兒，各做一場 10 道正式題。使用現行題庫和預先產生的 Round 1 plans。用實收資料校準 IRT、訓練及比較答對機率模型。本批已確認 35 個不同 Child ID，最終收案量待定。以幼兒分組做交叉驗證，報告對新幼兒在此施測設計下的逐題預測表現。|
 |Round 2|另一批幼兒參與固定選題 A 和適性選題 B。凍結模型後，A 可用於新 cohort 的外部**預測**驗證。B 的曝光由選題策略決定，需分開解讀。Round 2 資料不參與 Round 1 的調參或選模。|
 |能力估計|不另做獨立參考測驗。θ 及 posterior SD 僅描述指定 IRT 模型下的估計與不確定性，不能宣稱有獨立測驗支持的能力外部效度。|
 |現階段|交付可替換本機 JSON 的 pipeline。正式收案完成、品質確認與團隊選模後才進行全量重訓與正式匯出。|
@@ -31,14 +31,14 @@
 |實際操作測試版的 fixture|`data/synthetic/round1_test_session.json`。單一 CompletedSession，10 筆，prototype-0.3.3，無外層 session_id 與 uploaded_at。|T1/T3/T4 regression；T2 格式依據。操作人員的測試作答不進研究樣本。|
 |舊 fixture|同目錄 completed_session.json，prototype-0.1.0，包含 L6。|保留既有 Firebase integration test 與跨版本測例。|
 |T2 synthetic|依題庫和 plans 產生多位虛構幼兒的本機 JSON，保存 seed 與生成設定。|跑相同 parsing、驗證、fold、訓練、評估及測試匯出流程。效能數字僅作工程檢查。|
-|正式資料|後端組員提供授權的本機 RTDB export，預期為 root 或 sessions subtree。實際 shape、品質及版本覆蓋 UNVERIFIED。|收案完成後獨立執行正式實驗及選定模型的訓練。研究與測試資料分開執行與保存。|
+|正式資料|研究團隊於蒐集與交付時確認受測資格，操作者確認 real 來源與使用範圍。本次採用已確認的 prototype-0.3.3 有效 R1 場次。|正式 R1 使用 eligible_formal_round1；fixture／synthetic 僅供工程測試。答對率、RT 或裝置資訊不作為任意排除依據。正式比較另評估錯答群組數及收案完整性。詳見 [驗收紀錄](DEVELOPMENT_PROGRESS.md#m11-最終驗收)。|
 
 ## 分工及與 SPEC 的差異
 
 |原文件或既有系統|本次採用的範圍|
 |---|---|
 |SPEC §5.3 描述 Admin SDK 匯出|後端負責交付本機 JSON；ML 從本機讀取開始。資料庫管理、Firebase 部署與匯出作業由其他人負責。|
-|SPEC §5.5 與附錄仍列 Round 1 排法 TBD／試玩|本次依現行題庫及預先產生的 140 份 plans 規劃。實際曝光仍須從正式匯出核對。|
+|SPEC §5.5 與附錄仍列 Round 1 排法 TBD／試玩|本次依現行題庫及預先產生的 140 份 plans 規劃。本批 35 場匹配其中 9 份 plans，60 道正式題均有曝光。|
 |SPEC §6 預設 IRT 為主要方法，列三種難度模型及無猜測對照|比較表中六種模型；IRT 僅做五個 per-level b，排除 per-item、LLTM、hierarchical 及額外 Rasch 對照。選模兼顧 Round 1 評估與部署需求。|
 |SPEC FR-9 描述 IRT 驅動的前端選題|現況使用 mock IRT。ML 負責序列化與候選題機率介面；適性選題策略與前端整合由其他組員負責。|
 |SPEC §7.2–7.3 包含獨立測驗與效度／效率比較|無獨立參考測驗。此次交付以 Round 1 預測評估為主；Round 2 正式分析待施測設計確認後另定。|
@@ -49,5 +49,5 @@ ML 負責 ingestion、validation、cleaning、synthetic generator、features、�
 
 - [TBD] 正式比較時如何權衡校準、預測誤差與部署成本？誰核定最終版本及其設定？
 - [TBD] 是否採用計畫內 Logistic／Forest 的核心歷史組、固定 prefix 的共同題目分析、資料疑義覆核及納入政策？正式比較前記錄決議。
-- [TBD] 後端交付的節點、收案版本、歷史題庫、重做或跨裝置重複個案如何核實？首份授權 export 到位後確認。
+- [TBD] 後續交付若有重做或跨裝置重複個案，由研究團隊確認使用範圍。本批歷史版本僅做相容性核對。
 - [TBD] Round 2 的實際分派、曝光偏差分析、模型交付環境與正式評估範圍，由相關組員確認。

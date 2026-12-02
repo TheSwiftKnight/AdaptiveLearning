@@ -11,7 +11,7 @@ Audit 與初始規劃的 branch／HEAD 為 `model-opt`／`8661ce295e36437765b28b
 |DATA_SCHEMA §3–4、§19；web/src/types/index.ts、main.ts、firebase/index.ts|新版符合 CompletedSession。round=1、condition=R1、app_version=0.1.0，order_in_round2/model_version 為 null，無條件 B 的五個 IRT 欄位。responses 為字串鍵 1–10，與 seq_num 逐一相符。main 在測試結果畫面序列化完成的 payload；正式 upload 才在外層路徑提供 session_id，並寫入 serverTimestamp。匯出時 null 可能省略。§19 只列舊檔是 audit 時點差異。|
 |content/question_bank.json、web/src/setup/question-plans.json|prototype-0.3.3；十題 ID 與 140 份中的 round1[0] 完全一致，L1–5 各 3/2/2/2/1 題。十筆 level/type/n、0-based index 對應的 option_id、依 correct_option_id 重算的布林標籤都相符。2 題答對，重播均為 0，可作 regression oracle；RT 為秒。其他 plan 或重播行為需另測。|
 |data/synthetic/completed_session.json、web/tests/firebase.integration.ts|舊檔也有 10 筆，版本 prototype-0.1.0，含 level6_01；integration test 改套現行 plan 再上傳。保留原檔；沒有對應版題庫時只能測 parsing 及版本隔離。|
-|正式 RTDB export|實際 shape 與資料品質 UNVERIFIED。root、subtree、array 是需以結構測例先行覆蓋的契約；真正交付時另做首次驗收。|
+|正式 RTDB export|本機 root 與一基 responses array 已完成[首批驗收](DEVELOPMENT_PROGRESS.md#m11-最終驗收)。後續交付依相同流程重新驗證。|
 
 ## 架構與相依
 
@@ -138,6 +138,10 @@ Milestone 1 的階段產物採 JSONL ＋ JSON。原案規劃 CSV 加 JSON dtype 
 
 ## Milestone 2 · Training Preparation
 
+M2–M5 正式模式在 T4 建特徵及 T5 建 folds 前，須從本次交付的研究版本範圍篩選 `eligible_formal_round1`。多版本通過技術驗證後，仍須評估刺激與難度尺度能否合併。T4 以 `(bank_version, question_id)` 取答前可用的題目 metadata，feature schema 記錄支援題型、關卡、場長與資料契約。T5 按 child_id 分組，同一 ID 所有場次須位於同一 fold。
+
+本批 35 場只有 3 個 child groups 貢獻共 4 筆錯答，5-fold GroupKFold 必有至少兩個 test folds 沒有錯答。每 fold 記錄 train/test 的類別與群組數；單類 train 依 T6 的 fit_failed 規則，單類 test 的 ROC-AUC 記未定義並揭露可算 fold 數。解讀 Brier、log loss、calibration 與分關 IRT 時保留分母及不確定性。T8 model bundle 保存 bank version、fingerprint 與 feature schema，T9/T10 在候選題推論與重現時核對。版本來源見[版本保存規範](VERSION_MANAGEMENT.md)。
+
 ### T4　答前特徵
 
 - **相依／檔案**：T3 完整場次、版本題庫。於 `features/build.py` 定義 `build_one(profile, prior_responses, candidate)`；離線按 session/seq 逐題先產生向量再 append 真值。T9 呼叫同一函式。candidate 明帶預計呈題的 seq_num，cold-start 凍結 prefix 時亦維持真實題序。
@@ -234,4 +238,4 @@ fixture 執行 T1/T3/T4；smoke 先生成 JSON，再用共同 stages 執行六�
 
 直接讀現有 bank、plans、mock JSON 格式與 fixture；沿用 baseline 的固定 one-hot 定義、XGB 有效設定與 sklearn 指標公式，將它們抽入能接收配置與 fold 的模組。以現有 TS probability/EAP 作 parity oracle。保留 baseline.py、舊產物、舊 fixture 和 web tests 作歷史對照。新版新增 local reader、validator、generator、共享 split、prefix builder、六模型 adapters、評估、匯出與 CLI。取代舊 CSV 布林強轉、推測 n_options、舊 30×30 generator、單次 split、缺套件替代模型、以列序比對、等寬單次評估等做法。
 
-正式 export 結構／來源、歷史題庫取得方式、跨裝置重複與單場覆核政策 UNVERIFIED。建議先採共同完整場次以確保公平比較，但應報告排除偏差；敏感度分析可另行規劃。正式指標優先序、稀少關卡判讀、Logistic/RF 特徵集與 cold-start 母體待團隊確認。跨語言載入非 IRT 模型的環境 UNKNOWN，本階段交付可重現本機推論與 schema 給整合組員。每一 milestone 完成時依 [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) 更新測試與剩餘風險。
+本批 export 結構與研究範圍已完成驗收；跨裝置重複與後續個案覆核仍需研究團隊確認。建議先採共同完整場次以確保公平比較，但應報告排除偏差；敏感度分析可另行規劃。正式指標優先序、稀少關卡判讀、Logistic/RF 特徵集與 cold-start 母體待團隊確認。跨語言載入非 IRT 模型的環境 UNKNOWN，本階段交付可重現本機推論與 schema 給整合組員。每一 milestone 完成時依 [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) 更新測試與剩餘風險。

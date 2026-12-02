@@ -107,11 +107,11 @@ SOURCE：`web/src/types/index.ts:30 Setup,57 SessionDraft,66 CompletedSession`�
 | n_options | 必填 int | L0–5 依序 1、3、6、3、9、9；盤面變化維度依序 0、1、1、2、2、3 |
 | is_anchor | 必填 boolean | 跨 R1 計畫的共同校準題，練習必為 false |
 
-VERIFIED 執行含音檔存在／非空檢查的 validator 成功，版本一致。正式收案實際使用哪些版本仍待 export 核對。
+VERIFIED 執行含音檔存在／非空檢查的 validator 成功，版本一致。本批正式研究使用的版本見 §19。
 
 ## 6. Complete Data Dictionary 的關聯與衍生欄
 
-§2–5 涵蓋完整 RTDB 與題庫字典。離線 flatten 時，以 session 外層鍵及 responses 子鍵保留原始定位，複製同場月齡、輪次、條件、版本等，再依 (bank_version, question_id) 多對一 join 題庫；不可把 item_id 單獨當跨版主鍵。JSON 數字鍵在不同匯出／SDK 可能呈為 object 或按索引排列的 array（索引 0 可能為 null）；應保留實際鍵或索引後再檢查 1–10，不能先刪空再重編。實際匯出形狀 UNVERIFIED。測試取值方式見 `web/tests/firebase.integration.ts:49–58`。
+§2–5 涵蓋完整 RTDB 與題庫字典。離線 flatten 時，以 session 外層鍵及 responses 子鍵保留原始定位，複製同場月齡、輪次、條件、版本等，再依 (bank_version, question_id) 多對一 join 題庫；不可把 item_id 單獨當跨版主鍵。JSON 數字鍵在不同匯出／SDK 可能呈為 object 或按索引排列的 array（索引 0 可能為 null）；應保留實際鍵或索引後再檢查 1–10，不能先刪空再重編。本批實際匯出形狀見 §19。測試取值方式見 `web/tests/firebase.integration.ts:49–58`。
 
 | 相關資料 | 欄位與用途 |
 |---|---|
@@ -142,7 +142,7 @@ SOURCE：`web/src/session/local.ts:73`、`web/src/session/tester-log.ts:5 Tester
 | model_version | null／缺鍵 | null／缺鍵 | mock-v2-five-stages（此快照） |
 | 五個 IRT 欄位 | 省略 | 省略，可離線 replay | 五欄均記錄 |
 | 題源 | 本機 assignment 對應固定 plan | 固定每關兩題 | 排除保留 A 題與 seen 後最大 Fisher information |
-| 正式資料可用度 | 正式 UI 已開放，實際樣本 UNVERIFIED | 僅測試 UI 開放 | 僅測試 UI 開放 |
+| 正式資料可用度 | 正式 UI 已開放，本批已確認 35 場 | 僅測試 UI 開放 | 僅測試 UI 開放 |
 
 資料庫接受三種 condition，正式 UI 有更窄限制。現行 generated payload 的差異見 `web/src/main.ts:129,213,383`；分析時勿僅依有無 θ 欄推定輪次。
 
@@ -268,9 +268,9 @@ SOURCE：`web/src/session/local.ts:73`、`web/src/session/tester-log.ts:5 Tester
 
 | 資料 | 本次結果 | 可作何種判讀 |
 |---|---|---|
-| 真實 RTDB export | **UNVERIFIED**。workspace 未發現授權的真實資料。本次未連線資料庫或登記表。 | 缺值、重複、不完整、錯序、無效題號、版本差異、RT、實收分布與 GroupKFold 可行樣本數均 UNKNOWN。 |
+| 真實 RTDB export | **2026-12-03 VERIFIED**。本次本機 root 有 children 與 sessions。40 場 responses 均為一基 array，index 0 為 null，index 1–10 對應 seq_num。 | 現版 35 場 R1 已確認為研究資料。節點、外鍵、作答與原始 label 已對帳，計數見 [M1.1 最終驗收](DEVELOPMENT_PROGRESS.md#m11-最終驗收)。 |
 | data/synthetic/round1_test_session.json | Milestone 1 實測版單場 payload，prototype-0.3.3。十題依 Round 1 第一份 plan，兩題答對。無 RTDB 場次鍵、children 節點或 uploaded_at。 | 用於 core 資料契約、版本題庫及 label regression。 |
 | data/synthetic/completed_session.json | VERIFIED 為單個 session payload，舊版 prototype-0.1.0，含 10 筆、沒有 server uploaded_at，含一題 L6。十個題號中九個同名可在現版找到。 | 可檢查舊資料形狀，不能當現版 ground truth。Emulator 測試先以新 plan 重寫題號、選項與 label 再寫入。見 web/tests/firebase.integration.ts:37–48。 |
 | baseline 模擬資料 | VERIFIED 預設 30×30 rows，實際每個假孩子分成 9/10/10/1 列四場；有現版沒有的題型與關卡。 | 適合測通舊 flat CSV 流程，不能作真實資料品質或模型效度證據。見 models/baseline/baseline.py:101 make_synthetic。 |
 
-後續核對需要一份獲授權的去識別本機 export（至少 sessions，若要驗 participant 外鍵則含 children）、匯出節點／日期、部署或收案版本及對應題庫快照。保留一致替代鍵、完整場次與數值型別即可，不需任何 credentials 或姓名。以受控資料目錄做統計，只在文件記錄聚合結果與未知項目。
+後續批次仍需保存交付範圍與對應部署快照。節點合法性、session 的 child_id 格式、外鍵存在性及依 session status 計算的 child 集合是四種不同的檢查。§11 的 R2 跨場配對與重題屬研究核對項目，現行 T3 只檢查場內重題及適用的跨場月齡／重複 R1。實際處置見 [m1-v1 規則表](VALIDATION_POLICY.md)，部署內容辨識見[版本保存規範](VERSION_MANAGEMENT.md)。
