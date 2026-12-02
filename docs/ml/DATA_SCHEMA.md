@@ -1,0 +1,276 @@
+# 施測資料契約與離線分析欄位
+
+| 稽核項目 | 快照 |
+|---|---|
+| Audit Date | 2026-12-02（Asia/Taipei） |
+| Git Branch / Commit | `model-opt` / `8661ce295e36437765b28b3040d1a2065eeed6a6` |
+| Working Tree Status | 開始稽核時 clean，文件描述產出前的 HEAD。後續 session 先比對 HEAD、工作樹及引用檔案。 |
+| SPEC Version | Draft v0.4（2026-11-23） |
+| Question Bank Version | `prototype-0.3.3`，出題表與 mock 參數的 bank_version 相同 |
+| Model Version | 前端 `mock-v2-five-stages`；離線 baseline 未定義研究版本號，booster 檔內 XGBoost 格式版本為 3.2.0 |
+| Actual Data Availability | 使用者回報 Round 1 已開始收案。本機資料目錄僅有 synthetic fixture，未發現授權的真實 JSON export。 |
+| Unverified Components | 實際部署版本與 Rules、真實樣本數與資料品質、Round 2 正式資料、實機與 Emulator 整合、完整 baseline 重訓均為 UNVERIFIED。 |
+
+**證據標記**　SOURCE 代表此 commit 的程式路徑，SPEC 代表研究要求，VERIFIED 代表本次實際檢查，INFERENCE 代表推論，UNKNOWN 代表缺乏證據。功能表中的 UNVERIFIED 表示尚無法驗證。行號以此 commit 為準。
+
+**Inspected Files**　`web/src/types/index.ts`、`web/src/main.ts`、`web/src/{setup/{view,plans},game/audio,adaptive/irt,session/{local,tester-log},firebase/index}.ts`、`web/src/setup/question-plans.json`、`web/scripts/{validate-bank,generate-plans}.ts`、`content/question_bank.json`、`models/item_params_mock_v1.json`、兩份 database.rules.json 與 Firebase 設定、SPEC §4–7、data/synthetic/completed_session.json、web/tests/、docs/google-sheets/、models/baseline/baseline.py 與 outputs/。研究目的、模型狀態及測試紀錄另見 [AUDIT_REPORT.md](AUDIT_REPORT.md)。
+
+## 1. Firebase RTDB Structure
+
+```text
+/children/{child_id}/created_at
+/sessions/{session_id}/{session 欄位}
+/sessions/{session_id}/responses/{1 … 10}/{response 欄位}
+```
+
+SOURCE：`web/src/firebase/index.ts:73 uploadSession,101 ensureChild`、`database.rules.json:2–18`。根層拒讀寫；上述兩種記錄只准新增，無 Auth。child 與 session 是兩次獨立 set。題庫與模型由應用程式帶入。正式研究的平表粒度為一筆有效正式作答，主鍵為 (session_id, seq_num)；session_id 從路徑取出。SPEC §5.3 的 time_stamp 是 started_at 別名，RTDB 沒有獨立同名欄位。
+
+## 2. Participant-level Schema
+
+| 欄位 | 型別、合法域及單位 | 產生／儲存、缺值語意 |
+|---|---|---|
+| children 路徑鍵 child_id | string，Rules 要求 6 碼 [A-Z2-9] | `main.ts:213` 於設定產生，Round 2 同次流程沿用；首頁重開會配新代號。實作 alphabet 字串有 34 字元但使用 byte % 32，因此實際不會抽到末兩字元 8、9。不可用較窄字元集拒收歷史資料。 |
+| created_at | number，伺服器 Unix epoch 毫秒 | `ensureChild:101` 在完整場次上傳前嘗試建立。Rules 只驗鍵存在，未驗型別。建立失敗被捕捉，不能因 participant 節點缺少便推定 session 無效。 |
+
+age_month 每場存在 session；child 節點無月齡、施測者或作答陣列。本機 ChildProgress（`web/src/session/local.ts:6`）持有 round、assignment（從 0）、firstCondition?、seen、completed。這些是出題控制資訊，未上傳。
+
+## 3. Session-level Schema
+
+下表及 §4 的 **規則** 欄標示 RTDB 強制的最小條件。「無」表示前端仍可能必填，舊版／其他 writer 可漏寫。TS 的 number 要依產生方式另分整數與浮點。
+
+| 欄位 | 前端型別與值域／單位 | 來源和意義 | 規則 |
+|---|---|---|---|
+| session_id（路徑鍵） | string，現行 32 碼小寫 hex | 每次開始用 16 random bytes；R2 兩場不同 | 只限節點新增，無格式檢查 |
+| child_id | string，同 §2 | Setup 的匿名分組鍵 | 必有、string；未驗 regex／外鍵 |
+| age_month | int，月；UI 36–71 | 選 3/4/5 歲 ×12 加 0–11 月；同次 R2 沿用 | 必有、number、24–96 含端點，未限整數 |
+| round | int 1/2 | 設定決定研究輪次；正式入口強制 1 | 值 1/2 |
+| condition | enum string R1/A/B | 該輪場次的出題方式 | 枚舉，不驗與 round 配對 |
+| order_in_round2 | int 1/2 或 null | R2 場次位置；R1 草稿寫 null | 無 |
+| started_at | int，裝置 epoch ms | 設定先賦值，呈現第一題正式題時覆寫，已排除教學 | 必有、number |
+| ended_at | int，裝置 epoch ms | 第十題首次點選後進入 finish 即賦值 | 必有、number |
+| uploaded_at | int，伺服器 epoch ms | uploadSession 於 set 附 serverTimestamp；草稿和 CompletedSession 無此欄 | 必有、number |
+| bank_version | string，此版 prototype-0.3.3 | 建立 draft 時從載入題庫複製。回接 metadata 的必要條件 | 無 |
+| model_version | string 或 null | B 從 mockModel.model_version 複製；其餘 draft 寫 null | 無 |
+| app_version | string，此版 0.1.0 | web/package.json 的 version；不同 commit 可能相同 | 無 |
+| device | string | 開始時取瀏覽器 navigator.userAgent；自由文字 | 無 |
+| responses | Record<string,Response> | draft 從空物件累積；完成時整場一次上傳 | 必有鍵 1–10、子鍵限此集合 |
+
+SOURCE：`web/src/types/index.ts:30 Setup,57 SessionDraft,66 CompletedSession`；`web/src/main.ts:129,211–234 showSetup,315 showQuestion,436 finish`；`web/src/firebase/index.ts:73`；`database.rules.json:14`。UI 範圍外但在 Rules 內的月齡應標記版本／來源待查。device 不適合作為穩定的裝置或人員鍵。
+
+## 4. Response-level Schema
+
+每列描述所呈現題目的第一次有效點擊。下表共用來源 `web/src/types/index.ts:38 Response`、`web/src/main.ts:311,362–394 showQuestion`、`web/src/game/audio.ts:9,26–40 questionAudio`、`database.rules.json:17`。
+
+| 欄位 | 前端型別、單位、合法域 | 產生時機／語意 | 規則 |
+|---|---|---|---|
+| response 路徑鍵 | string "1"…"10" | 作答時 String(seq) | 必為十個合法鍵之一 |
+| seq_num | int 1–10 | 已有 response 數 +1，正式場內次序 | 必有 number，未驗等於鍵 |
+| question_id | string | 呈題的 item_id。與 bank_version 合成查表鍵 | 必有 string |
+| question_difficulty | int 1–5 | 題庫 level 的快照，離散設計關卡 | 無 |
+| question_type | string，現版 color/size/shape | 題庫 question_type；TS 另容許歷史 hybrid | 無 |
+| n_options | int 3/6/9 | 呈題時選項數，推論 c=1/n | 必有 3/6/9 |
+| selected_option | int 0…n_options−1 | 首擊在原始 options 陣列的位置 | 無 |
+| selected_option_id | string，題內 ID | 被點選的 options[index].option_id | 無 |
+| is_correct | boolean | selected_option_id 與 correct_option_id 相等 | 必有 boolean |
+| response_time | 有限 number ≥0，秒 | 單調時鐘 performance.now() 減首次音訊 ended，再除 1,000；含首播後重播或停頓 | 必有 number ≥0 |
+| audio_replays | int ≥0，次 | 首次 ended 後成功再次啟動播放的次數 | 無 |
+| presented_at | int，裝置 epoch ms | 畫出題目後、開始播放前擷取 Date.now() | 無 |
+| theta_before | 有限 number，能力尺度 | B 以先前作答 EAP 的平均；空 history=0，網格 [−8,8] | 無 |
+| se_before | 有限 number ≥0，能力尺度 | B 的答前 posterior SD，初值 1 | 無 |
+| p_predicted | 有限 number，機率 [1/n,1] | B 用 before θ、該關 b 與 n 預測本題 | 無 |
+| theta_after | 有限 number，能力尺度 | B 加入本題 is_correct 後的 EAP 平均，網格同上 | 無 |
+| se_after | 有限 number ≥0，能力尺度 | B 加入本題後的 posterior SD | 無 |
+
+語音未播畢、重播中、播放失敗時答案按鈕鎖定；首擊後鎖定至轉題。RT 不含首播長度，也不是 epoch 時間差的直接量測。不存在錯誤點擊數、逐次 replay 時刻或點擊時刻。練習不進 responses，B 每場獨立 history。數值算法見 `web/src/adaptive/irt.ts:15,29`。
+
+## 5. Question Bank Schema
+
+`content/question_bank.json` 為版本化靜態資料（根物件包含 bank_version, items）。`web/src/types/index.ts:1–26 Features/Option/Item` 定義形狀；`web/scripts/validate-bank.ts:14–78` 驗證現版更窄的規格。
+
+| 欄位 | 必要性與型別 | 值域、意義與儲存時機 |
+|---|---|---|
+| bank_version | 必填 string | 維護題庫時指定的非空版本；與 plan/model 相等；每 session 複製 |
+| items | 必填 array<Item> | 61 題，含 1 題練習及 60 題正式 |
+| item_id | 必填 string | 非空、版本內唯一；對應 response.question_id |
+| level | 必填 int | 0 練習，1–5 正式；對應 response.question_difficulty |
+| question_type | 必填 enum string | level 0 practice；正式 color/size/shape。TS 保留 hybrid，相容歷史分析 |
+| prompt_text | 必填 string | 實際語音文字，至少 10 個漢字；一個 audio_ref 對應同文 |
+| audio_ref | 必填 string | 相對 content/ 的 audio/*.mp3，檔名小寫英數及連字號；多題可共用 |
+| target_features | 必填 object，鍵為 Features 的子集 | 本版依題型指定單一 color/size/shape；練習指定 shape。未用特徵鍵省略 |
+| options | 必填有序 array<Option> | 順序即呈現位置。長度等於 n_options。作答時無洗牌 |
+| options[].option_id | 必填 string | 非空、題內唯一，與 selected_option_id 同層比對 |
+| options[].features | 必填 object | 每個選項三個特徵都存在，用於 SVG 呈現及找唯一符合目標者 |
+| features.color | 必填 enum string（當在 options 內） | red、blue、yellow、green |
+| features.shape | 同上 | circle、square、triangle、star、heart、rabbit、watering_can、fish、umbrella |
+| features.size | 同上 | small、medium、large；大小題只用 small/large，唯一最大或最小 |
+| correct_option_id | 必填 string | 唯一符合 target_features 的選項 ID，維護題庫時指定 |
+| n_options | 必填 int | L0–5 依序 1、3、6、3、9、9；盤面變化維度依序 0、1、1、2、2、3 |
+| is_anchor | 必填 boolean | 跨 R1 計畫的共同校準題，練習必為 false |
+
+VERIFIED 執行含音檔存在／非空檢查的 validator 成功，版本一致。本批正式研究使用的版本見 §19。
+
+## 6. Complete Data Dictionary 的關聯與衍生欄
+
+§2–5 涵蓋完整 RTDB 與題庫字典。離線 flatten 時，以 session 外層鍵及 responses 子鍵保留原始定位，複製同場月齡、輪次、條件、版本等，再依 (bank_version, question_id) 多對一 join 題庫；不可把 item_id 單獨當跨版主鍵。JSON 數字鍵在不同匯出／SDK 可能呈為 object 或按索引排列的 array（索引 0 可能為 null）；應保留實際鍵或索引後再檢查 1–10，不能先刪空再重編。本批實際匯出形狀見 §19。測試取值方式見 `web/tests/firebase.integration.ts:49–58`。
+
+| 相關資料 | 欄位與用途 |
+|---|---|
+| 出題表 | web/src/setup/question-plans.json 的 bank_version、round1（140 個有序 ID 陣列）、conditionA（10 個 ID）；記錄表定安排，資料庫只存實際呈題。 |
+| IRT 參數 | models/item_params_mock_v1.json 的 model_version、bank_version、difficulty_by_level（以關卡字串為鍵，值為連續 b）。檔名與 model_version 分別管理。 |
+| 本機 receipt | 儲存 pending 內容與 uploaded_at；此時間來自 adapter 回傳的裝置時間，RTDB uploaded_at 才是伺服器值。 |
+| Sheets 旁路 | session_id、tester_id、tester_name、completed_at（即 ended_at）、child_id、age_month、round、condition；接收端新增 received_at，兩個時間以台灣時區顯示。無逐題資料。不需要施測者姓名即可做主要分析。 |
+| Baseline CSV | B 腳本接受 childId/ageMonths/questionId/skill/presetDifficulty/correct/seq/sessionId/isTestData 的別名；is_test_data 是外部平表旗標，非 RTDB 欄位。 |
+
+SOURCE：`web/src/session/local.ts:73`、`web/src/session/tester-log.ts:5 TesterLog,16 createTesterLogStore`、`docs/google-sheets/Code.gs:48 appendRecord_,79 taiwanTime_`、`models/baseline/baseline.py:52–69`。
+
+## 7. Required / Optional / Nullable
+
+**應用層**要求 §2–5 表中列出的欄位，例外是五個 IRT 欄在 Response 型別為 optional，只有 B 寫入；order_in_round2、model_version 在 draft 可顯式 null。uploaded_at 直到上傳才存在，participant 建立也可能與 session 不同步。題庫物件沒有 nullable 欄。
+
+**持久層**的 null 在 RTDB 表示沒有該子節點，因此 export 中 R1 的 order_in_round2/model_version、A 的 model_version 可缺鍵。B 的五個欄位在 Rules 都不強制；對現行前端產物則應全部存在。分開統計結構性缺值與應產生而遺失的值。Rules 未禁止 response 多出未定義的欄位，匯入時應保留來源版本資訊。
+
+## 8. Data Types and Units
+
+裝置及 server 的 *_at 都是 Unix epoch 毫秒；response_time 是秒；age_month 是整月；seq_num 為 1-based，selected_option 為 0-based；θ、b、SE 是 IRT 相對尺度，p 是機率。序號、關卡、年齡、選項位置、重播數應檢查整數；Rules 多數只驗 number。將布林與數字做顯式型別驗證後再進 CSV，避免把字串 "false" 當真值。
+
+## 9. Round / Condition 差異
+
+| 欄位／機制 | Round 1 | Round 2 A | Round 2 B |
+|---|---|---|---|
+| round、condition | 1、R1 | 2、A | 2、B |
+| order_in_round2 | null／缺鍵 | 1 或 2 | 1 或 2，同孩子兩場互補 |
+| model_version | null／缺鍵 | null／缺鍵 | mock-v2-five-stages（此快照） |
+| 五個 IRT 欄位 | 省略 | 省略，可離線 replay | 五欄均記錄 |
+| 題源 | 本機 assignment 對應固定 plan | 固定每關兩題 | 排除保留 A 題與 seen 後最大 Fisher information |
+| 正式資料可用度 | 正式 UI 已開放，本批已確認 35 場 | 僅測試 UI 開放 | 僅測試 UI 開放 |
+
+資料庫接受三種 condition，正式 UI 有更窄限制。現行 generated payload 的差異見 `web/src/main.ts:129,213,383`；分析時勿僅依有無 θ 欄推定輪次。
+
+## 10. Data Validation Constraints
+
+1. **結構**：逐 session 查必要型別、有限數、完整十鍵、非空 child_id 與版本，區別缺鍵與合法 null；依版本檢查 UI 值域。僅有 children 節點不算完成場。
+2. **鍵與去重**：同份 export 的 RTDB 唯一路徑天然同鍵一值；合併多份 snapshot 時同 (session_id,seq_num) 可能再次出現。區分完全相同與同鍵衝突，另標記同孩子同條件多場、近同時間與題序。自動去重不能只用 question_id 或 child_id。
+3. **候選資料品質指標**：依版本、round/condition、月齡、關卡／題型／anchor、場次位置統計完整度、曝光數、結果正負類、RT 分布與重播。樣本小時保留分母及孩子數。閾值、排除政策 [TBD]。
+4. **驗證範圍**：Rules 阻擋缺少必要題鍵及不合法 n_options，但不驗證每個欄位、label 正確性或參與來源。離線檢查需區分 schema 違反與可疑但仍合法的觀測。
+
+## 11. Cross-field Validation Rules
+
+| 對象 | 檢核與解讀 |
+|---|---|
+| 時序 | response key == seq_num；按數值排 1–10，勿字典序排序。第一筆 presented_at 應接近 started_at，呈題時刻應在 started_at…ended_at 且隨題序遞增；裝置時鐘跳動需調查。uploaded_at 來自另一時鐘，延遲／時差不能直接視為作答時間。 |
+| 題目與 label | 查相同版本 item；level>0、question_type、n_options 必須一致。用選項位置查 ID、用 ID 與正解重算 is_correct，檢查索引越界。舊版 join 不到時不可硬套新版。 |
+| 場次與孩子 | round=1 ↔ R1，round=2 ↔ A/B；現行同場不重題。R1 單場應涵蓋五關；R2 同次流程同 ID／月齡，場次 1/2 各一，A/B 題不重複。查重做替換及未完成配對，不擅自刪除。 |
+| IRT | B 首題 (θ,SE)=(0,1)，相鄰 before 應接前題 after；依 model_version 對應的 b、n、答前 θ 重算 p，依 prefix 重算 EAP。不能以新參數檢驗舊 logged p。 |
+| 時間與重播 | RT 非負且有限，replays 非負整數；長尾與背景停留、重播相關，無既定上限。可比對相鄰呈題時距以發現單位異常，時鐘不同只能作異常訊號。 |
+
+## 12. Missing Value Semantics
+
+缺少第 k 題並非答錯；缺少歷史 RT／θ 並非 0。首題沒有 prior response，可明列 history_count=0。A、R1 本來無 logged θ；若離線產生 θ，記錄所用 fold／參數版本並與 logged 值區別。unknown bank_version 或 n_options 缺失時先標示，只有取得相符題庫才可回補。作廢及中途退出不留 RTDB 分母，無法用「無 session」辨別未參加、退出或待上傳。
+
+## 13. Data Quality Risks 與上傳生命週期
+
+`web/src/main.ts:66 attachDiscard,90 stopSession,436 finish,504 pagehide`、`web/src/session/local.ts:23 createLocalStore`：正式版逐題在記憶體及 localStorage 草稿暫存，tab 的 sessionStorage 追蹤 active-draft。長按三秒確認作廢或離開清除活動草稿；seen 在呈題時另存。第十題完成轉 pending，重送沿用同 session_id；成功後存 receipt、移除 pending。測試模式的作答及上傳為 no-op，但仍存本機分派進度。
+
+同頁 inFlight 避免重複送，15 秒逾時不取消 SDK write。重載／跨分頁／receipt 寫入失敗可能留下無法判別的 pending；create-only 拒絕覆寫，無 client read-back。children 可孤立或缺漏。Sheets 另用 queue、鎖與 session_id 去重，未登記不表示 RTDB 遺失。這些都是 SOURCE／INFERENCE 的可能情形，實際發生率 UNKNOWN。
+
+## 14. Synthetic JSON Examples
+
+下例為**完全虛構**的已上傳 R1 root snapshot，匿名鍵與時間專為示例建立。十題依目前第一份 plan，刻意每題選索引 0，保留題庫決定的正誤。R1 兩個 null 欄以匯出時缺鍵呈現。
+
+```json
+{
+  "children": {"DEMOAA": {"created_at": 1800000097000}},
+  "sessions": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "child_id": "DEMOAA", "age_month": 48, "round": 1, "condition": "R1",
+      "started_at": 1800000000000, "ended_at": 1800000096000, "uploaded_at": 1800000097100,
+      "bank_version": "prototype-0.3.3", "app_version": "0.1.0", "device": "Synthetic Tablet",
+      "responses": {
+        "1": {"seq_num":1,"question_id":"level1_01","question_difficulty":1,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":true,"response_time":1.25,"audio_replays":0,"presented_at":1800000000002},
+        "2": {"seq_num":2,"question_id":"level1_02","question_difficulty":1,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000010002},
+        "3": {"seq_num":3,"question_id":"level1_03","question_difficulty":1,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000020002},
+        "4": {"seq_num":4,"question_id":"level2_01","question_difficulty":2,"question_type":"color","n_options":6,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000030002},
+        "5": {"seq_num":5,"question_id":"level2_02","question_difficulty":2,"question_type":"shape","n_options":6,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000040002},
+        "6": {"seq_num":6,"question_id":"level3_01","question_difficulty":3,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000050002},
+        "7": {"seq_num":7,"question_id":"level3_02","question_difficulty":3,"question_type":"shape","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000060002},
+        "8": {"seq_num":8,"question_id":"level4_01","question_difficulty":4,"question_type":"color","n_options":9,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000070002},
+        "9": {"seq_num":9,"question_id":"level4_02","question_difficulty":4,"question_type":"shape","n_options":9,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000080002},
+        "10": {"seq_num":10,"question_id":"level5_01","question_difficulty":5,"question_type":"size","n_options":9,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000090002}
+      }
+    }
+  }
+}
+```
+
+以下為題庫層的 Item 範例，以虛構題號組成合法的 L1 顏色題。實際 lookup 必須使用對應版本的已收錄題號。
+
+```json
+{
+  "item_id": "example_color_01",
+  "level": 1,
+  "question_type": "color",
+  "prompt_text": "一起來找找看，紅色的在哪裡呢？",
+  "audio_ref": "audio/red.mp3",
+  "target_features": {
+    "color": "red"
+  },
+  "options": [
+    {
+      "option_id": "A",
+      "features": {
+        "color": "red",
+        "shape": "rabbit",
+        "size": "medium"
+      }
+    },
+    {
+      "option_id": "B",
+      "features": {
+        "color": "blue",
+        "shape": "rabbit",
+        "size": "medium"
+      }
+    },
+    {
+      "option_id": "C",
+      "features": {
+        "color": "green",
+        "shape": "rabbit",
+        "size": "medium"
+      }
+    }
+  ],
+  "correct_option_id": "A",
+  "n_options": 3,
+  "is_anchor": false
+}
+```
+
+## 15. Potential Static Features
+
+答前可知 age_month、seq_num、question_type、level、n_options；也可從版本化題庫取得盤面變化維度、目標屬性、anchor 標記等候選特徵。現有 build_features 只用前五欄展開成八個數值。關卡、選項數、固定題序與 anchor 曝光有相依性，解讀模型時需檢查。child_id 僅用於分組，session_id 用於定位。是否納入額外盤面欄尚未定案。
+
+## 16. Potential Historical Features
+
+以 (session_id,seq_num) 排序，預測第 t 題只取 seq<t 的正確數／分母、累積正確率、最近 k 題、歷史平均 RT／重播數、使用凍結 b 的答前 θ/SE。空 prefix 記為 0 筆，平均值的缺失依模型決定處理方式。R2 各 condition 的能力從相同 prior 開始；跨場特徵不能默認合併。SPEC §7.1 的 cold-start 用 k=0/3/5 前綴評估剩餘題，需明定剩餘題評估時是否再更新與分母。
+
+## 17. Prediction Target
+
+一列一筆正式首次有效點選；y=is_correct，估計 P(y=true | 候選題、作答前可取得資訊)。`web/src/main.ts:365–391` 定義真值與 B 的 logged prediction。RT、所選選項與 after θ 會在此時才產生。輸出機率應可回對 session_id/seq_num 及模型版本，以便不同模型比較同一題。
+
+## 18. Potential Data Leakage Risks
+
+- 先依 child_id 分 fold；同孩子多場不可分開。重新編號造成的物理同人問題只能由施測流程佐證。任何 b、每關平均、歷史特徵所需人口先驗、補值器、調參與校準器應只用 training partition fit。
+- 禁用當題 is_correct 衍生欄、所選選項、RT、replays、theta_after/se_after、全場正確率或結束時間作為當題特徵。B 的 before/p 本身反映特定選題模型，須審視部署可得性及參數是否含測試資料。
+- 留 R2 A 作凍結後外部驗證；勿將其用於調參。B 的模型選題造成曝光偏差；同一題在不同條件被選中的機率不同。不同位置變體、anchor 重複及固定順序可能提高已知題目的泛化表現，評估需註明預測對象。
+
+## 19. Actual Data 與 Source Code Schema 的一致性
+
+| 資料 | 本次結果 | 可作何種判讀 |
+|---|---|---|
+| 真實 RTDB export | **2026-12-03 VERIFIED**。本次本機 root 有 children 與 sessions。40 場 responses 均為一基 array，index 0 為 null，index 1–10 對應 seq_num。 | 現版 35 場 R1 已確認為研究資料。節點、外鍵、作答與原始 label 已對帳，計數見 [M1.1 最終驗收](DEVELOPMENT_PROGRESS.md#m11-最終驗收)。 |
+| data/synthetic/round1_test_session.json | Milestone 1 實測版單場 payload，prototype-0.3.3。十題依 Round 1 第一份 plan，兩題答對。無 RTDB 場次鍵、children 節點或 uploaded_at。 | 用於 core 資料契約、版本題庫及 label regression。 |
+| data/synthetic/completed_session.json | VERIFIED 為單個 session payload，舊版 prototype-0.1.0，含 10 筆、沒有 server uploaded_at，含一題 L6。十個題號中九個同名可在現版找到。 | 可檢查舊資料形狀，不能當現版 ground truth。Emulator 測試先以新 plan 重寫題號、選項與 label 再寫入。見 web/tests/firebase.integration.ts:37–48。 |
+| baseline 模擬資料 | VERIFIED 預設 30×30 rows，實際每個假孩子分成 9/10/10/1 列四場；有現版沒有的題型與關卡。 | 適合測通舊 flat CSV 流程，不能作真實資料品質或模型效度證據。見 models/baseline/baseline.py:101 make_synthetic。 |
+
+後續批次仍需保存交付範圍與對應部署快照。節點合法性、session 的 child_id 格式、外鍵存在性及依 session status 計算的 child 集合是四種不同的檢查。§11 的 R2 跨場配對與重題屬研究核對項目，現行 T3 只檢查場內重題及適用的跨場月齡／重複 R1。實際處置見 [m1-v1 規則表](VALIDATION_POLICY.md)，部署內容辨識見[版本保存規範](VERSION_MANAGEMENT.md)。
