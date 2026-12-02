@@ -8,14 +8,49 @@ from adaptive_ml.data.validate import validate
 from conftest import FIXTURE, OLD_FIXTURE
 
 
+def _canonical_json_sha256(raw: bytes) -> str:
+    """Hash fixture content independently of the ingestion fingerprint."""
+    canonical = json.dumps(
+        json.loads(raw), sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+@pytest.mark.parametrize(
+    "formatted",
+    [
+        pytest.param(b'{\r\n  "name": "shape",\r\n  "answers": [1, 2]\r\n}\r\n', id="crlf"),
+        pytest.param(b'{\n    "name": "shape",\n    "answers": [1, 2]\n}\n', id="indentation"),
+        pytest.param(b'{"name":"shape","answers":[1,2]}', id="compact"),
+        pytest.param(b'{\n  "answers": [1, 2],\n  "name": "shape"\n}\n', id="object-key-order"),
+    ],
+)
+def test_fixture_hash_ignores_json_formatting(formatted):
+    original = b'{\n  "name": "shape",\n  "answers": [1, 2]\n}\n'
+    assert _canonical_json_sha256(formatted) == _canonical_json_sha256(original)
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        pytest.param(b'{"name":"color","answers":[1,2]}', id="field-value"),
+        pytest.param(b'{"name":"shape","answers":[2,1]}', id="array-order"),
+    ],
+)
+def test_fixture_hash_detects_json_content_changes(changed):
+    original = b'{"name":"shape","answers":[1,2]}'
+    assert _canonical_json_sha256(changed) != _canonical_json_sha256(original)
+
+
 def test_current_and_legacy_fixture(bank, plans):
+    # Derived from the historical raw hashes: CRLF for FIXTURE and LF for OLD_FIXTURE.
     known_hashes = {
-        FIXTURE: "ea34e0fd24e0c7af3b155600eee0edf492bc0d7bf75a7eacbb7fd9c9b5df5a71",
-        OLD_FIXTURE: "c75dfc9ef0a478f08d1674e1f56cbe6fe80214ef5d16e27bb61a98c39b2ee6c3",
+        FIXTURE: "474ce83a5349abe918e442d49244f6ec2df173108574fad7e2a0e7c5b6a8bba6",
+        OLD_FIXTURE: "e14a009cea29267c7f2b110eced501a638a543edb0baa0c7fcd4d0f381450b7d",
     }
     for path, expected in known_hashes.items():
         before = path.read_bytes()
-        assert hashlib.sha256(before).hexdigest() == expected
+        assert _canonical_json_sha256(before) == expected
         raw = ingest(path, "fixture")
         result = validate(raw, {bank["bank_version"]: bank}, plans=[plans])
         assert len(raw["sessions"]) == 1 and len(raw["raw_rows"]) == 10
