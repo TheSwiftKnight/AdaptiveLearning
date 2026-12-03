@@ -61,7 +61,7 @@ COLUMN_ALIASES = {
     "isTestData": "is_test_data",
 }
 
-SKILLS = ["color", "shape", "size", "hybrid"]
+SKILLS = ["color", "shape", "size", "hybrid", "knowledge", "logic"]
 LABEL = "is_correct"
 NUM_FEATURES = ["age_month", "question_difficulty", "n_options", "seq_num"]
 CAT_FEATURES = ["question_type"]
