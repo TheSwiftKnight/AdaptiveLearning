@@ -2,7 +2,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { everydayShapes, geometricShapes, type Item, type TargetRule } from '../src/types/index.ts'
 
-import { animalTraits, matchesTarget } from '../src/game/targets.ts'
+import { animalTraits, asksAboutSize, matchesTarget } from '../src/game/targets.ts'
 
 const content = new URL('../../content/', import.meta.url)
 const bank: { bank_version: string; items: Item[] } = JSON.parse(readFileSync(new URL('question_bank.json', content), 'utf8'))
@@ -76,6 +76,9 @@ for (const item of bank.items) {
   if (item.question_type === 'size') {
     assert.ok(item.target_features.size === 'large' || item.target_features.size === 'small', `${id}：大小題只能找最大或最小`)
     assert.match(item.prompt_text, item.target_features.size === 'large' ? /最大的/ : /最小的/, id)
+  }
+  if (asksAboutSize(item)) {
+    assert.deepEqual([...new Set(item.options.map((option) => option.features.size))].sort(), ['large', 'small'], `${id}：含大小條件的題目只能使用大／小`)
   }
   assert.equal(new Set(item.options.map((option) => JSON.stringify([
     option.features.color, option.features.shape, option.features.size,
