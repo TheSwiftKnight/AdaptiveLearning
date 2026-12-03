@@ -66,6 +66,13 @@ for (const item of bank.items) {
   }
   const varying = Object.keys(allowed).filter((key) => new Set(item.options.map(({ features }) => features[key as keyof typeof allowed])).size > 1)
   assert.equal(varying.length, [0, 3, 3, 3, 3, 3][item.level], id)
+  if (item.level >= 1 && item.level <= 3 && item.question_type === 'color') {
+    const distractors = item.options.filter((option) => option.option_id !== item.correct_option_id)
+    const colors = allowed.color.filter((color) => color !== item.target_features.color)
+    const counts = colors.map((color) => distractors.filter((option) => option.features.color === color).length)
+    assert.equal(counts.filter((count) => count > 0).length, Math.min(3, distractors.length), `${id}：錯誤選項需使用不同顏色`)
+    assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, `${id}：錯誤選項顏色數量需平衡`)
+  }
   if (item.question_type === 'size') {
     assert.ok(item.target_features.size === 'large' || item.target_features.size === 'small', `${id}：大小題只能找最大或最小`)
     assert.match(item.prompt_text, item.target_features.size === 'large' ? /最大的/ : /最小的/, id)

@@ -1,5 +1,5 @@
 {
-  "bank_version": "prototype-0.4.0",
+  "bank_version": "prototype-0.4.1",
   "items": [
     {
       "item_id": "practice_01",
@@ -271,7 +271,7 @@
         {
           "option_id": "A",
           "features": {
-            "color": "red",
+            "color": "green",
             "shape": "square",
             "size": "small"
           }
@@ -396,7 +396,7 @@
         {
           "option_id": "B",
           "features": {
-            "color": "yellow",
+            "color": "blue",
             "shape": "star",
             "size": "small"
           }
@@ -1261,7 +1261,7 @@
         {
           "option_id": "A",
           "features": {
-            "color": "yellow",
+            "color": "blue",
             "shape": "square",
             "size": "large"
           }
@@ -1538,7 +1538,7 @@
         {
           "option_id": "C",
           "features": {
-            "color": "red",
+            "color": "green",
             "shape": "circle",
             "size": "medium"
           }

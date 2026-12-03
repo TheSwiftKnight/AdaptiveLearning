@@ -1,6 +1,6 @@
 {
   "model_version": "mock-v3-difficulty-redesign",
-  "bank_version": "prototype-0.4.0",
+  "bank_version": "prototype-0.4.1",
   "difficulty_by_level": {
     "1": -1.8,
     "2": -1.1,
