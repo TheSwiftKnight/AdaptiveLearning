@@ -320,7 +320,7 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 **目的**：判斷模型預測「某個孩子在某個難度的題目上會答對的機率」準不準。
 
 **資料切分（避免資料洩漏）**
-- 用 **GroupKFold，以 `child_id` 分組**（建議 5-fold）：同一個孩子的資料不能同時出現在 train 和 test。
+- 正式研究用 **五折 GroupKFold，以 `child_id` 分組**。六種比較模型共用同一份 T5 outer fold assignments，同一個孩子的所有場次都進入同一個 test fold。T5 以 T4 特徵資料集的語意指紋綁定切分；小樣本 smoke 模式供工程驗證。產物使用從 0 起算的 fold ID。詳見 [ML Data Schema](docs/ml/DATA_SCHEMA.md)。
 - **新孩子情境（cold-start）**：test 的孩子先用前 k 題（k = 0、3、5）估 θ，再預測剩下的題目。對 k 畫一條學習曲線。k = 0 表示只用月齡和題目特徵來預測。
 - 140 位孩子做 5-fold，每個 fold 的 test 約有 28 位孩子、280 筆作答。
 - 題目參數 b 只能用 train fold 的資料估計。

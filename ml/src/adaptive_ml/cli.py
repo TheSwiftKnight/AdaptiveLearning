@@ -7,6 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .data.ingest import canonical, ingest, read_config
+from .data.metadata import metadata_paths, repository_root as _repository_root
+from .data.split import FOLD_FILES, build_splits
 from .data.synthetic import ANOMALIES, generate
 from .data.validate import ValidationPolicy, load_banks, validate
 from .features.dataset import SOURCE_KINDS, build_dataset
@@ -27,23 +29,8 @@ def _read_jsonl(path):
         return [json.loads(line) for line in stream]
 
 
-def _repository_root():
-    for directory in (*Path(__file__).resolve().parents, Path.cwd(), *Path.cwd().parents):
-        if (directory / "SPEC.md").is_file() and (directory / "ml/pyproject.toml").is_file():
-            return directory
-    raise ValueError("Cannot locate repository metadata; provide explicit --bank and --plans paths")
-
-
 def _metadata_paths(bank_override=None, plans_override=None, *, no_plans=False):
-    root = _repository_root() if bank_override is None or (plans_override is None and not no_plans) else None
-    bank = bank_override if bank_override is not None else root / "content/question_bank.json"
-    plans = plans_override
-    if plans is None and not no_plans:
-        plans = root / "web/src/setup/question-plans.json"
-    for name, override, path in (("bank", bank_override, bank), ("plans", plans_override, plans)):
-        if override is None and path is not None and not path.is_file():
-            raise ValueError(f"Default {name} file not found: {path}; provide --{name}")
-    return bank, plans
+    return metadata_paths(bank_override, plans_override, no_plans=no_plans, find_root=_repository_root)
 
 
 def _ingest(args, out):
@@ -138,6 +125,17 @@ def _features(args, out):
     return {name: report[name] for name in ("session_count", "child_count", "feature_row_count", "label_counts")}, False
 
 
+def _split(args, out):
+    result = build_splits(args.input, mode=args.mode, n_splits=args.n_splits)
+    child_file, response_file, report_file = FOLD_FILES
+    _jsonl(out / child_file, result.child_folds)
+    _jsonl(out / response_file, result.response_folds)
+    _json(out / report_file, result.report)
+    return {**result.report["dataset_summary"],
+            "actual_n_splits": result.report["split_configuration"]["actual_n_splits"],
+            "split_fingerprint": result.report["fingerprints"]["split_fingerprint"]}, False
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="adaptive-ml")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -174,7 +172,14 @@ def main(argv=None):
     features.add_argument("--input", type=Path, required=True, help="Output directory from validate")
     features.add_argument("--source-kind", choices=SOURCE_KINDS, required=True)
 
-    for command in (reader, generator, validator, features):
+    split = commands.add_parser("split", help="Build shared child-grouped outer folds from T4 features")
+    split.set_defaults(handler=_split)
+    split.add_argument("--input", type=Path, required=True, help="Output directory from features")
+    split.add_argument("--mode", choices=("formal", "smoke"), default="formal",
+                       help="Formal five-fold protocol or small-sample smoke test (default: formal)")
+    split.add_argument("--n-splits", type=int, default=5, help="Requested fold count (default: 5)")
+
+    for command in (reader, generator, validator, features, split):
         command.add_argument("--out", type=Path, required=True, help="New output directory")
     args = parser.parse_args(argv)
     out = args.out.resolve()

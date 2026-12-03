@@ -31,9 +31,10 @@ def _object(data, name):
     return value
 
 
-def _load_artifacts(directory):
+def read_artifacts(directory, names):
+    """Read JSON objects or JSONL object rows and hash the original bytes."""
     artifacts, hashes = {}, {}
-    for name in ("cleaned.jsonl", "sessions.jsonl", "quality_report.json"):
+    for name in names:
         data = (directory / name).read_bytes()
         hashes[name] = sha256(data).hexdigest()
         if name.endswith(".jsonl"):
@@ -41,7 +42,7 @@ def _load_artifacts(directory):
                                for number, line in enumerate(data.splitlines(), start=1)]
         else:
             artifacts[name] = _object(data, name)
-    return artifacts["cleaned.jsonl"], artifacts["sessions.jsonl"], artifacts["quality_report.json"], hashes
+    return artifacts, hashes
 
 
 def _digest(value):
@@ -183,17 +184,31 @@ def _metadata_identity(report, versions, source_kind, current_metadata):
     if mode == "current":
         _require(banks.keys() == plans.keys() == {version}, "Current T3 metadata requires one matching bank and plans")
     if source_kind == "real":
-        _require(mode == "current" and report["policy_version"] == ValidationPolicy().version,
-                 "Formal real features require the current T3 metadata mode and validation policy")
-        _require(current_metadata is not None, "Cannot establish trusted current bank and plans for real features")
-        bank, plans_document = (read_config(path)[0] for path in current_metadata)
-        _require(bank.get("bank_version") == plans_document.get("bank_version") == version,
-                 "Stale real artifact: bank or plans version differs from current metadata")
-        _require(fingerprint(bank) == banks[version], "Stale real artifact: bank fingerprint differs")
-        _require(fingerprint(plans_document) == plans[version], "Stale real artifact: plans fingerprint differs")
+        bank, plans_document = verify_current_metadata(
+            version, banks[version], plans.get(version), mode, report["policy_version"], current_metadata
+        )
         index_plans(plans_document, index_bank(bank))
     return {"bank_version": version, "bank_fingerprint": banks[version], "plans_fingerprint": plans.get(version),
             "validation_policy_version": report["policy_version"], "metadata_mode": mode, "source_kind": source_kind}
+
+
+def verify_current_metadata(version, bank_hash, plans_hash, mode, policy_version, current_metadata):
+    """Verify a real dataset against trusted current bank and plan documents."""
+    _require(mode == "current" and policy_version == ValidationPolicy().version,
+             "Formal real features require the current T3 metadata mode and validation policy")
+    _require(current_metadata is not None, "Cannot establish trusted current bank and plans for real features")
+    bank, plans = (read_config(path)[0] for path in current_metadata)
+    _require(bank.get("bank_version") == plans.get("bank_version") == version,
+             "Stale real artifact: bank or plans version differs from current metadata")
+    _require(fingerprint(bank) == bank_hash, "Stale real artifact: bank fingerprint differs")
+    _require(fingerprint(plans) == plans_hash, "Stale real artifact: plans fingerprint differs")
+    return bank, plans
+
+
+def feature_dataset_fingerprint(identity, schema, rows):
+    """Hash rows in T4's canonical session and numeric sequence order."""
+    ordered = sorted(rows, key=lambda row: (row["session_id"], row["seq_num"]))
+    return fingerprint({"identity": identity, "schema": schema, "rows": ordered})
 
 
 def _records(sessions, responses, eligible, source_kind):
@@ -238,7 +253,8 @@ def build_dataset(
 ) -> dict:
     """Return feature rows, schema, and aggregate report. Real runs require trusted bank/plans paths."""
     _require(source_kind in SOURCE_KINDS, "source_kind must be fixture, synthetic, or real")
-    cleaned, all_sessions, report, hashes = _load_artifacts(Path(input_dir))
+    artifacts, hashes = read_artifacts(Path(input_dir), ("cleaned.jsonl", "sessions.jsonl", "quality_report.json"))
+    cleaned, all_sessions, report = (artifacts[name] for name in hashes)
     _require(report.get("source_kinds") == [source_kind], "T3 source kind mismatch or mixed sources")
     ValidationPolicy(report["policy_version"], report["long_rt_seconds"])
     input_sources = report["input_sources"]
@@ -260,7 +276,7 @@ def build_dataset(
         "t3_input_sources": [{key: source[key] for key in ("source_kind", "source_sha256", "manifest_sha256")
                               if key in source} for source in input_sources],
         "schema_fingerprint": fingerprint(schema),
-        "feature_dataset_fingerprint": fingerprint({"identity": identity, "schema": schema, "rows": rows}),
+        "feature_dataset_fingerprint": feature_dataset_fingerprint(identity, schema, rows),
         "session_count": len(eligible), "child_count": len({row["child_id"] for row in rows}),
         "response_count": len(rows), "feature_row_count": len(rows),
         "included_session_count": len(eligible), "excluded_session_count": sum(exclusions.values()),

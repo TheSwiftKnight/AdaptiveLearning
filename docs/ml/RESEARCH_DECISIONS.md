@@ -26,6 +26,8 @@
 
 ## 資料來源與使用界線
 
+Round 1 的正式比較固定使用以 `child_id` 分組的五折 GroupKFold。六個模型使用同一份 T5 outer assignments，static 和 optimized 特徵皆使用相同的幼兒及逐題測試集合。每位幼兒及其全部場次恰好在一折作為測試資料。各折的標籤、缺關和月齡分布用於解讀結果，切分只依幼兒分組及列數決定。小樣本 smoke 切分僅供工程驗證。若後續需要 inner 分割或前處理擬合，僅使用各 outer fold 的訓練幼兒。 [T5 資料契約](DATA_SCHEMA.md#t5-共用-outer-folds)
+
 |來源|已知格式|允許用途|
 |---|---|---|
 |實際操作測試版的 fixture|`data/synthetic/round1_test_session.json`。單一 CompletedSession，10 筆，prototype-0.3.3，無外層 session_id 與 uploaded_at。|T1/T3/T4 regression；T2 格式依據。操作人員的測試作答不進研究樣本。|

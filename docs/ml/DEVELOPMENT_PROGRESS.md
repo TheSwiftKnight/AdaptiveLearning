@@ -18,8 +18,8 @@ Git、兩份 fixture、題庫和 plans 已對照 TS types、結果畫面與上�
 |[x]|T2 synthetic JSON|現行題庫與出題表生成 10／30／140 人，重現性及異常測例已驗收|bank、plans、schema、新 fixture|
 |[x]|T3 validation／cleaning|版本化回接、整場隔離、原值保留與品質報告已驗收|T1，T2 用於多場驗收|
 |[x]|T4 features|m2-v1、共用 prefix builder、產物對帳及 current-version guard 已驗收|T3|
-|[ ]|T5 folds|舊 child holdout，缺共用 GroupKFold map|T3|
-|[ ]|T6 六模型|僅部分舊模型及前端推論可參考|T4、T5；Mean/IRT 只需 T3、T5|
+|待人工驗收|T5 folds|共用 GroupKFold、CLI 與工程驗收已完成|T4|
+|[ ]|T6 六模型|僅部分舊模型及前端推論可參考|T4、T5 共用 outer folds|
 |[ ]|T7 evaluation|舊 metrics 及 calibration CSV 可參考，缺對齊 OOF、CI、圖與 cold-start|T6|
 |[ ]|T8 export|舊 booster 可存檔，缺選模紀錄、全量 refit 及 bundle|T6、T7|
 |[ ]|T9 inference|mock IRT 可預測，缺統一本機模型載入與機率介面|T4、T8|
@@ -174,3 +174,21 @@ Quality report 的 children 欄來自 session 引用且格式合法的相異 ID 
 - Bank canonical SHA-256 為 `cd8b27e4b7bbbdd0cb695765a8a6f8d845a87801070d9671bbac19f5477ad911`，Plans 為 `4ef359aa1e404eff3dad54d83e05e23c3a20c2c59732b0d00ba1214c55cef1a0`，Feature Dataset 為 `f0c0c5baa729c276ffca385370b40cd9be6f8d3dd5c744b3bf4ab0dbee76d430`。獨立核對 T3 原檔 SHA-256、schema 指紋及當前 metadata 指紋。
 
 T4 工程驗收通過，等待人工驗收後啟動 T5。T5–T10 皆為 Pending。
+
+## M2 Checkpoint B · T5 GroupKFold
+
+2026-12-04。起始分支 `feat/ml-training-preparation`，HEAD `f93daa777f480da691def03f8c5ba1bc2dfde781` 為已提交的 T4，`model-opt` 為 `2a47bff4b63057e7924346e17bfb9521935142c9`，起始工作樹乾淨。使用者已確認 T4 本機人工驗收。Legacy baseline 使用 seeded child holdout 70/15/15，T5 的正式比較使用共用五折 outer GroupKFold。
+
+- `features/artifacts.py` 核對 T4 與正式資料目前的 metadata 識別。`data/split.py` 建立及驗證 child／response assignments 和逐折診斷。六個模型的入口是 `load_splits`。 [T5 契約](DATA_SCHEMA.md#t5-共用-outer-folds)
+- 套件新增 `scikit-learn==1.8.0`。Python 3.13.2 下，runtime 和 `[dev]` editable 安裝皆於暫存環境成功，沿用現有的 scikit-learn 與相依套件。原回歸 168 項通過，新增 63 項，完整測試 **231 passed in 27.29s**，0 failed、0 skipped。
+- Sandbox 讀取 `data/processed/synthetic/manual_test_t4_140/features/` 時遭拒。獨立暫存資料使用 seed 42，經 T1–T5 明確驗收。資料為 synthetic／current、題庫 `prototype-0.4.1`、政策 `m1-v2`、schema `m2-v1`，正式資格為 0。140 人、140 場、1,400 列（791 對、609 錯），140 筆幼兒對照與 1,400 筆作答對照。五折各有 train 112 人／1,120 列，test 28 人／280 列。各折兩種 overlap 皆為 0，完整 held-out 覆蓋通過。每折 train/test 都有兩類標籤且涵蓋 1–5 關，hybrid 皆為 0，診斷 warnings 為空。
+- 在同份 T4 輸入的兩個輸出目錄重跑，三個輸出檔逐位元一致。T4 三份原檔在驗收前後逐位元一致。Codex 驗收暫存輸出已清除。
+
+| 語意指紋 | 驗收結果 |
+|---|---|
+| Feature dataset | `f0c0c5baa729c276ffca385370b40cd9be6f8d3dd5c744b3bf4ab0dbee76d430` |
+| Child assignments | `7c20caceefb42f0e0631ca461ef7201c3f660f0510cfd165a6b7423f7049dbcf` |
+| Response assignments | `7c92fa77983dd93f52524013a605764d849da1b6f2ee65785a9dd8288fa516ff` |
+| Split | `eeda1ed78cc14e1024308cd6ba2d96e374e10144c0a4e3201d65b848a3fd778c` |
+
+T5 工程驗收通過，等候使用者對原 T4 輸出執行本機人工驗收。T6–T10 仍為 Pending。 [本機操作](../../ml/README.md#36-manual-acceptance)

@@ -292,3 +292,26 @@ SOURCE：`web/src/session/local.ts:73`、`web/src/session/tester-log.ts:5 Tester
 `features.jsonl` 以 `(session_id, seq_num)` 為鍵，依場次與數字題序排序。`child_id` 供分組，`question_id`、`question_type`、`is_anchor` 供追蹤及分析。`target.is_correct` 保存真值；`observation` 保存當題 `response_time`、`audio_replays`。模型向量只取 `features` 中 schema 明定的欄位；`static` 投影首 10 欄，`optimized` 投影 15 欄。`feature_schema.json` 保存模型欄位順序、型別、單位、缺值與視窗定義。`feature_report.json` 保存不含受測者 ID 的來源指紋、對帳計數與分布。
 
 T4 對帳 `sessions.jsonl`、`cleaned.jsonl` 及 `quality_report.json`。只納入 T3 有效 R1 canonical 場次，每場十題。使用已驗證的 `bank_metadata`，檢查其題型、關卡與選項數和逐題值一致。正式版需符合 `eligible_formal_round1` 和當前版本防護；fixture／synthetic 用 `eligible_round1` 並保留來源。
+
+## T5 共用 outer folds
+
+`adaptive-ml split` 以同一目錄的 `features.jsonl`、`feature_schema.json`、`feature_report.json` 為輸入。讀取時核對逐題鍵、幼兒及場次識別、欄位和型別、來源、題庫版本、列數、人數、場次數、標籤與正式資格統計，並重算 schema 與資料集指紋。`real` 額外比對當前驗證政策及可信的題庫／出題表版本和指紋。逐題特徵、真值及觀測沿用 T4。
+
+| 產物 | 契約 |
+|---|---|
+| `child_folds.jsonl` | 每個 `child_id` 唯一一筆，欄位 `child_id`、`test_fold`，依 `child_id` 升序。 |
+| `response_folds.jsonl` | `(session_id, seq_num)` 唯一，欄位 `session_id`、`seq_num`、`child_id`、`test_fold`，依幼兒、場次、數字題序升序。每列 `test_fold` 和幼兒對照一致。 |
+| `split_report.json` | `split_configuration` 保存模式、折數、調整原因、演算法與套件版本。`input_provenance` 保存來源、T4 版本、正式資格和原檔／語意指紋。`dataset_summary` 保存總數和 assignment 筆數，`folds` 保存各折診斷，另有 `integrity_checks` 與 `fingerprints`。 |
+
+`formal` 預設五折，至少需要五位幼兒。`smoke` 接受 2–5 折，實際折數取請求值和幼兒數的較小值，至少兩折。兩種模式的 `test_fold` 均從 0 起算。一折的 train 集合由所有 `test_fold` 與該折不同的列組成。`formal_protocol` 表示採用正式五折規格，`formal_research_eligible` 與 `formal_round1_eligible_sessions` 表示原資料資格，fixture 與 synthetic 的正式資格為 false／0。
+
+每折保存 train/test 幼兒、場次、列數、正誤數與答對率、關卡及題型分布。關卡 1–5 和六個題型保留零計數，歷史資料觀察到第六關也記錄。月齡統計以逐題列為權重，提供月齡計數及最小值、最大值和平均值。單類和缺關警示保存在 `warnings`。彙總報告省略幼兒或場次識別，逐筆對照留在 Git 忽略的資料目錄。
+
+```python
+from adaptive_ml.data.split import load_splits
+
+split = load_splits("run/features", "run/folds")
+train_records, test_records, train_children, test_children = split.get_fold(0)
+```
+
+`build_splits(input_dir, *, mode="formal", n_splits=5, current_metadata=None)` 在記憶體產生 `SplitResult`。`load_splits(input_dir, folds_dir, *, current_metadata=None)` 回傳相同介面的結果，核對對照鍵、各折互斥、完整 out-of-fold 覆蓋與語意指紋。`load_feature_dataset(input_dir, *, current_metadata=None)` 也可單獨核對並讀入 T4 產物。Python API 的 `current_metadata` 可由呼叫端提供可信的 `(bank_path, plans_path)`，預設使用 repo 文件。六個模型由 `load_splits` 共用 outer folds，需 fit 的前處理、調參及校準皆限制在該折 training data。

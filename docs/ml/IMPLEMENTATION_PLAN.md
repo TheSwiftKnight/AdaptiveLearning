@@ -51,7 +51,8 @@ flowchart TD
  R --> T1
  T2 --> T1 --> T3
  B --> T3
- T3 --> T4 & T5 & I
+ T3 --> T4 & I
+ T4 --> T5
  T5 --> I & C
  T4 --> C
  I & C --> T7
@@ -155,15 +156,15 @@ Per-level IRT 維持 p=c+(1-c)×sigmoid(theta-b_level)，c=1/n_options 依實際
 
 ### T5　共享 GroupKFold
 
-- **相依／檔案**：T3 eligible R1；`data/split.py` 提供 `make_folds(clean, config)`。固定排序與可重現的 GroupKFold（5 folds，以 child_id 分組）；記錄 seed、排序、實際 splitter 參數與套件版本。依資料指紋及政策版本保存 child→fold、(session_id,seq_num)→fold 對照，六模型讀同一份。
-- **輸出**：fold assignments、split summary、各 fold 的人／場／列數、class、level、月齡分布；來源或資料 hash 改變即拒用舊 map。Synthetic 與 real 各自執行。
-- **測試／驗收**：每列恰好 outer held-out 一次、同幼兒多場不跨 fold、換列序仍重現；正式不足 5 人停止並報告。smoke 才允許顯式降為 min(5,人數)，少於 2 人僅驗資料。單類 test 註記未定義指標，train 缺類或關卡依 T6 診斷，不重抽到「好看」為止。
+- 讀取並核對 T4 三份產物。`data/split.py` 依幼兒、場次和數字題序排序，以 scikit-learn 1.8.0 的 GroupKFold 分組。正式五折，`shuffle=False`、`random_state=None`，smoke 支援 2–5 折並記錄縮減原因。
+- `adaptive-ml split` 發布 `child_folds.jsonl`、`response_folds.jsonl`、`split_report.json`。六個模型共用 `load_splits`，以 T4 語意指紋綁定逐筆 assignment 和各折診斷。詳細欄位見 [Data Schema](DATA_SCHEMA.md#t5-共用-outer-folds)。
+- 驗收涵蓋每列恰好 held out 一次、同幼兒多場互斥、完整 train/test partition、換行與列序下的重現性、過期正式 metadata 拒收及單類／缺關診斷。T6 的模型訓練、inner 分割與前處理仍待後續。實測結果見 [Development Progress](DEVELOPMENT_PROGRESS.md)。
 
 ## Milestone 3 · Model Implementation
 
 ### T6　同一批 held-out 幼兒的六種機率預測
 
-`models/train.py` 讀 T5、T3 與 T4（Mean/IRT 僅需 T3/T5），依 model_name/config 呼叫各模組的 fit 與機率推論。每 fold 保存 estimator、前處理、train/inner validation 分組指紋、設定、seed、版本、診斷、逐題 OOF。每個 held-out 場次從空歷史開始，先預測當題，再揭示觀察值。不同模型共用資料母體與 score keys。模型收到 outer train 以外的資料只能做 transform/predict。
+`models/train.py` 規劃透過 `load_splits` 取得以 T4 指紋綁定的 T5 train/test membership，再依 model_name/config 呼叫各模組的 fit 與機率推論。Mean／IRT 可取各自需要的欄位。每 fold 保存 estimator、前處理、train/inner validation 分組指紋、設定、seed、版本、診斷、逐題 OOF。每個 held-out 場次從空歷史開始，先預測當題，再揭示觀察值。不同模型共用資料母體與 score keys。模型收到 outer train 以外的資料只能做 transform/predict。
 
 建議先固定超參數，降低約 140 個獨立幼兒單位上的選擇變異。若需 early stopping／調參，只在 outer train 內依 child_id 做相同 inner 分割；imputer/scaler 等僅以 inner train fit。確定參數／迭代數後用全 outer train 重訓。不可以 outer test 選 threshold、超參數、停止輪次或校準器。各模型的 OOF 成績用於團隊比較；選中模型的 OOF 成績仍受選模影響。
 
@@ -233,8 +234,8 @@ fixture 執行 T1/T3/T4；smoke 先生成 JSON，再用共同 stages 執行六�
 |順序|前置與交付門檻|
 |---|---|
 |M1 · T1 → T2 → T3|以實測 fixture 起步，T2 可獨立開發。10 筆 oracle、root/subtree/array 結構測例及多幼兒生成資料通過；跨格式得到相同 cleaned 核心列，異常有可對帳品質報告。|
-|M2 · T4、T5|M1 完成後可各自開發。通過答前、冷啟動、混場與 offline/online 特徵測試，所有模型共用 group-disjoint folds。|
-|M3 · T6.1 → T6.2/3 → T6.4/5 → T6.6|Mean/IRT 可由 T3/T5 起步。六模型在正常 synthetic data 上對同鍵各預測一次；fit 範圍、EAP parity、校準、例外單測均通過。|
+|M2 · T4、T5|T4 通過答前、冷啟動、混場與 offline/online 特徵測試後，T5 對已驗證的 T4 產物建立所有模型共用的幼兒互斥 folds。|
+|M3 · T6.1 → T6.2/3 → T6.4/5 → T6.6|六模型讀取 T5 共用 folds，在正常 synthetic data 上對同鍵各預測一次。驗收 fit 範圍、EAP parity、校準與例外。|
 |M4 · T7 → T8 → T9|六模型對齊，比較報表、校準圖與 k 報告可重建；各類 bundle 可重載，由共同 predictor 得到一致機率。|
 |M5 · T10|整合 M1–4；單指令 smoke 與分段執行均通過，含單元／整合／E2E 測試與 README；將本機 real JSON 代入同一路徑。首份實收資料仍須獨立核對。|
 

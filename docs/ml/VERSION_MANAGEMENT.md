@@ -14,6 +14,14 @@ T3 report 保存 `bank_fingerprints` 與 `plan_fingerprints`，以版本為鍵�
 
 同一版號應對應相同題庫。Session 只記版號，同版覆寫未曝光題、音檔或圖形可能無法由作答察覺。部署紀錄保存完整 commit SHA、app/bank/model 版號及兩份 metadata 指紋並註明雜湊種類。
 
+## T5 切分版本與指紋
+
+`split_report.json` 的 `input_artifact_sha256` 記錄建立時 T4 三份原檔的 bytes。Assignment fingerprints 使用相同的 canonical JSON SHA-256，內容分別是固定排序後的 child 或 response assignments。`split_fingerprint` 綁定兩份 assignment fingerprints、T4 schema 和 dataset 語意指紋、來源與 metadata 識別、requested/actual folds、模式、分組欄及 GroupKFold 設定與實際版本。換行、JSONL 行序、路徑、輸出目錄及時間不影響語意指紋。
+
+`load_splits` 依 T4 語意指紋重新驗證資料及對照；標籤或觀測變動即使產生同樣的分組也需要新切分產物。同版號的正式題庫或出題表指紋變更時，切分及載入都拒收原 T4 產物。正式資料於 repo 讀取目前兩份文件以核對識別，題目 metadata 取 T4 記錄。
+
+`scikit-learn==1.8.0` 鎖定重現所使用的 splitter 版本，符合 Python 3.11+，支援明示 `shuffle=False` 和 `random_state=None`。已在 Python 3.13.2 驗證。後續若升級 scikit-learn，應檢查 assignment 差異並保留實際版本與新切分指紋。 [PyPI 套件資料](https://pypi.org/project/scikit-learn/1.8.0/) · [GroupKFold API](https://scikit-learn.org/1.8/modules/generated/sklearn.model_selection.GroupKFold.html)
+
 ## 更新時要改哪些地方
 
 | 變動 | m1-v2 的邊界 | 交付方式 |
