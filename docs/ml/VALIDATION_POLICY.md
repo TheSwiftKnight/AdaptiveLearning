@@ -1,6 +1,12 @@
-# m1-v1 作答驗證政策
+# m1-v2 作答驗證政策
 
 適用於本機 `adaptive-ml ingest` 與 `validate`。本頁描述目前執行行為；題庫釋出流程見[版本保存規範](VERSION_MANAGEMENT.md)，本次交付的彙總見[最終驗收紀錄](DEVELOPMENT_PROGRESS.md#m11-最終驗收)。
+
+## m1-v1 與 m1-v2
+
+一般 CLI 使用 m1-v2，新增 knowledge、logic，題庫和作答共用正式題型集合。practice 限 0 關單選項，練習作答整場隔離。正解依所選選項 ID 與 correct_option_id 回算。
+
+CLI 只載入一份題庫。其他版本記 unknown_bank_version 並整場隔離，缺版號走必填檢查。m1-v2 僅以已載入版本做跨場月齡與重複 R1 待覆核，當前版本內即使另有錯誤仍參與。相同 session_id 的去重及衝突檢查維持全輸入範圍。Python 的 ValidationPolicy("m1-v1") 保留原四題型和全輸入跨場覆核。其他完整性規則沿用，報告標註實際政策。
 
 ## 規則表讀法
 
@@ -24,7 +30,7 @@ SM 表示缺鍵／null 為 `missing_session_field`、其他非法值為 `invalid
 | D10 | Dataset | bank registry | 設定檔須為唯一鍵 JSON object；每個版本為非空字串、registry key 等於 snapshot 版本，重複版號即錯 | 無 | 例外 | 終止命令 | 整批無發布 | I68、V94、V105 | 版本、重版 bank |
 | D11 | Dataset | items | 非空 list，每項為 object，item_id 為非空字串且版內唯一 | 無 | 例外 | 終止命令 | 整批無發布 | V50 | 生成正常，壞設定未專測 |
 | D12 | Dataset | options／正解 | 非空 list，每個 option 為 object，option_id 非空且題內唯一；n_options 為整數且等於長度，正解是選項之一 | 無 | 例外 | 終止命令 | 整批無發布 | V60 | 生成正常，壞設定未專測 |
-| D13 | Dataset | level／type／anchor | 練習題為 0/practice/1 選項；正式題 level 為整數 1–6、color/size/shape/hybrid、3/6/9 選項；is_anchor 為 bool | 無 | 例外 | 終止命令 | 整批無發布 | V71 | 生成、六關 |
+| D13 | Dataset | level／type／anchor | 練習題為 0/practice/1 選項；正式題 level 為整數 1–6、color/size/shape/hybrid/knowledge/logic、3/6/9 選項；is_anchor 為 bool | 無 | 例外 | 終止命令 | 整批無發布 | V71 | 生成、六關 |
 | D14 | Dataset | plans registry | plans 可省略；每份有唯一非空 bank_version，對應已載入的 bank | 無 | 例外 | 終止命令 | 整批無發布 | V115、L124 | 混版、重版 plans |
 | D15 | Dataset | round1 plans | 非空 list；每份 10 個不同的版內題號且 levels 集合恰為 1–5；存為 tuple 集合，整份清單的排列不影響 membership | 無 | 例外 | 終止命令 | 整批無發布 | V81 | plans membership、六關 |
 | D16 | Dataset | 政策與輸出 | 長 RT 門檻須為正有限數；輸出目錄須全新；讀寫、設定錯誤終止命令 | 無 | 例外 | 終止命令 | 整批無發布 | V26、L129 | CLI 部分 |
@@ -62,7 +68,7 @@ SM 表示缺鍵／null 為 `missing_session_field`、其他非法值為 `invalid
 | R02 | Response | question_id | 必填非空字串；有匹配 bank 時必須找到同版 item | RM、unknown_question_id | error | quarantine | 整場 | V328、V370 | 異常、混版 |
 | R03 | Response | practice | 匹配 item 為 level 0，練習題不可進正式場 | practice_response | error | quarantine | 整場 | V377 | 未專測 |
 | R04 | Response | question_difficulty | 必填整數 0–6；通過基本檢查後須等於 bank level | RM、question_metadata_mismatch | error | quarantine | 整場 | V328、V383 | 欄位 |
-| R05 | Response | question_type | 必填 color/size/shape/hybrid/practice；須等於該題題型 | RM、question_metadata_mismatch | error | quarantine | 整場 | V328、V383 | 欄位 |
+| R05 | Response | question_type | 必填 color/size/shape/hybrid/knowledge/logic/practice；須等於該題題型 | RM、question_metadata_mismatch | error | quarantine | 整場 | V328、V383 | 欄位 |
 | R06 | Response | n_options | 必填整數 1/3/6/9；須等於該題選項數 | RM、question_metadata_mismatch | error | quarantine | 整場 | V328、V383 | 欄位 |
 | R07 | Response | selected_option | 必填非負整數；有 bank 時 index 必須在 [0,n_options) 內 | RM、selected_option_out_of_range | error | quarantine | 整場 | V328、V386 | 異常 |
 | R08 | Response | selected_option_id | 必填非空字串，須等於 bank.options[index].option_id | RM、selected_option_id_mismatch | error | quarantine | 整場 | V328、V391 | 欄位 |

@@ -6,7 +6,7 @@
 | Git Branch / Commit | `model-opt` / `8661ce295e36437765b28b3040d1a2065eeed6a6` |
 | Working Tree Status | 開始稽核時 clean，文件描述產出前的 HEAD。後續 session 先比對 HEAD、工作樹及引用檔案。 |
 | SPEC Version | Draft v0.4（2026-11-23） |
-| Question Bank Version | `prototype-0.3.3`，出題表與 mock 參數的 bank_version 相同 |
+| Question Bank Version | 稽核時為 `prototype-0.3.3`；M1.2 驗收為 `prototype-0.4.1`，與當前 plans 相同 |
 | Model Version | 前端 `mock-v2-five-stages`；離線 baseline 未定義研究版本號，booster 檔內 XGBoost 格式版本為 3.2.0 |
 | Actual Data Availability | 使用者回報 Round 1 已開始收案。本機資料目錄僅有 synthetic fixture，未發現授權的真實 JSON export。 |
 | Unverified Components | 實際部署版本與 Rules、真實樣本數與資料品質、Round 2 正式資料、實機與 Emulator 整合、完整 baseline 重訓均為 UNVERIFIED。 |
@@ -49,7 +49,7 @@ age_month 每場存在 session；child 節點無月齡、施測者或作答陣�
 | started_at | int，裝置 epoch ms | 設定先賦值，呈現第一題正式題時覆寫，已排除教學 | 必有、number |
 | ended_at | int，裝置 epoch ms | 第十題首次點選後進入 finish 即賦值 | 必有、number |
 | uploaded_at | int，伺服器 epoch ms | uploadSession 於 set 附 serverTimestamp；草稿和 CompletedSession 無此欄 | 必有、number |
-| bank_version | string，此版 prototype-0.3.3 | 建立 draft 時從載入題庫複製。回接 metadata 的必要條件 | 無 |
+| bank_version | string，取載入題庫的版本 | 建立 draft 時從載入題庫複製。回接 metadata 的必要條件 | 無 |
 | model_version | string 或 null | B 從 mockModel.model_version 複製；其餘 draft 寫 null | 無 |
 | app_version | string，此版 0.1.0 | web/package.json 的 version；不同 commit 可能相同 | 無 |
 | device | string | 開始時取瀏覽器 navigator.userAgent；自由文字 | 無 |
@@ -67,7 +67,7 @@ SOURCE：`web/src/types/index.ts:30 Setup,57 SessionDraft,66 CompletedSession`�
 | seq_num | int 1–10 | 已有 response 數 +1，正式場內次序 | 必有 number，未驗等於鍵 |
 | question_id | string | 呈題的 item_id。與 bank_version 合成查表鍵 | 必有 string |
 | question_difficulty | int 1–5 | 題庫 level 的快照，離散設計關卡 | 無 |
-| question_type | string，現版 color/size/shape | 題庫 question_type；TS 另容許歷史 hybrid | 無 |
+| question_type | string，color/size/shape/hybrid/knowledge/logic | 題庫 question_type | 核對允許的正式題型 |
 | n_options | int 3/6/9 | 呈題時選項數，推論 c=1/n | 必有 3/6/9 |
 | selected_option | int 0…n_options−1 | 首擊在原始 options 陣列的位置 | 無 |
 | selected_option_id | string，題內 ID | 被點選的 options[index].option_id | 無 |
@@ -93,18 +93,19 @@ SOURCE：`web/src/types/index.ts:30 Setup,57 SessionDraft,66 CompletedSession`�
 | items | 必填 array<Item> | 61 題，含 1 題練習及 60 題正式 |
 | item_id | 必填 string | 非空、版本內唯一；對應 response.question_id |
 | level | 必填 int | 0 練習，1–5 正式；對應 response.question_difficulty |
-| question_type | 必填 enum string | level 0 practice；正式 color/size/shape。TS 保留 hybrid，相容歷史分析 |
+| question_type | 必填 enum string | level 0 practice；正式 color/size/shape/hybrid/knowledge/logic |
 | prompt_text | 必填 string | 實際語音文字，至少 10 個漢字；一個 audio_ref 對應同文 |
 | audio_ref | 必填 string | 相對 content/ 的 audio/*.mp3，檔名小寫英數及連字號；多題可共用 |
-| target_features | 必填 object，鍵為 Features 的子集 | 本版依題型指定單一 color/size/shape；練習指定 shape。未用特徵鍵省略 |
+| target_features | 必填 object，鍵為 Features 的子集 | 單特徵題指定條件，規則題使用空物件 |
+| target_rule | 選用 object | 規則題使用遞迴 all/any 或 feature/value 葉節點 |
 | options | 必填有序 array<Option> | 順序即呈現位置。長度等於 n_options。作答時無洗牌 |
 | options[].option_id | 必填 string | 非空、題內唯一，與 selected_option_id 同層比對 |
 | options[].features | 必填 object | 每個選項三個特徵都存在，用於 SVG 呈現及找唯一符合目標者 |
 | features.color | 必填 enum string（當在 options 內） | red、blue、yellow、green |
 | features.shape | 同上 | circle、square、triangle、star、heart、rabbit、watering_can、fish、umbrella |
 | features.size | 同上 | small、medium、large；大小題只用 small/large，唯一最大或最小 |
-| correct_option_id | 必填 string | 唯一符合 target_features 的選項 ID，維護題庫時指定 |
-| n_options | 必填 int | L0–5 依序 1、3、6、3、9、9；盤面變化維度依序 0、1、1、2、2、3 |
+| correct_option_id | 必填 string | 符合題目條件的唯一選項 ID，T3 依此與實際選項核對標籤 |
+| n_options | 必填 int | 當前 L0–5 依序 1、3、6、9、9、9 |
 | is_anchor | 必填 boolean | 跨 R1 計畫的共同校準題，練習必為 false |
 
 VERIFIED 執行含音檔存在／非空檢查的 validator 成功，版本一致。本批正式研究使用的版本見 §19。
@@ -248,7 +249,7 @@ SOURCE：`web/src/session/local.ts:73`、`web/src/session/tester-log.ts:5 Tester
 
 ## 15. Potential Static Features
 
-答前可知 age_month、seq_num、question_type、level、n_options；也可從版本化題庫取得盤面變化維度、目標屬性、anchor 標記等候選特徵。現有 build_features 只用前五欄展開成八個數值。關卡、選項數、固定題序與 anchor 曝光有相依性，解讀模型時需檢查。child_id 僅用於分組，session_id 用於定位。是否納入額外盤面欄尚未定案。
+答前可知 age_month、seq_num、question_type、level、n_options；也可從版本化題庫取得盤面變化維度、目標屬性、anchor 標記等候選特徵。baseline.py 現用 10 欄，T4 使用相同順序並追加五個同場答前歷史欄。關卡、選項數、固定題序與 anchor 曝光有相依性，解讀模型時需檢查。child_id 僅用於分組，session_id 用於定位。是否納入額外盤面欄尚未定案。
 
 ## 16. Potential Historical Features
 
@@ -268,9 +269,13 @@ SOURCE：`web/src/session/local.ts:73`、`web/src/session/tester-log.ts:5 Tester
 
 | 資料 | 本次結果 | 可作何種判讀 |
 |---|---|---|
-| 真實 RTDB export | **2026-12-03 VERIFIED**。本次本機 root 有 children 與 sessions。40 場 responses 均為一基 array，index 0 為 null，index 1–10 對應 seq_num。 | 現版 35 場 R1 已確認為研究資料。節點、外鍵、作答與原始 label 已對帳，計數見 [M1.1 最終驗收](DEVELOPMENT_PROGRESS.md#m11-最終驗收)。 |
+| 真實 RTDB export | **2026-12-03 VERIFIED**。本次本機 root 有 children 與 sessions。40 場 responses 均為一基 array，index 0 為 null，index 1–10 對應 seq_num。 | 舊版 35 場 R1 為歷史開發驗收，退出新版研究。節點、外鍵、作答與原始 label 已對帳，計數見 [M1.1 最終驗收](DEVELOPMENT_PROGRESS.md#m11-最終驗收)。 |
 | data/synthetic/round1_test_session.json | Milestone 1 實測版單場 payload，prototype-0.3.3。十題依 Round 1 第一份 plan，兩題答對。無 RTDB 場次鍵、children 節點或 uploaded_at。 | 用於 core 資料契約、版本題庫及 label regression。 |
-| data/synthetic/completed_session.json | VERIFIED 為單個 session payload，舊版 prototype-0.1.0，含 10 筆、沒有 server uploaded_at，含一題 L6。十個題號中九個同名可在現版找到。 | 可檢查舊資料形狀，不能當現版 ground truth。Emulator 測試先以新 plan 重寫題號、選項與 label 再寫入。見 web/tests/firebase.integration.ts:37–48。 |
+| data/synthetic/completed_session.json | VERIFIED 為單個 session payload，舊版 prototype-0.1.0，含 10 筆、沒有 server uploaded_at，含一題 L6。十個題號中九個同名可在當時的題庫找到。 | 可檢查舊資料形狀，不能當現版 ground truth。Emulator 測試先以新 plan 重寫題號、選項與 label 再寫入。見 web/tests/firebase.integration.ts:37–48。 |
 | baseline 模擬資料 | VERIFIED 預設 30×30 rows，實際每個假孩子分成 9/10/10/1 列四場；有現版沒有的題型與關卡。 | 適合測通舊 flat CSV 流程，不能作真實資料品質或模型效度證據。見 models/baseline/baseline.py:101 make_synthetic。 |
 
-後續批次仍需保存交付範圍與對應部署快照。節點合法性、session 的 child_id 格式、外鍵存在性及依 session status 計算的 child 集合是四種不同的檢查。§11 的 R2 跨場配對與重題屬研究核對項目，現行 T3 只檢查場內重題及適用的跨場月齡／重複 R1。實際處置見 [m1-v1 規則表](VALIDATION_POLICY.md)，部署內容辨識見[版本保存規範](VERSION_MANAGEMENT.md)。
+後續批次仍需保存交付範圍與對應部署快照。節點合法性、session 的 child_id 格式、外鍵存在性及依 session status 計算的 child 集合是四種不同的檢查。§11 的 R2 跨場配對與重題屬研究核對項目，現行 T3 只檢查場內重題及適用的跨場月齡／重複 R1。實際處置見 [m1-v2 規則表](VALIDATION_POLICY.md)，部署內容辨識見[版本保存規範](VERSION_MANAGEMENT.md)。
+
+### M1.2 metadata 契約
+
+正式題型為 color、shape、size、hybrid、knowledge、logic。正解依版本題庫的 correct_option_id 和所選選項決定。T1 保留原始版本和鍵，T3 以當前題庫驗證並整場隔離其他版本。品質報告保存 policy version、canonical bank/plan fingerprints、來源、輸入指紋及 metadata mode。

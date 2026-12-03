@@ -20,16 +20,24 @@ SESSION_REQUIRED = (
     "child_id", "age_month", "round", "condition", "started_at", "ended_at",
     "bank_version", "app_version", "device",
 )
+FORMAL_TYPES_V1 = frozenset({"color", "shape", "size", "hybrid"})
+FORMAL_TYPES_V2 = FORMAL_TYPES_V1 | {"knowledge", "logic"}
 
 
 @dataclass(frozen=True)
 class ValidationPolicy:
-    version: str = "m1-v1"
+    version: str = "m1-v2"
     long_rt_seconds: float = 60.0
 
     def __post_init__(self):
+        if self.version not in ("m1-v1", "m1-v2"):
+            raise ValueError(f"Unknown validation policy {self.version!r}")
         if not _finite(self.long_rt_seconds) or self.long_rt_seconds <= 0:
             raise ValueError("long_rt_seconds must be finite and positive")
+
+    @property
+    def formal_types(self):
+        return FORMAL_TYPES_V1 if self.version == "m1-v1" else FORMAL_TYPES_V2
 
 
 def _finite(value):
@@ -47,8 +55,9 @@ def _epoch(value):
     return type(value) is int and 0 <= value <= 2**53 - 1
 
 
-def index_bank(bank):
+def index_bank(bank, policy=None):
     """Index one snapshot and fail on ambiguous item or option identifiers."""
+    policy = policy or ValidationPolicy()
     if not _text(bank.get("bank_version")) or not isinstance(bank.get("items"), list) or not bank["items"]:
         raise ValueError("Question bank requires a bank_version and nonempty items array")
     items = {}
@@ -71,7 +80,8 @@ def index_bank(bank):
         level = item.get("level")
         qtype = item.get("question_type")
         practice = level == 0 and qtype == "practice" and len(options) == 1
-        formal = level in range(1, 7) and qtype in ("color", "size", "shape", "hybrid") and len(options) in (3, 6, 9)
+        formal = (_text(qtype) and qtype in policy.formal_types
+                  and level in range(1, 7) and len(options) in (3, 6, 9))
         if type(level) is not int or not (practice or formal) or type(item.get("is_anchor")) is not bool:
             raise ValueError(f"Invalid metadata for bank item {key}")
         items[key] = item
@@ -112,13 +122,15 @@ def validate(raw, banks, policy=None, *, plans=()):
     for version, bank in banks.items():
         if version != bank.get("bank_version"):
             raise ValueError(f"Bank registry key differs from snapshot version {version}")
-        bank_items[version] = index_bank(bank)
+        bank_items[version] = index_bank(bank, policy)
     plans_by_version = {}
+    plan_fingerprints = {}
     for plan in plans:
         version = plan.get("bank_version")
         if not _text(version) or version not in bank_items or version in plans_by_version:
             raise ValueError("Plans require a unique matching bank version")
         plans_by_version[version] = index_plans(plan, bank_items[version])
+        plan_fingerprints[version] = fingerprint(plan)
 
     issues, cases = [], []
     by_id, by_child = defaultdict(list), defaultdict(list)
@@ -191,7 +203,9 @@ def validate(raw, banks, policy=None, *, plans=()):
             session = case["session"]
             child_id = session["metadata"].get("child_id")
             if _text(child_id) and CHILD_ID.fullmatch(child_id):
-                by_child[child_id].append(case)
+                version = session["metadata"].get("bank_version")
+                if policy.version == "m1-v1" or (_text(version) and version in bank_items):
+                    by_child[child_id].append(case)
                 if children_usable and child_id not in children:
                     emit(session, "missing_child_node", "warning", case=case)
 
@@ -229,7 +243,7 @@ def validate(raw, banks, policy=None, *, plans=()):
             for case in r1:
                 emit(case["session"], "multiple_round1_sessions", "pending", case=case)
 
-    return _results(cases, issues, batches, banks, plans_by_version, policy)
+    return _results(cases, issues, batches, banks, plan_fingerprints, policy)
 
 
 def _is_r1(session):
@@ -327,11 +341,12 @@ def _check_optional(values, field, required, predicate, record, row=None):
 
 def _check_response(row, session, items, record, policy):
     response = row["raw_response"]
+    response_types = policy.formal_types | {"practice"}
     checks = {
         "seq_num": lambda x: type(x) is int and x in EXPECTED_SEQ,
         "question_id": _text,
         "question_difficulty": lambda x: type(x) is int and x in range(7),
-        "question_type": lambda x: x in ("color", "shape", "size", "hybrid", "practice"),
+        "question_type": lambda x: _text(x) and x in response_types,
         "n_options": lambda x: type(x) is int and x in (1, 3, 6, 9),
         "selected_option": lambda x: type(x) is int and x >= 0,
         "selected_option_id": _text, "is_correct": lambda x: type(x) is bool,
@@ -397,7 +412,7 @@ def _check_response(row, session, items, record, policy):
     return {key: item[key] for key in ("item_id", "level", "question_type", "n_options", "is_anchor")}
 
 
-def _results(cases, issues, batches, banks, plans, policy):
+def _results(cases, issues, batches, banks, plan_fingerprints, policy):
     session_index, cleaned, rejects = [], [], []
     session_counts, response_counts = Counter(), Counter()
     children = defaultdict(set)
@@ -469,7 +484,9 @@ def _results(cases, issues, batches, banks, plans, policy):
         "policy_version": policy.version, "long_rt_seconds": policy.long_rt_seconds,
         "source_kinds": sorted({b["summary"]["source"]["source_kind"] for b in batches}),
         "bank_fingerprints": {version: fingerprint(bank) for version, bank in banks.items()},
-        "plan_versions": sorted(plans),
+        "plan_versions": sorted(plan_fingerprints),
+        "plan_fingerprints": plan_fingerprints,
+        "input_sources": [b["summary"]["source"] for b in batches],
         "inputs": {"read": len(batches), "failed": sum(b["summary"]["input_failed"] for b in batches)},
         "sessions": {"read": len(cases), **{key: session_counts[key] for key in
                                            ("valid", "rejected", "pending", "deduplicated")}},

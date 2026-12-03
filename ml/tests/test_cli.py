@@ -50,5 +50,6 @@ def test_fixture_cli_and_failed_input_diagnostics(tmp_path):
     bad_raw, bad_clean = tmp_path / "bad-raw", tmp_path / "bad-clean"
     counts = _cli("ingest", "--input", bad, "--source-kind", "fixture", "--out", bad_raw, expected=1)
     assert counts["failed_inputs"] == 1
-    counts = _cli("validate", "--input", bad_raw, "--bank", BANK, "--out", bad_clean, expected=1)
+    counts = _cli("validate", "--input", bad_raw, "--bank", BANK, "--no-plans",
+                  "--out", bad_clean, expected=1)
     assert counts["issue_counts"]["invalid_json"] == 1

@@ -191,3 +191,7 @@ SOURCE／INFERENCE：create-only 與固定 session_id 能防同鍵覆寫；child
 ## 17. Recommended Entry Points for ML Development
 
 先核對 Git HEAD，再讀 [資料契約](DATA_SCHEMA.md) 與 SPEC §5–7。追一筆 response 用 `web/src/main.ts:311` → `web/src/session/local.ts:23` → `web/src/firebase/index.ts:73` → `database.rules.json:14`。理解難度與模型交付讀 `content/question_bank.json`、`models/item_params_mock_v1.json`、`web/src/adaptive/irt.ts:15`。最後對照 `models/baseline/baseline.py:73,101,145,212` 及 outputs 的欄序和評估分割。
+
+## M1.2 後續註記
+
+上方保留原 audit 當時的題庫與八欄 baseline。合併後的 baseline.py 已有 knowledge／logic，現行十欄順序和 T4 規劃相符。新版驗證與合成結果見 [M1.2 驗收](DEVELOPMENT_PROGRESS.md#m12-當前題庫相容性驗收)。舊版正式資料退出新版研究。

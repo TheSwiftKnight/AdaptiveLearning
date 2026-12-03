@@ -7,7 +7,7 @@ import pytest
 
 from adaptive_ml.data.ingest import ingest
 from adaptive_ml.data.synthetic import generate
-from adaptive_ml.data.validate import load_banks, validate
+from adaptive_ml.data.validate import ValidationPolicy, load_banks, validate
 
 
 @pytest.fixture
@@ -168,3 +168,12 @@ def test_all_correct_and_clock_boundaries(game, bank, pipeline):
     assert len(result["cleaned"]) == result["quality_report"]["responses"]["correct"] == 10
     assert result["sessions"][0]["eligible_formal_round1"]
     assert [(i["code"], i["response_key"]) for i in result["warnings"]] == [("long_response_time", "5")]
+
+
+def test_historical_policy_reproduces_fixture(payload, pipeline, bank, plans):
+    raw, _ = pipeline(payload)
+    result = validate(raw, {bank["bank_version"]: bank}, ValidationPolicy("m1-v1"), plans=[plans])
+    report = result["quality_report"]
+    assert report["policy_version"] == "m1-v1"
+    assert (report["responses"]["valid"], report["responses"]["correct"],
+            report["responses"]["incorrect"]) == (10, 2, 8)

@@ -145,3 +145,22 @@ Quality report 的 children 欄來自 session 引用且格式合法的相異 ID 
 **驗收結論。** M1 通過，可送人工 review 後合回 model-opt，M2 可開始。M2 的資料母體、fold 單類風險與 bundle 相容性依[實作計畫](IMPLEMENTATION_PLAN.md)。
 
 **延後項目。** Root/session child 統計擴充、RT quantiles 與 short-RT 診斷、類別失衡與 plan 曝光報表、plans fingerprint 輸出、歷史六關 plans 與通用版本化政策，均待實際需求再評估。T4–T10 依原里程碑進行。研究來源由交付端確認，research manifest／allowlist 已結案。
+
+## M1.2 當前題庫相容性驗收
+
+2026-12-03，分支 model-opt，起始 HEAD `34366b8d3ba21ee3f98a5267a776c3d8c97409a0`。前一輪合併前 74 passed，合併後 9 passed、57 failed、8 errors。原因為 ML 題型集合缺 knowledge／logic，以及舊回歸 fixture 綁定可替換的正式題庫與題號。先固定第一父的 bank/plans 後，原 74 項全數通過。最終獨立 pytest 暫存目錄搭配停用快取，86 passed（10.09 s）。新版測試涵蓋預設及覆寫、manifest、配置錯誤、新舊題型與混版隔離，原有多版本 API 回歸仍執行。
+
+正常合成 run 位於 `data/processed/synthetic/m1-2-f4ac2af53c70482daee9da2246e94fb8`，seed 42，metadata mode current、source kind synthetic、bank prototype-0.4.1、m1-v2。140 人、140 場、1,400 筆均有效，0 rejected／pending，正式資格 0。791 對、609 錯，0 warnings，7,280 structural missing。輸入與 manifest 的原檔雜湊分別為 `acd2b17f718b10ee139c7a78dec2c15f182fc668dce7b8f27a0544fa18ecce22`、`308280bee1ad9896ae0723a75aed83136a3b2e26fa2412687b2b44f3df0cb61c`，與 ingestion 和品質報告相符。
+
+| Metadata | Canonical SHA-256（T3） | 原檔 SHA-256（T2 manifest） |
+|---|---|---|
+| Bank | `cd8b27e4b7bbbdd0cb695765a8a6f8d845a87801070d9671bbac19f5477ad911` | `74f30c78a8ddf06d36aaa40562617cf7f5f179dc045e490ae877579176cd46fe` |
+| Plans | `4ef359aa1e404eff3dad54d83e05e23c3a20c2c59732b0d00ba1214c55cef1a0` | `294c82921a33972b19f36bed1a96a76b8764974fa532fe31a0a0d5f0ed17a8af` |
+
+- 關卡 L1–L5 的曝光為 336、196、336、196、336。
+- 題型曝光為 color 436、shape 190、size 172、hybrid 0、knowledge 70、logic 532。
+- 60 道正式題全曝光。3 題各 140 次，27 題各 18 次，14 題各 17 次，16 題各 16 次。140 份 plans 各分配一次，皆為 cycle 0。逐題分布見 quality report。
+- 獨立的 `-anomalies` run 完成十案。缺題、重鍵、錯版本、錯題號、錯標籤、選項越界、負 RT 整場隔離。長 RT 和全錯各警告一次並保留。合法重播保留且無警告。
+- 前端 bank 與 audio validator 通過。前端 core tests 本次未執行。合成分布只證明工程路徑，無法用於實際關卡校準或模型評估。
+
+舊研究 35 場的驗收仍為歷史紀錄。正式研究等待新版重新施測及人工驗收。T4/T5 規劃改為 10／15 欄與單版本 T3 artifact，保留同場答前歷史與共享 GroupKFold，本次未實作。正式版本綁定、過期產物防護與新版資料品質覆核仍待後續。

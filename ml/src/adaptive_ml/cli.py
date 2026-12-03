@@ -26,6 +26,26 @@ def _read_jsonl(path):
         return [json.loads(line) for line in stream]
 
 
+def _repository_root():
+    for directory in (*Path(__file__).resolve().parents, Path.cwd(), *Path.cwd().parents):
+        if (directory / "SPEC.md").is_file() and (directory / "ml/pyproject.toml").is_file():
+            return directory
+    raise ValueError("Cannot locate repository metadata; provide explicit --bank and --plans paths")
+
+
+def _metadata_paths(args):
+    no_plans = getattr(args, "no_plans", False)
+    root = _repository_root() if args.bank is None or (args.plans is None and not no_plans) else None
+    bank = args.bank if args.bank is not None else root / "content/question_bank.json"
+    plans = args.plans
+    if plans is None and not no_plans:
+        plans = root / "web/src/setup/question-plans.json"
+    for name, override, path in (("bank", args.bank, bank), ("plans", args.plans, plans)):
+        if override is None and path is not None and not path.is_file():
+            raise ValueError(f"Default {name} file not found: {path}; provide --{name}")
+    return bank, plans
+
+
 def _ingest(args, out):
     if len(args.input) != 1 and (args.session_id is not None or args.manifest is not None):
         raise ValueError("--session-id and --manifest require exactly one --input")
@@ -42,13 +62,15 @@ def _ingest(args, out):
 
 
 def _generate(args, out):
-    bank, bank_hash = read_config(args.bank)
-    plans, plans_hash = read_config(args.plans)
+    bank_path, plans_path = _metadata_paths(args)
+    bank, bank_hash = read_config(bank_path)
+    plans, plans_hash = read_config(plans_path)
     anomalies = list(ANOMALIES) if args.all_anomalies else args.anomaly
     document, manifest, anomalies = generate(
         bank, plans, args.children, args.seed, anomalies, app_version=args.app_version,
         bank_sha256=bank_hash, plans_sha256=plans_hash,
     )
+    manifest["metadata_mode"] = "override" if args.bank or args.plans else "current"
     _write_snapshot(out / "round1.json", canonical(document), manifest)
     if anomalies:
         anomaly_dir = out / "anomalies"
@@ -73,6 +95,10 @@ def _write_snapshot(path, data, manifest):
 
 
 def _validate(args, out):
+    if len(args.bank or []) > 1 or len(args.plans or []) > 1:
+        raise ValueError("validate accepts one --bank and one --plans file per run")
+    args.bank = args.bank[0] if args.bank else None
+    args.plans = args.plans[0] if args.plans else None
     src = args.input
     summaries = json.loads((src / "ingestion_summary.json").read_text(encoding="utf-8"))
     rows = _read_jsonl(src / "raw_responses.jsonl")
@@ -87,12 +113,14 @@ def _validate(args, out):
         row_start, session_start = row_stop, session_stop
     if row_start != len(rows) or session_start != len(sessions):
         raise ValueError("Ingestion artifacts do not match summary counts")
-    banks = load_banks(args.bank)
-    plans = [read_config(path)[0] for path in args.plans]
+    bank_path, plans_path = _metadata_paths(args)
+    banks = load_banks([bank_path])
+    plans = [read_config(plans_path)[0]] if plans_path is not None else []
     result = validate(batches, banks, ValidationPolicy(long_rt_seconds=args.long_rt_seconds), plans=plans)
     for name in ("cleaned", "rejects", "warnings", "issues", "structural_missing", "sessions"):
         _jsonl(out / f"{name}.jsonl", result[name])
     report = result["quality_report"]
+    report["metadata_mode"] = "override" if args.bank or args.plans or args.no_plans else "current"
     _json(out / "quality_report.json", report)
     return {name: report[name] for name in ("sessions", "responses", "issue_counts")}, bool(report["inputs"]["failed"])
 
@@ -110,8 +138,8 @@ def main(argv=None):
 
     generator = commands.add_parser("generate", help="Create synthetic Round 1 inputs")
     generator.set_defaults(handler=_generate)
-    generator.add_argument("--bank", type=Path, required=True)
-    generator.add_argument("--plans", type=Path, required=True)
+    generator.add_argument("--bank", type=Path, help="Override content/question_bank.json")
+    generator.add_argument("--plans", type=Path, help="Override web/src/setup/question-plans.json")
     generator.add_argument("--children", type=int, required=True)
     generator.add_argument("--seed", type=int, required=True)
     generator.add_argument("--app-version", default="0.1.0")
@@ -119,11 +147,13 @@ def main(argv=None):
     anomalies.add_argument("--anomaly", choices=ANOMALIES, action="append", default=[])
     anomalies.add_argument("--all-anomalies", action="store_true")
 
-    validator = commands.add_parser("validate", help="Validate raw responses against versioned banks")
+    validator = commands.add_parser("validate", help="Validate raw responses against one question bank")
     validator.set_defaults(handler=_validate)
     validator.add_argument("--input", type=Path, required=True, help="Output directory from ingest")
-    validator.add_argument("--bank", type=Path, action="append", required=True)
-    validator.add_argument("--plans", type=Path, action="append", default=[])
+    validator.add_argument("--bank", type=Path, action="append", help="Override content/question_bank.json")
+    metadata = validator.add_mutually_exclusive_group()
+    metadata.add_argument("--plans", type=Path, action="append", help="Override web/src/setup/question-plans.json")
+    metadata.add_argument("--no-plans", action="store_true", help="Skip optional plan matching in an override run")
     validator.add_argument("--long-rt-seconds", type=float, default=60.0)
 
     for command in (reader, generator, validator):

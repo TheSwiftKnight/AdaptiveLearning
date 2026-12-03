@@ -10,8 +10,11 @@ from adaptive_ml.data.validate import validate
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "data/synthetic/round1_test_session.json"
 OLD_FIXTURE = FIXTURE.with_name("completed_session.json")
-BANK = ROOT / "content/question_bank.json"
-PLANS = ROOT / "web/src/setup/question-plans.json"
+CURRENT_BANK = ROOT / "content/question_bank.json"
+CURRENT_PLANS = ROOT / "web/src/setup/question-plans.json"
+METADATA = Path(__file__).parent / "fixtures/metadata/prototype-0.3.3"
+BANK = METADATA / "question_bank.json"
+PLANS = METADATA / "question-plans.json"
 
 
 @pytest.fixture
