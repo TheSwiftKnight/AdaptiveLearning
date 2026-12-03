@@ -8,7 +8,7 @@
 | T2 | Synthetic Data Generation | 依目前題庫與出題計畫生成合成測試資料。 | 已完成 |
 | T3 | Data Validation & Cleaning | 驗證資料版本、欄位與正誤標籤，隔離不合法資料。 | 已完成 |
 | T4 | Feature Engineering | 建立 m2-v1 答前特徵與 10／15 欄 Feature Sets。 | 已完成 |
-| T5 | GroupKFold Splitting | 依 Child ID 建立共用的 5-fold 資料切分。 | 已完成 (人工驗收通過) |
+| T5 | GroupKFold Splitting | 依 Child ID 建立共用的 5-fold 資料切分。 | 已完成 |
 | T6 | Model Training | 訓練基準模型、分類模型與 IRT 模型。 | Pending |
 | T7 | Model Evaluation | 比較模型預測表現、機率校準及 Cold-start 表現。 | Pending |
 | T8 | Model Export | 以完整正式資料重新訓練選定模型並輸出版本化模型。 | Pending |
@@ -147,7 +147,7 @@ if ($LASTEXITCODE -ne 0) { throw "split failed" }
 
 ### 3.5 Automated Tests
 
-T5 最近一次完整測試結果為 **231 passed**，包含原有 168 項與新增 63 項。
+M2.1 ML 回歸測試結果為 **231 passed**。
 
 ```powershell
 python -m pytest -q ml -p no:cacheprovider
@@ -188,7 +188,7 @@ foreach ($field in $schema.nullable_fields) {
 }
 ```
 
-下表為最近一次固定 Synthetic Acceptance Dataset（140 人、seed 42、題庫 `prototype-0.4.1`）的驗收基準。其他資料集的筆數、標籤與歷史分布依實際輸入而異。
+下表為最近一次固定 Synthetic Acceptance Dataset（140 人、seed 42、題庫 `prototype-0.4.2`）的驗收基準。其他資料集的筆數、標籤與歷史分布依實際輸入而異。
 
 | 驗收項目 | 預期結果 |
 |---|---|
@@ -227,13 +227,15 @@ $report.fingerprints
 
 預期 140 筆 child assignments、1,400 筆 response assignments、五折。每折 train 112 人／1,120 列，test 28 人／280 列，兩種 overlap 都為 0，完整性檢查皆為 true。對同一份 T4 資料在新目錄重跑可比對三個 fingerprints。
 
+本次自動驗收的 Feature Dataset 指紋為 `67949c3f5917fe7a0f2bea25f3bbad23280c04b5ac97ec8b65d88b676a442616`，對應的 Split 指紋為 `3a6942dece4d2e880e37ecacc294a1747781bf23bab9d8f193f324023349bb14`。新版資料應使用綁定該資料集的切分產物。完整指紋見 [M2.1 驗收紀錄](../docs/ml/DEVELOPMENT_PROGRESS.md#milestone-21)。
+
 ## 4. Version Information
 
 | Item | Value |
 |---|---|
-| Current Milestone | M2 — Checkpoint B，待 T5 本機人工驗收 |
-| Completed Tasks | T1–T4 |
-| Latest Accepted Bank Version | prototype-0.4.1 |
+| Current Milestone | M2.1 |
+| Completed Tasks | T1–T5 |
+| Latest Automatically Accepted Bank Version | prototype-0.4.2 |
 | Validation Policy Version | m1-v2 |
 | Feature Schema Version | m2-v1 |
 | Static Feature Count | 10 |
@@ -241,7 +243,10 @@ $report.fingerprints
 | Split Protocol | 正式五折 GroupKFold，另支援 2–5 折 smoke |
 | Grouping Key | `child_id` |
 | scikit-learn Version | 1.8.0 |
-| Automated Tests | 231 passed |
+| M2.1 Local Manual Acceptance | PASS |
+| M2.1 Compatibility Verification | Completed |
+| T6 Readiness | GO |
+| ML Automated Tests | 231 passed |
 | Last Updated | 2026-12-04 |
 
 詳細規格與歷次驗收見 [Implementation Plan](../docs/ml/IMPLEMENTATION_PLAN.md)、[Data Schema](../docs/ml/DATA_SCHEMA.md)、[Validation Policy](../docs/ml/VALIDATION_POLICY.md) 與 [Development Progress](../docs/ml/DEVELOPMENT_PROGRESS.md)。

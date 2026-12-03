@@ -6,7 +6,7 @@
 | Git Branch / Commit | `model-opt` / `8661ce295e36437765b28b3040d1a2065eeed6a6` |
 | Working Tree Status | 開始稽核時 clean，文件描述產出前的 HEAD。後續 session 先比對 HEAD、工作樹及引用檔案。 |
 | SPEC Version | Draft v0.4（2026-11-23） |
-| Question Bank Version | 稽核時為 `prototype-0.3.3`；M1.2 驗收為 `prototype-0.4.1`，與當前 plans 相同 |
+| Question Bank Version | 稽核時為 `prototype-0.3.3`；M1.2 驗收為 `prototype-0.4.1`，M2.1 自動驗收的 bank 與 plans 均為 `prototype-0.4.2` |
 | Model Version | 前端 `mock-v2-five-stages`；離線 baseline 未定義研究版本號，booster 檔內 XGBoost 格式版本為 3.2.0 |
 | Actual Data Availability | 使用者回報 Round 1 已開始收案。本機資料目錄僅有 synthetic fixture，未發現授權的真實 JSON export。 |
 | Unverified Components | 實際部署版本與 Rules、真實樣本數與資料品質、Round 2 正式資料、實機與 Emulator 整合、完整 baseline 重訓均為 UNVERIFIED。 |

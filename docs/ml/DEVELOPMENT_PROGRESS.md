@@ -18,7 +18,7 @@ Git、兩份 fixture、題庫和 plans 已對照 TS types、結果畫面與上�
 |[x]|T2 synthetic JSON|現行題庫與出題表生成 10／30／140 人，重現性及異常測例已驗收|bank、plans、schema、新 fixture|
 |[x]|T3 validation／cleaning|版本化回接、整場隔離、原值保留與品質報告已驗收|T1，T2 用於多場驗收|
 |[x]|T4 features|m2-v1、共用 prefix builder、產物對帳及 current-version guard 已驗收|T3|
-|待人工驗收|T5 folds|共用 GroupKFold、CLI 與工程驗收已完成|T4|
+|[x]|T5 folds|共用 GroupKFold、CLI 與工程驗收已完成|T4|
 |[ ]|T6 六模型|僅部分舊模型及前端推論可參考|T4、T5 共用 outer folds|
 |[ ]|T7 evaluation|舊 metrics 及 calibration CSV 可參考，缺對齊 OOF、CI、圖與 cold-start|T6|
 |[ ]|T8 export|舊 booster 可存檔，缺選模紀錄、全量 refit 及 bundle|T6、T7|
@@ -192,3 +192,89 @@ T4 工程驗收通過，等待人工驗收後啟動 T5。T5–T10 皆為 Pending
 | Split | `eeda1ed78cc14e1024308cd6ba2d96e374e10144c0a4e3201d65b848a3fd778c` |
 
 T5 工程驗收通過，等候使用者對原 T4 輸出執行本機人工驗收。T6–T10 仍為 Pending。 [本機操作](../../ml/README.md#36-manual-acceptance)
+
+## Milestone 2.1
+
+2026-12-04。Main 由 `2d6822e` 更新至 `1f18222`，題庫由 `prototype-0.4.1` 更新至 `prototype-0.4.2`。16 題調整選項外觀，共 35 個選項從 medium 改為 small 或 large，其中一個也更換顏色。`asksAboutSize()` 檢查直接 target features 與巢狀 target rules，涉及大小的題目只使用 small／large。題目 ID、難度、題型、正解選項 ID、選項數及出題順序均沿用前版。Mock IRT 僅同步題庫版本，Firebase 資料收集契約維持原規格。
+
+### 相容性與自動驗收
+
+T1–T5 全部相容。驗證政策沿用 `m1-v2`，特徵 schema 沿用 `m2-v1`。scikit-learn 1.8.0 以 `child_id` 執行五折 GroupKFold。此次無須修改 Python 程式或自動測試、遷移 schema 或新增研究決策。
+
+| 驗收項目 | 結果 |
+|---|---|
+| 使用者本機合入 main 後的 ML 回歸測試 | 231 passed in 22.80s |
+| Codex M2.1 ML 回歸測試 | 231 passed in 29.58s |
+| Frontend Bank Validation | PASS |
+| Frontend Audio Validation | PASS |
+| Frontend Core Tests | 15 passed |
+| Current-version Guard Tests | PASS |
+
+原工作樹的 `node_modules` 缺少 Firebase。Frontend Core Tests 在依 lockfile 備齊相依套件的暫存副本完成驗收。
+
+### 新版合成資料與分折診斷
+
+Seed 42，source kind 為 `synthetic`，metadata mode 為 `current`。
+
+| Item | Result |
+|---|---:|
+| Children | 140 |
+| Sessions | 140 |
+| Valid Responses | 1,400 |
+| Correct | 791 |
+| Incorrect | 609 |
+| Rejected Sessions | 0 |
+| Pending Sessions | 0 |
+| Feature Rows | 1,400 |
+| Static Features | 10 |
+| Historical Features | 5 |
+| Optimized Features | 15 |
+| Child Assignments | 140 |
+| Response Assignments | 1,400 |
+| Folds | 5 |
+| Test Children per Fold | 28 |
+| Test Responses per Fold | 280 |
+| Child Overlap | 0 |
+| Response Overlap | 0 |
+| Formal Eligible Sessions | 0 |
+
+Fold 0、1、2、3、4 各有 train 112 人／1,120 列、test 28 人／280 列。各折幼兒及作答 overlap 均為 0，train 與 test 均有正、誤兩種標籤並涵蓋第 1–5 關，hybrid 題數為 0，診斷 warnings 為空。七項 integrity checks 均通過：每位幼兒及每筆作答各指派一次、作答與幼兒折別一致、train／test 幼兒及作答各自互斥、每折分割完整、全部作答皆有 held-out 歸屬。
+
+| Fold ID | Train 答對／答錯 | Test 答對／答錯 |
+|---|---:|---:|
+| 0 | 608／512 | 183／97 |
+| 1 | 631／489 | 160／120 |
+| 2 | 630／490 | 161／119 |
+| 3 | 656／464 | 135／145 |
+| 4 | 639／481 | 152／128 |
+
+兩版統計相同反映固定合成條件下的工程驗收結果。新版選項外觀是否影響真實幼兒的作答，仍須以實際施測資料判斷。
+
+### 指紋與產物版本
+
+| 產物 | M2.1 指紋 | 相對前版 |
+|---|---|---|
+| Bank | `187acfb44350d83c6223682233595328f54fb23d8cec9bdcf579db3fb22d114f` | 變更 |
+| Plans | `6e890e4c819349b299118362b2ad3a97e8f259233cc38c5279e03a4bab0b4e69` | 變更 |
+| Feature Schema | `fc72d54b51cd68ef080fc1656267d6c6ccc41d81a973c2e5591ebf2a24b5fea2` | 相同 |
+| Feature Dataset | `67949c3f5917fe7a0f2bea25f3bbad23280c04b5ac97ec8b65d88b676a442616` | 變更 |
+| Child Assignments | `7c20caceefb42f0e0631ca461ef7201c3f660f0510cfd165a6b7423f7049dbcf` | 相同 |
+| Response Assignments | `7c92fa77983dd93f52524013a605764d849da1b6f2ee65785a9dd8288fa516ff` | 相同 |
+| Split | `3a6942dece4d2e880e37ecacc294a1747781bf23bab9d8f193f324023349bb14` | 變更 |
+
+即使分折指派相同，新版 Feature Dataset 仍須使用綁定新版 dataset identity 的 Split Artifacts。
+
+### 驗收狀態與 T6 輸入契約
+
+使用者已核對 `prototype-0.4.2` 的本機 Quality Report、Feature Report 與 Split Report。共 140 位幼兒、140 場、1,400 筆有效作答（791 對、609 錯），rejected 與 pending 場次及 warning records 皆為 0。特徵包含 10 欄 static 與 5 欄 historical。五折各有 28 位測試幼兒、280 筆測試作答，幼兒與作答 overlap 均為 0。七項 integrity checks 全為 true，上表七項語意指紋逐項與 Codex 驗收一致。
+
+| 驗收項目 | 狀態 |
+|---|---|
+| M2.1 Codex Compatibility Acceptance | PASS |
+| M2.1 Local Manual Acceptance | PASS |
+| M2.1 Compatibility Verification | Completed |
+| T6 Readiness | GO |
+
+T1–T5 已完成。T6–T10 的實作狀態仍為 Pending。
+
+Per-level Mean 使用 difficulty。Logistic Regression、Random Forest 與 Optimized XGBoost 共用相同的 15 欄 optimized 輸入契約。Static XGBoost 使用 10 欄 static，兩版 XGBoost 用於比較加入歷史特徵前後的表現。Per-level IRT 使用 difficulty、n_options 與作答歷史。
