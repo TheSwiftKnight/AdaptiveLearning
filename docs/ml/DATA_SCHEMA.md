@@ -279,3 +279,16 @@ SOURCE：`web/src/session/local.ts:73`、`web/src/session/tester-log.ts:5 Tester
 ### M1.2 metadata 契約
 
 正式題型為 color、shape、size、hybrid、knowledge、logic。正解依版本題庫的 correct_option_id 和所選選項決定。T1 保留原始版本和鍵，T3 以當前題庫驗證並整場隔離其他版本。品質報告保存 policy version、canonical bank/plan fingerprints、來源、輸入指紋及 metadata mode。
+
+## T4 m2-v1 答前特徵
+
+| Group | 欄位依序 | 型別與語意 |
+|---|---|---|
+| `static` | `age_month`, `question_difficulty`, `n_options`, `seq_num`, `type_color`, `type_shape`, `type_size`, `type_hybrid`, `type_knowledge`, `type_logic` | 10 個整數，分別為月齡、關卡、實際選項數、場內位置與固定題型指標。每個正式候選題恰有一欄指標為 1。 |
+| `historical_basic` | `history_count`, `historical_accuracy`, `recent_accuracy`, `historical_mean_response_time`, `historical_mean_audio_replays` | 整數筆數，加上四個浮點平均值。答對率取同場前綴的 bool 平均，最近答對率取前綴最後至多三筆。RT 為秒，重播為每題平均次數。 |
+
+空前綴的 `history_count` 為 0，四個平均值為 JSON `null`。Sequential 使用 Q1–Q(i−1) 預測 Qi。Frozen-prefix 使用固定的 Q1–Qk，候選 Q6–Q10 保留原 `seq_num`，預測間不更新前綴。兩種模式都透過 `build_one` 驗證場次、幼兒、題庫、round、condition 與題序。無需 fit 的欄位計算由 T4 執行，補值與縮放由後續訓練 fold 處理。
+
+`features.jsonl` 以 `(session_id, seq_num)` 為鍵，依場次與數字題序排序。`child_id` 供分組，`question_id`、`question_type`、`is_anchor` 供追蹤及分析。`target.is_correct` 保存真值；`observation` 保存當題 `response_time`、`audio_replays`。模型向量只取 `features` 中 schema 明定的欄位；`static` 投影首 10 欄，`optimized` 投影 15 欄。`feature_schema.json` 保存模型欄位順序、型別、單位、缺值與視窗定義。`feature_report.json` 保存不含受測者 ID 的來源指紋、對帳計數與分布。
+
+T4 對帳 `sessions.jsonl`、`cleaned.jsonl` 及 `quality_report.json`。只納入 T3 有效 R1 canonical 場次，每場十題。使用已驗證的 `bank_metadata`，檢查其題型、關卡與選項數和逐題值一致。正式版需符合 `eligible_formal_round1` 和當前版本防護；fixture／synthetic 用 `eligible_round1` 並保留來源。

@@ -1,5 +1,11 @@
 # 題庫與出題表的版本管理
 
+## T4 特徵版本與指紋
+
+`m2-v1` 對應固定欄位定義、順序與歷史語意。更動已發布欄位的型別、順序、計算或維度時升 schema 版本，保留既有模型需要的順序與相容性。CLI 的特徵產物保存來源、驗證政策、題庫及出題表的 canonical 指紋。正式 `real` 只接受 `current` 模式與當前政策，並要求題庫及出題表同版同指紋。覆寫 metadata 可供 fixture 或 synthetic 使用，報告保留其原版本與來源。
+
+`input_artifact_sha256` 是 T3 三份原檔的 SHA-256。`schema_fingerprint` 使用 T3 的 canonical JSON SHA-256。`feature_dataset_fingerprint` 以相同方法雜湊有序特徵列、標籤、觀測、schema 與 metadata identity，換行、輸入列序、來源路徑及執行時間不影響此指紋。`t3_input_sources` 保存原始輸入和可用的 manifest 指紋。
+
 正式 pipeline 讀取 `content/question_bank.json` 與 `web/src/setup/question-plans.json`，以 JSON 中的完整 bank_version 為準。T1 原樣匯入所有版本。T3 使用 [m1-v2](VALIDATION_POLICY.md)，隔離非當前版本。重新施測只採用當前版本，舊資料與模型退出新版研究。日常升版只維護當前兩份 JSON，固定 regression fixture 附 Git 來源與指紋。
 
 兩個命令都可明示 `--bank`、`--plans`。只給一個時另一個取 repo 預設，版號不合即終止。驗證可明示 `--no-plans` 略過出題表比對。CLI 每次只載入一份題庫，Python API 仍支援多版本 registry 並拒絕重複配置。替代配置輸出標記 `metadata_mode: override`，供技術驗證。

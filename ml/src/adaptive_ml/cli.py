@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from .data.ingest import canonical, ingest, read_config
 from .data.synthetic import ANOMALIES, generate
 from .data.validate import ValidationPolicy, load_banks, validate
+from .features.dataset import SOURCE_KINDS, build_dataset
 
 
 def _json(path, value):
@@ -33,14 +34,13 @@ def _repository_root():
     raise ValueError("Cannot locate repository metadata; provide explicit --bank and --plans paths")
 
 
-def _metadata_paths(args):
-    no_plans = getattr(args, "no_plans", False)
-    root = _repository_root() if args.bank is None or (args.plans is None and not no_plans) else None
-    bank = args.bank if args.bank is not None else root / "content/question_bank.json"
-    plans = args.plans
+def _metadata_paths(bank_override=None, plans_override=None, *, no_plans=False):
+    root = _repository_root() if bank_override is None or (plans_override is None and not no_plans) else None
+    bank = bank_override if bank_override is not None else root / "content/question_bank.json"
+    plans = plans_override
     if plans is None and not no_plans:
         plans = root / "web/src/setup/question-plans.json"
-    for name, override, path in (("bank", args.bank, bank), ("plans", args.plans, plans)):
+    for name, override, path in (("bank", bank_override, bank), ("plans", plans_override, plans)):
         if override is None and path is not None and not path.is_file():
             raise ValueError(f"Default {name} file not found: {path}; provide --{name}")
     return bank, plans
@@ -62,7 +62,7 @@ def _ingest(args, out):
 
 
 def _generate(args, out):
-    bank_path, plans_path = _metadata_paths(args)
+    bank_path, plans_path = _metadata_paths(args.bank, args.plans)
     bank, bank_hash = read_config(bank_path)
     plans, plans_hash = read_config(plans_path)
     anomalies = list(ANOMALIES) if args.all_anomalies else args.anomaly
@@ -113,7 +113,7 @@ def _validate(args, out):
         row_start, session_start = row_stop, session_stop
     if row_start != len(rows) or session_start != len(sessions):
         raise ValueError("Ingestion artifacts do not match summary counts")
-    bank_path, plans_path = _metadata_paths(args)
+    bank_path, plans_path = _metadata_paths(args.bank, args.plans, no_plans=args.no_plans)
     banks = load_banks([bank_path])
     plans = [read_config(plans_path)[0]] if plans_path is not None else []
     result = validate(batches, banks, ValidationPolicy(long_rt_seconds=args.long_rt_seconds), plans=plans)
@@ -125,6 +125,19 @@ def _validate(args, out):
     return {name: report[name] for name in ("sessions", "responses", "issue_counts")}, bool(report["inputs"]["failed"])
 
 
+def _features(args, out):
+    current_metadata = _metadata_paths() if args.source_kind == "real" else None
+    try:
+        result = build_dataset(args.input, args.source_kind, current_metadata=current_metadata)
+    except AttributeError as error:
+        raise ValueError("Unexpected object structure in T3 artifacts or metadata") from error
+    _jsonl(out / "features.jsonl", result["features"])
+    _json(out / "feature_schema.json", result["feature_schema"])
+    report = result["feature_report"]
+    _json(out / "feature_report.json", report)
+    return {name: report[name] for name in ("session_count", "child_count", "feature_row_count", "label_counts")}, False
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="adaptive-ml")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -132,7 +145,7 @@ def main(argv=None):
     reader.set_defaults(handler=_ingest)
     reader.add_argument("--input", type=Path, action="append", required=True)
     reader.add_argument("--format", choices=("auto", "single", "root", "sessions"), default="auto")
-    reader.add_argument("--source-kind", choices=("fixture", "synthetic", "real"), required=True)
+    reader.add_argument("--source-kind", choices=SOURCE_KINDS, required=True)
     reader.add_argument("--session-id")
     reader.add_argument("--manifest", type=Path)
 
@@ -156,7 +169,12 @@ def main(argv=None):
     metadata.add_argument("--no-plans", action="store_true", help="Skip optional plan matching in an override run")
     validator.add_argument("--long-rt-seconds", type=float, default=60.0)
 
-    for command in (reader, generator, validator):
+    features = commands.add_parser("features", help="Build sequential features from validated Round 1 data")
+    features.set_defaults(handler=_features)
+    features.add_argument("--input", type=Path, required=True, help="Output directory from validate")
+    features.add_argument("--source-kind", choices=SOURCE_KINDS, required=True)
+
+    for command in (reader, generator, validator, features):
         command.add_argument("--out", type=Path, required=True, help="New output directory")
     args = parser.parse_args(argv)
     out = args.out.resolve()

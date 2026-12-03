@@ -17,7 +17,7 @@ Git、兩份 fixture、題庫和 plans 已對照 TS types、結果畫面與上�
 |[x]|T1 本機 JSON ingestion|各輸入格式、原鍵追溯、穩定 fixture ID 與解析診斷已驗收|schema、新 fixture|
 |[x]|T2 synthetic JSON|現行題庫與出題表生成 10／30／140 人，重現性及異常測例已驗收|bank、plans、schema、新 fixture|
 |[x]|T3 validation／cleaning|版本化回接、整場隔離、原值保留與品質報告已驗收|T1，T2 用於多場驗收|
-|[ ]|T4 features|static builder 已存在，缺共同 prefix 與 inference contract|T3|
+|[x]|T4 features|m2-v1、共用 prefix builder、產物對帳及 current-version guard 已驗收|T3|
 |[ ]|T5 folds|舊 child holdout，缺共用 GroupKFold map|T3|
 |[ ]|T6 六模型|僅部分舊模型及前端推論可參考|T4、T5；Mean/IRT 只需 T3、T5|
 |[ ]|T7 evaluation|舊 metrics 及 calibration CSV 可參考，缺對齊 OOF、CI、圖與 cold-start|T6|
@@ -164,3 +164,13 @@ Quality report 的 children 欄來自 session 引用且格式合法的相異 ID 
 - 前端 bank 與 audio validator 通過。前端 core tests 本次未執行。合成分布只證明工程路徑，無法用於實際關卡校準或模型評估。
 
 舊研究 35 場的驗收仍為歷史紀錄。正式研究等待新版重新施測及人工驗收。T4/T5 規劃改為 10／15 欄與單版本 T3 artifact，保留同場答前歷史與共享 GroupKFold，本次未實作。正式版本綁定、過期產物防護與新版資料品質覆核仍待後續。
+
+## M2 Checkpoint A · T4 特徵驗收
+
+2026-12-03，分支 `feat/ml-training-preparation`，起始 HEAD `2a47bff4b63057e7924346e17bfb9521935142c9`。保留工作樹既有 README 測試指令調整。原測試 86 passed，加入 82 項後完整測試 **168 passed**。涵蓋 schema、prefix 計算、離線與逐題對照、洩漏回歸、canonical 場次對帳、正式版本和同版指紋防護、CLI 與序列化。正式入口以生成測資驗證，實際研究資料由團隊另行驗收。
+
+- 固定 `prototype-0.3.3` fixture 用 metadata override 跑 T1→T3→T4。一場十列，2 對、8 錯。Q4 `history_count=3`、累積與最近答對率皆為 `2/3`、平均 RT `0.5184666666674117` 秒、平均重播 `0.0`。十題的 history_count 依序 0–9，符合完整歷史 oracle。
+- 新版合成 run 使用 seed 42 走完整 CLI，保留於 `data/processed/synthetic/m2-t4-12f4f0b546e2411a9f7a30110ef5a999`。`prototype-0.4.1`、`m1-v2`、`m2-v1`、metadata mode `current`，140 人、140 場、1,400 列、791 對、609 錯、正式資格 0。逐列和 T3 對帳，真值、觀測與題目 metadata 一致。歷史計數 0–9 各 140 列，四個平均欄各 140 個 null，其餘缺值為 0。題型 color／shape／size／hybrid／knowledge／logic 為 436／190／172／0／70／532，Static／Optimized 為 10／15 欄。
+- Bank canonical SHA-256 為 `cd8b27e4b7bbbdd0cb695765a8a6f8d845a87801070d9671bbac19f5477ad911`，Plans 為 `4ef359aa1e404eff3dad54d83e05e23c3a20c2c59732b0d00ba1214c55cef1a0`，Feature Dataset 為 `f0c0c5baa729c276ffca385370b40cd9be6f8d3dd5c744b3bf4ab0dbee76d430`。獨立核對 T3 原檔 SHA-256、schema 指紋及當前 metadata 指紋。
+
+T4 工程驗收通過，等待人工驗收後啟動 T5。T5–T10 皆為 Pending。

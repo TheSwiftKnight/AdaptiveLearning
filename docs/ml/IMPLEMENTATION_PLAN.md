@@ -140,16 +140,16 @@ M1.2 CLI 使用當前題庫及 plans，T1 保留所有版本，T3 以 m1-v2 隔�
 
 ## Milestone 2 · Training Preparation
 
-正式模式從當前研究版本篩選 `eligible_formal_round1`。T4 從 T3 產物取得單一 bank version、bank fingerprint、policy version、source kind、eligibility 與已驗證 metadata，避免重新讀取可能已更新的題庫。多版本或過期產物須拒收，正式版本綁定與過期防護留待 T4/T10。T5 以 child_id 做五個 outer folds，六模型共用 assignments，同一幼兒不跨 folds，前處理在 fold 內 fit。新版研究仍需確保重複受測者身分一致。
+正式模式從當前研究版本篩選 `eligible_formal_round1`。T4 從 T3 產物取得單一 bank version、bank fingerprint、policy version、source kind、eligibility 與已驗證 metadata。正式流程比對當前題庫與出題表的版本和指紋，逐題值仍來自 T3；整體 run 綁定由 T10 負責。T5 以 child_id 做五個 outer folds，六模型共用 assignments，同一幼兒不跨 folds，前處理在 fold 內 fit。新版研究仍需確保重複受測者身分一致。
 
 歷史 M1.1 的 35 場只有 3 個 child groups 貢獻共 4 筆錯答，5-fold GroupKFold 必有至少兩個 test folds 沒有錯答。每 fold 記錄 train/test 的類別與群組數；單類 train 依 T6 的 fit_failed 規則，單類 test 的 ROC-AUC 記未定義並揭露可算 fold 數。解讀 Brier、log loss、calibration 與分關 IRT 時保留分母及不確定性。T8 model bundle 保存 bank version、fingerprint 與 feature schema，T9/T10 在候選題推論與重現時核對。版本來源見[版本保存規範](VERSION_MANAGEMENT.md)。
 
 ### T4　答前特徵
 
-- **相依／檔案**：T3 完整場次與品質報告。規劃 CLI 為 `adaptive-ml features --input data/processed/real/new_run/clean --source-kind real --out data/processed/real/new_run/features`，一般流程不要求 `--bank-version`，本次尚未實作。於 `features/build.py` 定義 `build_one(profile, prior_responses, candidate)`；離線按 session/seq 逐題先產生向量再 append 真值。T9 呼叫同一函式。candidate 明帶預計呈題的 seq_num，cold-start 凍結 prefix 時亦維持真實題序。
-- **Feature contract**：兩張 keyed 表或同一張表的兩種欄位視圖；schema 記順序、dtype、單位、缺值語意與版本。鍵、group、target `is_correct` 只作 join／訓練標籤。m2-v1 的十個 static 欄依序為 age_month、question_difficulty、n_options、seq_num、type_color、type_shape、type_size、type_hybrid、type_knowledge、type_logic。順序與 baseline.py 相符。按下列順序接五個歷史欄。Static XGBoost 使用 10 欄，Optimized XGBoost、Logistic Regression、Random Forest 使用 15 欄。Per-level Mean／IRT 沿用原契約。舊八欄 artifact 禁止直接用於新版正式訓練。
-- **核心歷史提案**：history_count = 已觀察題數；historical_accuracy = 前綴答對數/count；recent_accuracy = 最後至多 3 題的平均；historical_mean_response_time = 前綴 RT 秒平均；historical_mean_audio_replays = 前綴每題平均重播次數。第一題 count=0，其餘為 NA。Sequential 與 Frozen-prefix 共用離線／線上 builder。Cold-start k=0、3、5 使用 Q6–Q10 為共同候選。保留 count 辨識冷啟動；避免在只有十題的小樣本同時加入正／誤數、previous_correct、RT 變異或按題型稀疏切割。替代特徵須另立實驗設定。
-- **測試／驗收**：fixture 第 1 題無歷史、第 4 題 count=3、accuracy=2/3。改當題／未來的對錯、選項、RT 或重播不改當題向量；改上一題只影響合理後綴。交錯輸入的不同場次（含同幼兒）仍各自重置。batch 與逐題 inference 相等。禁止 device、ID、全場統計、after θ、當題結果等欄進入 X。所有需 fit 的前處理延至 T6。
+- **入口與相依。** `adaptive-ml features --input CLEAN_DIR --source-kind KIND --out NEW_DIR` 讀取 T3 三份必要產物，輸出逐列 features、schema 及 report。來源、canonical 場次、標籤計數與 metadata identity 均對帳。
+- **共用計算。** `build_one(profile, prior_responses, candidate, *, mode="sequential")` 驗證同場情境與有序前綴。離線先計算特徵，再追加當題真值。T9 可呼叫同一介面。`frozen_prefix` 可讓 k=0、3、5 共用 Q6–Q10 候選並保留真實題序。
+- **欄位契約。** 同一份 `m2-v1` 資料以 `static`（10 欄）或 `optimized`（15 欄）投影。`schema.py` 定義欄位與 groups，`build.py` 為每個 group 提供計算。未來擴充需為新契約升版並保留既有模型的欄位順序。公式、單位、缺值與產物契約見 [Data Schema](DATA_SCHEMA.md#t4-m2-v1-答前特徵)。
+- **驗收。** 已通過固定 fixture、140 人合成管線、離線與逐題一致性、當題與未來結果變更、同幼兒不同場次隔離、凍結前綴與過期版本拒收測試。需 fit 的補值與縮放由 T6 在 training folds 內進行。驗收數字見 [Development Progress](DEVELOPMENT_PROGRESS.md)。
 
 Per-level IRT 維持 p=c+(1-c)×sigmoid(theta-b_level)，c=1/n_options 依實際選項數計算，新 L3 為 9。target_rule、legs、wings 與動物屬性不增特徵。L4/L5 全為 logic，後續評估需注意與難度的相關性。
 
