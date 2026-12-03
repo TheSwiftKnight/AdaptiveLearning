@@ -1,5 +1,5 @@
 export const geometricShapes = ['circle', 'square', 'triangle', 'star', 'heart'] as const
-export const everydayShapes = ['rabbit', 'watering_can', 'fish', 'umbrella'] as const
+export const everydayShapes = ['rabbit', 'watering_can', 'fish', 'umbrella', 'dog', 'cat', 'horse', 'duck', 'chicken', 'butterfly'] as const
 
 export interface Features {
   color: 'red' | 'blue' | 'yellow' | 'green'
@@ -12,13 +12,21 @@ export interface Option {
   features: Features
 }
 
+export type TargetRule =
+  | { [K in keyof Features]: { feature: K; value: Features[K] } }[keyof Features]
+  | { feature: 'legs'; value: number }
+  | { feature: 'wings'; value: boolean }
+  | { all: TargetRule[] }
+  | { any: TargetRule[] }
+
 export interface Item {
   item_id: string
   level: number
-  question_type: 'practice' | 'color' | 'size' | 'shape' | 'hybrid'
+  question_type: 'practice' | 'color' | 'size' | 'shape' | 'hybrid' | 'knowledge' | 'logic'
   prompt_text: string
   audio_ref: string
   target_features: Partial<Features>
+  target_rule?: TargetRule
   options: Option[]
   correct_option_id: string
   n_options: number
