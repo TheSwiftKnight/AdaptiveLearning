@@ -1,5 +1,5 @@
 {
-  "bank_version": "prototype-0.4.1",
+  "bank_version": "prototype-0.4.2",
   "items": [
     {
       "item_id": "practice_01",
@@ -133,7 +133,7 @@
           "features": {
             "color": "green",
             "shape": "square",
-            "size": "medium"
+            "size": "small"
           }
         }
       ],
@@ -242,7 +242,7 @@
           "features": {
             "color": "blue",
             "shape": "circle",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -367,7 +367,7 @@
           "features": {
             "color": "yellow",
             "shape": "fish",
-            "size": "medium"
+            "size": "small"
           }
         }
       ],
@@ -468,7 +468,7 @@
           "features": {
             "color": "green",
             "shape": "watering_can",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -633,7 +633,7 @@
           "features": {
             "color": "yellow",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -649,7 +649,7 @@
           "features": {
             "color": "red",
             "shape": "heart",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -665,7 +665,7 @@
           "features": {
             "color": "yellow",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -822,7 +822,7 @@
           "features": {
             "color": "red",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -846,7 +846,7 @@
           "features": {
             "color": "yellow",
             "shape": "star",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -862,7 +862,7 @@
           "features": {
             "color": "red",
             "shape": "triangle",
-            "size": "medium"
+            "size": "large"
           }
         }
       ],
@@ -1027,7 +1027,7 @@
           "features": {
             "color": "green",
             "shape": "triangle",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -1043,7 +1043,7 @@
           "features": {
             "color": "blue",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -1208,7 +1208,7 @@
           "features": {
             "color": "blue",
             "shape": "circle",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1224,7 +1224,7 @@
           "features": {
             "color": "yellow",
             "shape": "umbrella",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1437,7 +1437,7 @@
           "features": {
             "color": "green",
             "shape": "circle",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -1453,7 +1453,7 @@
           "features": {
             "color": "red",
             "shape": "umbrella",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -1469,7 +1469,7 @@
           "features": {
             "color": "yellow",
             "shape": "fish",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -1485,7 +1485,7 @@
           "features": {
             "color": "red",
             "shape": "watering_can",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -1698,7 +1698,7 @@
           "features": {
             "color": "red",
             "shape": "fish",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1714,7 +1714,7 @@
           "features": {
             "color": "yellow",
             "shape": "watering_can",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1738,7 +1738,7 @@
           "features": {
             "color": "red",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -1754,7 +1754,7 @@
           "features": {
             "color": "yellow",
             "shape": "heart",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3509,7 +3509,7 @@
           "features": {
             "color": "yellow",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3594,7 +3594,7 @@
           "features": {
             "color": "blue",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3602,7 +3602,7 @@
           "features": {
             "color": "yellow",
             "shape": "square",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3634,7 +3634,7 @@
           "features": {
             "color": "red",
             "shape": "circle",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3727,7 +3727,7 @@
           "features": {
             "color": "green",
             "shape": "fish",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3804,7 +3804,7 @@
           "features": {
             "color": "green",
             "shape": "star",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3812,7 +3812,7 @@
           "features": {
             "color": "yellow",
             "shape": "umbrella",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3820,7 +3820,7 @@
           "features": {
             "color": "green",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -3844,7 +3844,7 @@
           "features": {
             "color": "blue",
             "shape": "heart",
-            "size": "medium"
+            "size": "large"
           }
         }
       ],
@@ -3905,7 +3905,7 @@
           "features": {
             "color": "green",
             "shape": "star",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
@@ -3945,7 +3945,7 @@
           "features": {
             "color": "blue",
             "shape": "umbrella",
-            "size": "medium"
+            "size": "small"
           }
         }
       ],
@@ -3998,7 +3998,7 @@
           "features": {
             "color": "blue",
             "shape": "circle",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
@@ -4028,7 +4028,7 @@
         {
           "option_id": "G",
           "features": {
-            "color": "blue",
+            "color": "red",
             "shape": "circle",
             "size": "large"
           }
@@ -4038,7 +4038,7 @@
           "features": {
             "color": "blue",
             "shape": "watering_can",
-            "size": "medium"
+            "size": "large"
           }
         },
         {

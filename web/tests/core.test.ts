@@ -7,7 +7,7 @@ import { createLocalStore, type ChildProgress } from '../src/session/local.ts'
 import { adaptivePool, fixedPlan, nextCondition } from '../src/setup/plans.ts'
 import { setupView } from '../src/setup/view.ts'
 import type { CompletedSession, Item } from '../src/types/index.ts'
-import { matchesRule, matchesTarget } from '../src/game/targets.ts'
+import { asksAboutSize, matchesRule, matchesTarget } from '../src/game/targets.ts'
 import { shape } from '../src/game/graphics.ts'
 
 function memoryStorage() {
@@ -21,14 +21,14 @@ function memoryStorage() {
   }
 }
 
-test('size questions have a unique extreme while allowing medium distractors', () => {
+test('size and compound size questions use only large/small with a unique answer', () => {
   const { items }: { items: Item[] } = JSON.parse(readFileSync(
     new URL('../../content/question_bank.json', import.meta.url), 'utf8'))
-  const questions = items.filter((item) => item.question_type === 'size')
+  const questions = items.filter(asksAboutSize)
   assert.ok(questions.length > 0)
   for (const item of questions) {
-    assert.ok(new Set(item.options.map((option) => option.features.size)).size >= 2, item.item_id)
-    const matching = item.options.filter((option) => option.features.size === item.target_features.size)
+    assert.deepEqual([...new Set(item.options.map((option) => option.features.size))].sort(), ['large', 'small'], item.item_id)
+    const matching = item.options.filter((option) => matchesTarget(option.features, item))
     assert.deepEqual(matching.map((option) => option.option_id), [item.correct_option_id], item.item_id)
   }
 })
