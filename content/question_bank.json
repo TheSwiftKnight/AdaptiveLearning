@@ -1,5 +1,5 @@
 {
-  "bank_version": "prototype-0.4.2",
+  "bank_version": "prototype-0.5.0",
   "items": [
     {
       "item_id": "practice_01",
@@ -25,7 +25,7 @@
       "is_anchor": false
     },
     {
-      "item_id": "v4_level1_01",
+      "item_id": "v5_level1_01",
       "level": 1,
       "question_type": "color",
       "prompt_text": "一起來找找看，紅色的在哪裡呢？",
@@ -46,25 +46,73 @@
           "option_id": "B",
           "features": {
             "color": "blue",
-            "shape": "watering_can",
-            "size": "small"
+            "shape": "circle",
+            "size": "large"
           }
         },
         {
           "option_id": "C",
           "features": {
+            "color": "green",
+            "shape": "star",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
             "color": "yellow",
-            "shape": "triangle",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "green",
+            "shape": "star",
             "size": "large"
           }
         }
       ],
       "correct_option_id": "A",
-      "n_options": 3,
+      "n_options": 9,
       "is_anchor": true
     },
     {
-      "item_id": "v4_level1_02",
+      "item_id": "v5_level1_02",
       "level": 1,
       "question_type": "shape",
       "prompt_text": "一起來找找看，雨傘在哪裡呢？",
@@ -76,34 +124,82 @@
         {
           "option_id": "A",
           "features": {
-            "color": "blue",
+            "color": "green",
             "shape": "square",
-            "size": "large"
+            "size": "small"
           }
         },
         {
           "option_id": "B",
           "features": {
-            "color": "blue",
-            "shape": "fish",
-            "size": "medium"
+            "color": "red",
+            "shape": "star",
+            "size": "large"
           }
         },
         {
           "option_id": "C",
           "features": {
+            "color": "blue",
+            "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
             "color": "yellow",
             "shape": "umbrella",
             "size": "medium"
           }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
+            "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "small"
+          }
         }
       ],
-      "correct_option_id": "C",
-      "n_options": 3,
+      "correct_option_id": "E",
+      "n_options": 9,
       "is_anchor": false
     },
     {
-      "item_id": "v4_level1_03",
+      "item_id": "v5_level1_03",
       "level": 1,
       "question_type": "size",
       "prompt_text": "一起來找找看，最大的在哪裡呢？",
@@ -115,34 +211,82 @@
         {
           "option_id": "A",
           "features": {
-            "color": "yellow",
-            "shape": "triangle",
+            "color": "green",
+            "shape": "circle",
             "size": "small"
           }
         },
         {
           "option_id": "B",
           "features": {
-            "color": "red",
-            "shape": "umbrella",
-            "size": "large"
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "small"
           }
         },
         {
           "option_id": "C",
           "features": {
-            "color": "green",
-            "shape": "square",
+            "color": "blue",
+            "shape": "circle",
             "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "umbrella",
+            "size": "large"
           }
         }
       ],
-      "correct_option_id": "B",
-      "n_options": 3,
+      "correct_option_id": "I",
+      "n_options": 9,
       "is_anchor": false
     },
     {
-      "item_id": "v4_level1_04",
+      "item_id": "v5_level1_04",
       "level": 1,
       "question_type": "color",
       "prompt_text": "一起來找找看，黃色的在哪裡呢？",
@@ -155,12 +299,20 @@
           "option_id": "A",
           "features": {
             "color": "blue",
-            "shape": "umbrella",
-            "size": "small"
+            "shape": "circle",
+            "size": "medium"
           }
         },
         {
           "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
           "features": {
             "color": "yellow",
             "shape": "square",
@@ -168,20 +320,60 @@
           }
         },
         {
-          "option_id": "C",
+          "option_id": "D",
           "features": {
             "color": "green",
-            "shape": "heart",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "circle",
             "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "medium"
           }
         }
       ],
-      "correct_option_id": "B",
-      "n_options": 3,
+      "correct_option_id": "C",
+      "n_options": 9,
       "is_anchor": false
     },
     {
-      "item_id": "v4_level1_05",
+      "item_id": "v5_level1_05",
       "level": 1,
       "question_type": "shape",
       "prompt_text": "一起來找找看，圓形在哪裡呢？",
@@ -193,85 +385,7 @@
         {
           "option_id": "A",
           "features": {
-            "color": "green",
-            "shape": "circle",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "yellow",
-            "shape": "rabbit",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "green",
-            "shape": "star",
-            "size": "medium"
-          }
-        }
-      ],
-      "correct_option_id": "A",
-      "n_options": 3,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level1_06",
-      "level": 1,
-      "question_type": "size",
-      "prompt_text": "一起來找找看，最小的在哪裡呢？",
-      "audio_ref": "audio/small.mp3",
-      "target_features": {
-        "size": "small"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
             "color": "red",
-            "shape": "circle",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "circle",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "blue",
-            "shape": "triangle",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "C",
-      "n_options": 3,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level1_07",
-      "level": 1,
-      "question_type": "color",
-      "prompt_text": "一起來找找看，藍色的在哪裡呢？",
-      "audio_ref": "audio/blue.mp3",
-      "target_features": {
-        "color": "blue"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "green",
             "shape": "square",
             "size": "small"
           }
@@ -279,546 +393,29 @@
         {
           "option_id": "B",
           "features": {
-            "color": "red",
-            "shape": "watering_can",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
             "color": "blue",
-            "shape": "rabbit",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "C",
-      "n_options": 3,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level1_08",
-      "level": 1,
-      "question_type": "shape",
-      "prompt_text": "一起來找找看，三角形在哪裡呢？",
-      "audio_ref": "audio/triangle.mp3",
-      "target_features": {
-        "shape": "triangle"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "green",
-            "shape": "umbrella",
+            "shape": "heart",
             "size": "large"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "red",
-            "shape": "triangle",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "red",
-            "shape": "watering_can",
-            "size": "medium"
-          }
-        }
-      ],
-      "correct_option_id": "B",
-      "n_options": 3,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level1_09",
-      "level": 1,
-      "question_type": "size",
-      "prompt_text": "一起來找找看，最大的在哪裡呢？",
-      "audio_ref": "audio/large.mp3",
-      "target_features": {
-        "size": "large"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "blue",
-            "shape": "rabbit",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "umbrella",
-            "size": "small"
           }
         },
         {
           "option_id": "C",
           "features": {
             "color": "yellow",
-            "shape": "fish",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "A",
-      "n_options": 3,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level1_10",
-      "level": 1,
-      "question_type": "color",
-      "prompt_text": "一起來找找看，紅色的在哪裡呢？",
-      "audio_ref": "audio/red.mp3",
-      "target_features": {
-        "color": "red"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "red",
-            "shape": "circle",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "star",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "yellow",
-            "shape": "umbrella",
-            "size": "large"
-          }
-        }
-      ],
-      "correct_option_id": "A",
-      "n_options": 3,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level1_11",
-      "level": 1,
-      "question_type": "shape",
-      "prompt_text": "一起來找找看，正方形在哪裡呢？",
-      "audio_ref": "audio/square.mp3",
-      "target_features": {
-        "shape": "square"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "blue",
-            "shape": "star",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "yellow",
-            "shape": "circle",
+            "shape": "heart",
             "size": "medium"
           }
         },
         {
-          "option_id": "C",
-          "features": {
-            "color": "blue",
-            "shape": "square",
-            "size": "medium"
-          }
-        }
-      ],
-      "correct_option_id": "C",
-      "n_options": 3,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level1_12",
-      "level": 1,
-      "question_type": "size",
-      "prompt_text": "一起來找找看，最大的在哪裡呢？",
-      "audio_ref": "audio/large.mp3",
-      "target_features": {
-        "size": "large"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "green",
-            "shape": "watering_can",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "umbrella",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "red",
-            "shape": "watering_can",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "B",
-      "n_options": 3,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_01",
-      "level": 2,
-      "question_type": "color",
-      "prompt_text": "一起來找找看，藍色的在哪裡呢？",
-      "audio_ref": "audio/blue.mp3",
-      "target_features": {
-        "color": "blue"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "red",
-            "shape": "umbrella",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "yellow",
-            "shape": "rabbit",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
+          "option_id": "D",
           "features": {
             "color": "green",
             "shape": "square",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "green",
-            "shape": "fish",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "blue",
-            "shape": "fish",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "red",
-            "shape": "heart",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "E",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_02",
-      "level": 2,
-      "question_type": "shape",
-      "prompt_text": "一起來找找看，雨傘在哪裡呢？",
-      "audio_ref": "audio/umbrella.mp3",
-      "target_features": {
-        "shape": "umbrella"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "blue",
-            "shape": "heart",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "red",
-            "shape": "umbrella",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "yellow",
-            "shape": "square",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "yellow",
-            "shape": "fish",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "green",
-            "shape": "rabbit",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "red",
-            "shape": "triangle",
-            "size": "large"
-          }
-        }
-      ],
-      "correct_option_id": "B",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_03",
-      "level": 2,
-      "question_type": "size",
-      "prompt_text": "一起來找找看，最大的在哪裡呢？",
-      "audio_ref": "audio/large.mp3",
-      "target_features": {
-        "size": "large"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "yellow",
-            "shape": "rabbit",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "green",
-            "shape": "rabbit",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "red",
-            "shape": "heart",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "blue",
-            "shape": "heart",
             "size": "small"
           }
         },
         {
           "option_id": "E",
-          "features": {
-            "color": "yellow",
-            "shape": "star",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "blue",
-            "shape": "heart",
-            "size": "large"
-          }
-        }
-      ],
-      "correct_option_id": "F",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_04",
-      "level": 2,
-      "question_type": "color",
-      "prompt_text": "一起來找找看，黃色的在哪裡呢？",
-      "audio_ref": "audio/yellow.mp3",
-      "target_features": {
-        "color": "yellow"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "yellow",
-            "shape": "triangle",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "green",
-            "shape": "square",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "green",
-            "shape": "fish",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "red",
-            "shape": "star",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "blue",
-            "shape": "circle",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "blue",
-            "shape": "watering_can",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "A",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_05",
-      "level": 2,
-      "question_type": "shape",
-      "prompt_text": "一起來找找看，三角形在哪裡呢？",
-      "audio_ref": "audio/triangle.mp3",
-      "target_features": {
-        "shape": "triangle"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "yellow",
-            "shape": "umbrella",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "green",
-            "shape": "rabbit",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "red",
-            "shape": "star",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "blue",
-            "shape": "triangle",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "blue",
-            "shape": "circle",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "blue",
-            "shape": "watering_can",
-            "size": "large"
-          }
-        }
-      ],
-      "correct_option_id": "D",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_06",
-      "level": 2,
-      "question_type": "size",
-      "prompt_text": "一起來找找看，最小的在哪裡呢？",
-      "audio_ref": "audio/small.mp3",
-      "target_features": {
-        "size": "small"
-      },
-      "options": [
-        {
-          "option_id": "A",
           "features": {
             "color": "red",
             "shape": "heart",
@@ -826,490 +423,17 @@
           }
         },
         {
-          "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "star",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "blue",
-            "shape": "fish",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "yellow",
-            "shape": "star",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "green",
-            "shape": "triangle",
-            "size": "large"
-          }
-        },
-        {
           "option_id": "F",
-          "features": {
-            "color": "red",
-            "shape": "triangle",
-            "size": "large"
-          }
-        }
-      ],
-      "correct_option_id": "C",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_07",
-      "level": 2,
-      "question_type": "color",
-      "prompt_text": "一起來找找看，綠色的在哪裡呢？",
-      "audio_ref": "audio/green.mp3",
-      "target_features": {
-        "color": "green"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "red",
-            "shape": "star",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "circle",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "green",
-            "shape": "watering_can",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "blue",
-            "shape": "rabbit",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "yellow",
-            "shape": "triangle",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "yellow",
-            "shape": "umbrella",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "C",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_08",
-      "level": 2,
-      "question_type": "shape",
-      "prompt_text": "一起來找找看，水壺在哪裡呢？",
-      "audio_ref": "audio/watering-can.mp3",
-      "target_features": {
-        "shape": "watering_can"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "red",
-            "shape": "triangle",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "red",
-            "shape": "umbrella",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "blue",
-            "shape": "rabbit",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "yellow",
-            "shape": "star",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "green",
-            "shape": "circle",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "yellow",
-            "shape": "watering_can",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "F",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_09",
-      "level": 2,
-      "question_type": "size",
-      "prompt_text": "一起來找找看，最小的在哪裡呢？",
-      "audio_ref": "audio/small.mp3",
-      "target_features": {
-        "size": "small"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "yellow",
-            "shape": "triangle",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "yellow",
-            "shape": "square",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "green",
-            "shape": "triangle",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "red",
-            "shape": "square",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "E",
           "features": {
             "color": "blue",
             "shape": "square",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "yellow",
-            "shape": "circle",
-            "size": "large"
-          }
-        }
-      ],
-      "correct_option_id": "B",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_10",
-      "level": 2,
-      "question_type": "color",
-      "prompt_text": "一起來找找看，藍色的在哪裡呢？",
-      "audio_ref": "audio/blue.mp3",
-      "target_features": {
-        "color": "blue"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "yellow",
-            "shape": "rabbit",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "green",
-            "shape": "triangle",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "green",
-            "shape": "fish",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "blue",
-            "shape": "square",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "red",
-            "shape": "heart",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "yellow",
-            "shape": "square",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "D",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_11",
-      "level": 2,
-      "question_type": "shape",
-      "prompt_text": "一起來找找看，兔子在哪裡呢？",
-      "audio_ref": "audio/rabbit.mp3",
-      "target_features": {
-        "shape": "rabbit"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "green",
-            "shape": "rabbit",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "watering_can",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "yellow",
-            "shape": "triangle",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "green",
-            "shape": "circle",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "green",
-            "shape": "fish",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "red",
-            "shape": "star",
-            "size": "large"
-          }
-        }
-      ],
-      "correct_option_id": "A",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level2_12",
-      "level": 2,
-      "question_type": "size",
-      "prompt_text": "一起來找找看，最大的在哪裡呢？",
-      "audio_ref": "audio/large.mp3",
-      "target_features": {
-        "size": "large"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "red",
-            "shape": "square",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "circle",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "yellow",
-            "shape": "circle",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "yellow",
-            "shape": "umbrella",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "yellow",
-            "shape": "heart",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "green",
-            "shape": "umbrella",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "E",
-      "n_options": 6,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level3_01",
-      "level": 3,
-      "question_type": "color",
-      "prompt_text": "一起來找找看，紅色的在哪裡呢？",
-      "audio_ref": "audio/red.mp3",
-      "target_features": {
-        "color": "red"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "blue",
-            "shape": "square",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "yellow",
-            "shape": "fish",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "green",
-            "shape": "heart",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "blue",
-            "shape": "circle",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "blue",
-            "shape": "watering_can",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "yellow",
-            "shape": "star",
             "size": "small"
           }
         },
         {
           "option_id": "G",
           "features": {
-            "color": "red",
+            "color": "green",
             "shape": "circle",
             "size": "medium"
           }
@@ -1318,113 +442,26 @@
           "option_id": "H",
           "features": {
             "color": "yellow",
-            "shape": "umbrella",
+            "shape": "heart",
             "size": "large"
           }
         },
         {
           "option_id": "I",
           "features": {
-            "color": "green",
-            "shape": "rabbit",
+            "color": "red",
+            "shape": "square",
             "size": "medium"
           }
         }
       ],
       "correct_option_id": "G",
       "n_options": 9,
-      "is_anchor": true
-    },
-    {
-      "item_id": "v4_level3_02",
-      "level": 3,
-      "question_type": "shape",
-      "prompt_text": "一起來找找看，正方形在哪裡呢？",
-      "audio_ref": "audio/square.mp3",
-      "target_features": {
-        "shape": "square"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "blue",
-            "shape": "fish",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "yellow",
-            "shape": "rabbit",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "blue",
-            "shape": "square",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "green",
-            "shape": "triangle",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "green",
-            "shape": "umbrella",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "red",
-            "shape": "watering_can",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "G",
-          "features": {
-            "color": "blue",
-            "shape": "star",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "H",
-          "features": {
-            "color": "yellow",
-            "shape": "circle",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "I",
-          "features": {
-            "color": "yellow",
-            "shape": "fish",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "C",
-      "n_options": 9,
       "is_anchor": false
     },
     {
-      "item_id": "v4_level3_03",
-      "level": 3,
+      "item_id": "v5_level1_06",
+      "level": 1,
       "question_type": "size",
       "prompt_text": "一起來找找看，最小的在哪裡呢？",
       "audio_ref": "audio/small.mp3",
@@ -1435,83 +472,83 @@
         {
           "option_id": "A",
           "features": {
-            "color": "green",
-            "shape": "circle",
+            "color": "red",
+            "shape": "star",
             "size": "large"
           }
         },
         {
           "option_id": "B",
           "features": {
-            "color": "green",
-            "shape": "umbrella",
-            "size": "large"
+            "color": "blue",
+            "shape": "triangle",
+            "size": "small"
           }
         },
         {
           "option_id": "C",
           "features": {
-            "color": "red",
-            "shape": "umbrella",
+            "color": "yellow",
+            "shape": "circle",
             "size": "large"
           }
         },
         {
           "option_id": "D",
           "features": {
-            "color": "blue",
-            "shape": "fish",
+            "color": "green",
+            "shape": "circle",
             "size": "large"
           }
         },
         {
           "option_id": "E",
           "features": {
-            "color": "yellow",
-            "shape": "fish",
+            "color": "red",
+            "shape": "triangle",
             "size": "large"
           }
         },
         {
           "option_id": "F",
           "features": {
-            "color": "green",
-            "shape": "watering_can",
+            "color": "blue",
+            "shape": "star",
             "size": "large"
           }
         },
         {
           "option_id": "G",
           "features": {
-            "color": "red",
-            "shape": "watering_can",
+            "color": "yellow",
+            "shape": "triangle",
             "size": "large"
           }
         },
         {
           "option_id": "H",
           "features": {
-            "color": "blue",
-            "shape": "rabbit",
+            "color": "green",
+            "shape": "star",
             "size": "large"
           }
         },
         {
           "option_id": "I",
           "features": {
-            "color": "yellow",
+            "color": "red",
             "shape": "circle",
-            "size": "small"
+            "size": "large"
           }
         }
       ],
-      "correct_option_id": "I",
+      "correct_option_id": "B",
       "n_options": 9,
       "is_anchor": false
     },
     {
-      "item_id": "v4_level3_04",
-      "level": 3,
+      "item_id": "v5_level1_07",
+      "level": 1,
       "question_type": "color",
       "prompt_text": "一起來找找看，藍色的在哪裡呢？",
       "audio_ref": "audio/blue.mp3",
@@ -1522,21 +559,13 @@
         {
           "option_id": "A",
           "features": {
-            "color": "blue",
+            "color": "red",
             "shape": "heart",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "green",
-            "shape": "star",
             "size": "large"
           }
         },
         {
-          "option_id": "C",
+          "option_id": "B",
           "features": {
             "color": "green",
             "shape": "circle",
@@ -1544,18 +573,26 @@
           }
         },
         {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
           "option_id": "D",
           "features": {
             "color": "red",
-            "shape": "watering_can",
-            "size": "small"
+            "shape": "circle",
+            "size": "medium"
           }
         },
         {
           "option_id": "E",
           "features": {
-            "color": "yellow",
-            "shape": "triangle",
+            "color": "green",
+            "shape": "heart",
             "size": "large"
           }
         },
@@ -1563,197 +600,23 @@
           "option_id": "F",
           "features": {
             "color": "yellow",
-            "shape": "umbrella",
+            "shape": "heart",
             "size": "medium"
           }
         },
         {
           "option_id": "G",
           "features": {
-            "color": "green",
-            "shape": "rabbit",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "H",
-          "features": {
             "color": "red",
-            "shape": "square",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "I",
-          "features": {
-            "color": "red",
-            "shape": "fish",
-            "size": "medium"
-          }
-        }
-      ],
-      "correct_option_id": "A",
-      "n_options": 9,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level3_05",
-      "level": 3,
-      "question_type": "shape",
-      "prompt_text": "一起來找找看，雨傘在哪裡呢？",
-      "audio_ref": "audio/umbrella.mp3",
-      "target_features": {
-        "shape": "umbrella"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "green",
-            "shape": "square",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "green",
-            "shape": "fish",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "red",
-            "shape": "heart",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "blue",
-            "shape": "triangle",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "yellow",
             "shape": "circle",
             "size": "small"
           }
         },
         {
-          "option_id": "F",
-          "features": {
-            "color": "yellow",
-            "shape": "umbrella",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "G",
-          "features": {
-            "color": "yellow",
-            "shape": "rabbit",
-            "size": "large"
-          }
-        },
-        {
           "option_id": "H",
-          "features": {
-            "color": "green",
-            "shape": "star",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "I",
-          "features": {
-            "color": "red",
-            "shape": "square",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "F",
-      "n_options": 9,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level3_06",
-      "level": 3,
-      "question_type": "size",
-      "prompt_text": "一起來找找看，最大的在哪裡呢？",
-      "audio_ref": "audio/large.mp3",
-      "target_features": {
-        "size": "large"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "red",
-            "shape": "fish",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "fish",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "yellow",
-            "shape": "watering_can",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "yellow",
-            "shape": "star",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "green",
-            "shape": "watering_can",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "red",
-            "shape": "rabbit",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "G",
           "features": {
             "color": "blue",
             "shape": "rabbit",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "H",
-          "features": {
-            "color": "yellow",
-            "shape": "heart",
             "size": "small"
           }
         },
@@ -1761,95 +624,8 @@
           "option_id": "I",
           "features": {
             "color": "green",
-            "shape": "heart",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "D",
-      "n_options": 9,
-      "is_anchor": false
-    },
-    {
-      "item_id": "v4_level3_07",
-      "level": 3,
-      "question_type": "color",
-      "prompt_text": "一起來找找看，綠色的在哪裡呢？",
-      "audio_ref": "audio/green.mp3",
-      "target_features": {
-        "color": "green"
-      },
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "red",
             "shape": "rabbit",
             "size": "large"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "triangle",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "blue",
-            "shape": "umbrella",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "yellow",
-            "shape": "heart",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "red",
-            "shape": "square",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "red",
-            "shape": "fish",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "G",
-          "features": {
-            "color": "blue",
-            "shape": "star",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "H",
-          "features": {
-            "color": "green",
-            "shape": "umbrella",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "I",
-          "features": {
-            "color": "yellow",
-            "shape": "circle",
-            "size": "medium"
           }
         }
       ],
@@ -1858,8 +634,530 @@
       "is_anchor": false
     },
     {
-      "item_id": "v4_level3_08",
-      "level": 3,
+      "item_id": "v5_level1_08",
+      "level": 1,
+      "question_type": "shape",
+      "prompt_text": "一起來找找看，三角形在哪裡呢？",
+      "audio_ref": "audio/triangle.mp3",
+      "target_features": {
+        "shape": "triangle"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "heart",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "star",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "heart",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "heart",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "star",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "heart",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "D",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level1_09",
+      "level": 1,
+      "question_type": "size",
+      "prompt_text": "一起來找找看，最大的在哪裡呢？",
+      "audio_ref": "audio/large.mp3",
+      "target_features": {
+        "size": "large"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "heart",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "heart",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "heart",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "F",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level1_10",
+      "level": 1,
+      "question_type": "color",
+      "prompt_text": "一起來找找看，紅色的在哪裡呢？",
+      "audio_ref": "audio/red.mp3",
+      "target_features": {
+        "color": "red"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "heart",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "heart",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "green",
+            "shape": "heart",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "E",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level1_11",
+      "level": 1,
+      "question_type": "shape",
+      "prompt_text": "一起來找找看，正方形在哪裡呢？",
+      "audio_ref": "audio/square.mp3",
+      "target_features": {
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "heart",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "yellow",
+            "shape": "heart",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "heart",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
+            "shape": "heart",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "star",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level1_12",
+      "level": 1,
+      "question_type": "size",
+      "prompt_text": "一起來找找看，最大的在哪裡呢？",
+      "audio_ref": "audio/large.mp3",
+      "target_features": {
+        "size": "large"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "umbrella",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "I",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level2_01",
+      "level": 2,
+      "question_type": "color",
+      "prompt_text": "一起來找找看，紅色的在哪裡呢？",
+      "audio_ref": "audio/red.mp3",
+      "target_features": {
+        "color": "red"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "umbrella",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "heart",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level2_02",
+      "level": 2,
       "question_type": "shape",
       "prompt_text": "一起來找找看，正方形在哪裡呢？",
       "audio_ref": "audio/square.mp3",
@@ -1872,14 +1170,101 @@
           "features": {
             "color": "red",
             "shape": "rabbit",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
           "option_id": "B",
           "features": {
             "color": "green",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
             "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "heart",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "F",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level2_03",
+      "level": 2,
+      "question_type": "size",
+      "prompt_text": "一起來找找看，最小的在哪裡呢？",
+      "audio_ref": "audio/small.mp3",
+      "target_features": {
+        "size": "small"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "umbrella",
             "size": "large"
           }
         },
@@ -1887,7 +1272,94 @@
           "option_id": "C",
           "features": {
             "color": "blue",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
             "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "heart",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level2_04",
+      "level": 2,
+      "question_type": "color",
+      "prompt_text": "一起來找找看，藍色的在哪裡呢？",
+      "audio_ref": "audio/blue.mp3",
+      "target_features": {
+        "color": "blue"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "fish",
             "size": "small"
           }
         },
@@ -1895,8 +1367,8 @@
           "option_id": "D",
           "features": {
             "color": "blue",
-            "shape": "umbrella",
-            "size": "large"
+            "shape": "heart",
+            "size": "medium"
           }
         },
         {
@@ -1910,8 +1382,356 @@
         {
           "option_id": "F",
           "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "D",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level2_05",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "一起來找找看，雨傘在哪裡呢？",
+      "audio_ref": "audio/umbrella.mp3",
+      "target_features": {
+        "shape": "umbrella"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
             "color": "green",
             "shape": "heart",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "star",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "H",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level2_06",
+      "level": 2,
+      "question_type": "size",
+      "prompt_text": "一起來找找看，最大的在哪裡呢？",
+      "audio_ref": "audio/large.mp3",
+      "target_features": {
+        "size": "large"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "heart",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level2_07",
+      "level": 2,
+      "question_type": "color",
+      "prompt_text": "一起來找找看，綠色的在哪裡呢？",
+      "audio_ref": "audio/green.mp3",
+      "target_features": {
+        "color": "green"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "heart",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "I",
+      "n_options": 9,
+      "is_anchor": false
+    },
+    {
+      "item_id": "v5_level2_08",
+      "level": 2,
+      "question_type": "shape",
+      "prompt_text": "一起來找找看，正方形在哪裡呢？",
+      "audio_ref": "audio/square.mp3",
+      "target_features": {
+        "shape": "square"
+      },
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "heart",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
             "size": "small"
           }
         },
@@ -1920,33 +1740,33 @@
           "features": {
             "color": "red",
             "shape": "circle",
-            "size": "large"
+            "size": "medium"
           }
         },
         {
           "option_id": "H",
           "features": {
-            "color": "red",
-            "shape": "fish",
-            "size": "medium"
+            "color": "blue",
+            "shape": "star",
+            "size": "small"
           }
         },
         {
           "option_id": "I",
           "features": {
             "color": "blue",
-            "shape": "rabbit",
-            "size": "small"
+            "shape": "fish",
+            "size": "large"
           }
         }
       ],
-      "correct_option_id": "B",
+      "correct_option_id": "E",
       "n_options": 9,
       "is_anchor": false
     },
     {
-      "item_id": "v4_level3_09",
-      "level": 3,
+      "item_id": "v5_level2_09",
+      "level": 2,
       "question_type": "knowledge",
       "prompt_text": "一起來找找看，有四隻腳的動物在哪裡呢？",
       "audio_ref": "audio/v4-l3-09.mp3",
@@ -1955,15 +1775,15 @@
         {
           "option_id": "A",
           "features": {
-            "color": "yellow",
-            "shape": "duck",
-            "size": "small"
+            "color": "blue",
+            "shape": "butterfly",
+            "size": "medium"
           }
         },
         {
           "option_id": "B",
           "features": {
-            "color": "green",
+            "color": "yellow",
             "shape": "chicken",
             "size": "large"
           }
@@ -1971,37 +1791,13 @@
         {
           "option_id": "C",
           "features": {
-            "color": "red",
-            "shape": "butterfly",
-            "size": "medium"
+            "color": "green",
+            "shape": "fish",
+            "size": "small"
           }
         },
         {
           "option_id": "D",
-          "features": {
-            "color": "yellow",
-            "shape": "chicken",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "red",
-            "shape": "dog",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "green",
-            "shape": "fish",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "G",
           "features": {
             "color": "blue",
             "shape": "duck",
@@ -2009,23 +1805,47 @@
           }
         },
         {
+          "option_id": "E",
+          "features": {
+            "color": "green",
+            "shape": "chicken",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "butterfly",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "dog",
+            "size": "small"
+          }
+        },
+        {
           "option_id": "H",
           "features": {
             "color": "yellow",
             "shape": "fish",
-            "size": "small"
+            "size": "medium"
           }
         },
         {
           "option_id": "I",
           "features": {
             "color": "green",
-            "shape": "butterfly",
+            "shape": "duck",
             "size": "large"
           }
         }
       ],
-      "correct_option_id": "E",
+      "correct_option_id": "G",
       "n_options": 9,
       "is_anchor": false,
       "target_rule": {
@@ -2034,8 +1854,8 @@
       }
     },
     {
-      "item_id": "v4_level3_10",
-      "level": 3,
+      "item_id": "v5_level2_10",
+      "level": 2,
       "question_type": "knowledge",
       "prompt_text": "一起來找找看，有兩隻腳的動物在哪裡呢？",
       "audio_ref": "audio/v4-l3-10.mp3",
@@ -2044,32 +1864,32 @@
         {
           "option_id": "A",
           "features": {
-            "color": "red",
-            "shape": "fish",
+            "color": "green",
+            "shape": "dog",
             "size": "large"
           }
         },
         {
           "option_id": "B",
           "features": {
-            "color": "blue",
-            "shape": "butterfly",
-            "size": "medium"
+            "color": "yellow",
+            "shape": "horse",
+            "size": "small"
           }
         },
         {
           "option_id": "C",
           "features": {
-            "color": "red",
-            "shape": "duck",
+            "color": "blue",
+            "shape": "cat",
             "size": "medium"
           }
         },
         {
           "option_id": "D",
           "features": {
-            "color": "green",
-            "shape": "dog",
+            "color": "blue",
+            "shape": "butterfly",
             "size": "small"
           }
         },
@@ -2077,15 +1897,15 @@
           "option_id": "E",
           "features": {
             "color": "red",
-            "shape": "dog",
+            "shape": "fish",
             "size": "large"
           }
         },
         {
           "option_id": "F",
           "features": {
-            "color": "blue",
-            "shape": "cat",
+            "color": "red",
+            "shape": "duck",
             "size": "medium"
           }
         },
@@ -2094,27 +1914,27 @@
           "features": {
             "color": "yellow",
             "shape": "horse",
-            "size": "small"
+            "size": "large"
           }
         },
         {
           "option_id": "H",
           "features": {
             "color": "green",
-            "shape": "horse",
-            "size": "large"
+            "shape": "butterfly",
+            "size": "small"
           }
         },
         {
           "option_id": "I",
           "features": {
-            "color": "red",
-            "shape": "fish",
+            "color": "blue",
+            "shape": "dog",
             "size": "medium"
           }
         }
       ],
-      "correct_option_id": "C",
+      "correct_option_id": "F",
       "n_options": 9,
       "is_anchor": false,
       "target_rule": {
@@ -2123,8 +1943,8 @@
       }
     },
     {
-      "item_id": "v4_level3_11",
-      "level": 3,
+      "item_id": "v5_level2_11",
+      "level": 2,
       "question_type": "knowledge",
       "prompt_text": "一起來找找看，有翅膀的動物在哪裡呢？",
       "audio_ref": "audio/v4-l3-11.mp3",
@@ -2134,52 +1954,12 @@
           "option_id": "A",
           "features": {
             "color": "green",
-            "shape": "fish",
-            "size": "medium"
+            "shape": "horse",
+            "size": "small"
           }
         },
         {
           "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "cat",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "yellow",
-            "shape": "horse",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "red",
-            "shape": "dog",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "blue",
-            "shape": "horse",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "yellow",
-            "shape": "fish",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "G",
           "features": {
             "color": "red",
             "shape": "butterfly",
@@ -2187,23 +1967,63 @@
           }
         },
         {
-          "option_id": "H",
+          "option_id": "C",
           "features": {
-            "color": "red",
+            "color": "yellow",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
             "shape": "cat",
             "size": "medium"
           }
         },
         {
-          "option_id": "I",
+          "option_id": "E",
           "features": {
             "color": "blue",
-            "shape": "fish",
+            "shape": "dog",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "cat",
             "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "dog",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "horse",
+            "size": "large"
           }
         }
       ],
-      "correct_option_id": "G",
+      "correct_option_id": "B",
       "n_options": 9,
       "is_anchor": false,
       "target_rule": {
@@ -2212,8 +2032,8 @@
       }
     },
     {
-      "item_id": "v4_level3_12",
-      "level": 3,
+      "item_id": "v5_level2_12",
+      "level": 2,
       "question_type": "knowledge",
       "prompt_text": "一起來找找看，有四隻腳的動物在哪裡呢？",
       "audio_ref": "audio/v4-l3-12.mp3",
@@ -2230,15 +2050,15 @@
         {
           "option_id": "B",
           "features": {
-            "color": "red",
+            "color": "yellow",
             "shape": "butterfly",
-            "size": "small"
+            "size": "medium"
           }
         },
         {
           "option_id": "C",
           "features": {
-            "color": "yellow",
+            "color": "red",
             "shape": "duck",
             "size": "large"
           }
@@ -2248,47 +2068,47 @@
           "features": {
             "color": "green",
             "shape": "fish",
-            "size": "medium"
+            "size": "large"
           }
         },
         {
           "option_id": "E",
           "features": {
-            "color": "blue",
-            "shape": "duck",
+            "color": "yellow",
+            "shape": "chicken",
             "size": "small"
           }
         },
         {
           "option_id": "F",
           "features": {
-            "color": "yellow",
-            "shape": "chicken",
-            "size": "large"
+            "color": "blue",
+            "shape": "fish",
+            "size": "medium"
           }
         },
         {
           "option_id": "G",
           "features": {
             "color": "green",
-            "shape": "butterfly",
-            "size": "medium"
+            "shape": "duck",
+            "size": "small"
           }
         },
         {
           "option_id": "H",
           "features": {
-            "color": "blue",
+            "color": "red",
             "shape": "chicken",
-            "size": "small"
+            "size": "large"
           }
         },
         {
           "option_id": "I",
           "features": {
-            "color": "yellow",
-            "shape": "fish",
-            "size": "large"
+            "color": "red",
+            "shape": "butterfly",
+            "size": "medium"
           }
         }
       ],
@@ -2301,8 +2121,8 @@
       }
     },
     {
-      "item_id": "v4_level4_01",
-      "level": 4,
+      "item_id": "v5_level3_01",
+      "level": 3,
       "question_type": "logic",
       "prompt_text": "一起來找找看，紅色而且是圓形的圖片在哪裡呢？",
       "audio_ref": "audio/v4-l4-01.mp3",
@@ -2311,79 +2131,79 @@
         {
           "option_id": "A",
           "features": {
-            "color": "blue",
-            "shape": "circle",
-            "size": "small"
+            "color": "red",
+            "shape": "square",
+            "size": "medium"
           }
         },
         {
           "option_id": "B",
           "features": {
-            "color": "red",
-            "shape": "square",
-            "size": "small"
+            "color": "yellow",
+            "shape": "circle",
+            "size": "large"
           }
         },
         {
           "option_id": "C",
           "features": {
-            "color": "blue",
-            "shape": "rabbit",
+            "color": "red",
+            "shape": "circle",
             "size": "small"
           }
         },
         {
           "option_id": "D",
           "features": {
-            "color": "yellow",
-            "shape": "square",
-            "size": "large"
+            "color": "blue",
+            "shape": "fish",
+            "size": "medium"
           }
         },
         {
           "option_id": "E",
           "features": {
-            "color": "yellow",
-            "shape": "fish",
-            "size": "medium"
+            "color": "green",
+            "shape": "rabbit",
+            "size": "small"
           }
         },
         {
           "option_id": "F",
           "features": {
-            "color": "green",
-            "shape": "heart",
-            "size": "small"
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "large"
           }
         },
         {
           "option_id": "G",
           "features": {
-            "color": "red",
-            "shape": "square",
-            "size": "large"
+            "color": "green",
+            "shape": "watering_can",
+            "size": "medium"
           }
         },
         {
           "option_id": "H",
           "features": {
-            "color": "red",
-            "shape": "circle",
-            "size": "small"
+            "color": "blue",
+            "shape": "heart",
+            "size": "large"
           }
         },
         {
           "option_id": "I",
           "features": {
-            "color": "red",
-            "shape": "fish",
-            "size": "medium"
+            "color": "green",
+            "shape": "triangle",
+            "size": "small"
           }
         }
       ],
-      "correct_option_id": "H",
+      "correct_option_id": "C",
       "n_options": 9,
-      "is_anchor": false,
+      "is_anchor": true,
       "target_rule": {
         "all": [
           {
@@ -2398,8 +2218,8 @@
       }
     },
     {
-      "item_id": "v4_level4_02",
-      "level": 4,
+      "item_id": "v5_level3_02",
+      "level": 3,
       "question_type": "logic",
       "prompt_text": "一起來找找看，藍色而且是正方形的圖片在哪裡呢？",
       "audio_ref": "audio/v4-l4-02.mp3",
@@ -2408,29 +2228,53 @@
         {
           "option_id": "A",
           "features": {
-            "color": "red",
-            "shape": "square",
+            "color": "blue",
+            "shape": "rabbit",
             "size": "small"
           }
         },
         {
           "option_id": "B",
           "features": {
-            "color": "blue",
-            "shape": "circle",
-            "size": "small"
+            "color": "yellow",
+            "shape": "square",
+            "size": "large"
           }
         },
         {
           "option_id": "C",
           "features": {
-            "color": "blue",
-            "shape": "umbrella",
-            "size": "large"
+            "color": "green",
+            "shape": "fish",
+            "size": "medium"
           }
         },
         {
           "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
           "features": {
             "color": "blue",
             "shape": "square",
@@ -2438,47 +2282,23 @@
           }
         },
         {
-          "option_id": "E",
-          "features": {
-            "color": "yellow",
-            "shape": "rabbit",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "green",
-            "shape": "triangle",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "G",
-          "features": {
-            "color": "green",
-            "shape": "fish",
-            "size": "large"
-          }
-        },
-        {
           "option_id": "H",
           "features": {
-            "color": "red",
+            "color": "green",
             "shape": "heart",
-            "size": "medium"
+            "size": "small"
           }
         },
         {
           "option_id": "I",
           "features": {
-            "color": "blue",
-            "shape": "triangle",
-            "size": "small"
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "large"
           }
         }
       ],
-      "correct_option_id": "D",
+      "correct_option_id": "G",
       "n_options": 9,
       "is_anchor": false,
       "target_rule": {
@@ -2495,8 +2315,8 @@
       }
     },
     {
-      "item_id": "v4_level4_03",
-      "level": 4,
+      "item_id": "v5_level3_03",
+      "level": 3,
       "question_type": "logic",
       "prompt_text": "一起來找找看，黃色而且是三角形的圖片在哪裡呢？",
       "audio_ref": "audio/v4-l4-03.mp3",
@@ -2506,76 +2326,76 @@
           "option_id": "A",
           "features": {
             "color": "yellow",
-            "shape": "triangle",
-            "size": "large"
+            "shape": "watering_can",
+            "size": "small"
           }
         },
         {
           "option_id": "B",
           "features": {
-            "color": "red",
+            "color": "yellow",
             "shape": "triangle",
-            "size": "small"
+            "size": "large"
           }
         },
         {
           "option_id": "C",
           "features": {
-            "color": "yellow",
-            "shape": "circle",
-            "size": "small"
+            "color": "red",
+            "shape": "triangle",
+            "size": "medium"
           }
         },
         {
           "option_id": "D",
           "features": {
-            "color": "yellow",
-            "shape": "star",
-            "size": "medium"
+            "color": "green",
+            "shape": "circle",
+            "size": "large"
           }
         },
         {
           "option_id": "E",
           "features": {
-            "color": "green",
-            "shape": "circle",
+            "color": "blue",
+            "shape": "umbrella",
             "size": "small"
           }
         },
         {
           "option_id": "F",
           "features": {
-            "color": "green",
-            "shape": "rabbit",
-            "size": "large"
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
           }
         },
         {
           "option_id": "G",
           "features": {
-            "color": "red",
-            "shape": "triangle",
-            "size": "medium"
+            "color": "green",
+            "shape": "fish",
+            "size": "large"
           }
         },
         {
           "option_id": "H",
           "features": {
             "color": "red",
-            "shape": "umbrella",
-            "size": "small"
+            "shape": "rabbit",
+            "size": "medium"
           }
         },
         {
           "option_id": "I",
           "features": {
             "color": "blue",
-            "shape": "heart",
-            "size": "large"
+            "shape": "star",
+            "size": "small"
           }
         }
       ],
-      "correct_option_id": "A",
+      "correct_option_id": "B",
       "n_options": 9,
       "is_anchor": false,
       "target_rule": {
@@ -2592,8 +2412,8 @@
       }
     },
     {
-      "item_id": "v4_level4_04",
-      "level": 4,
+      "item_id": "v5_level3_04",
+      "level": 3,
       "question_type": "logic",
       "prompt_text": "一起來找找看，綠色而且是星星的圖片在哪裡呢？",
       "audio_ref": "audio/v4-l4-04.mp3",
@@ -2602,77 +2422,77 @@
         {
           "option_id": "A",
           "features": {
-            "color": "red",
-            "shape": "star",
-            "size": "small"
+            "color": "green",
+            "shape": "fish",
+            "size": "large"
           }
         },
         {
           "option_id": "B",
           "features": {
-            "color": "green",
+            "color": "red",
             "shape": "star",
-            "size": "small"
+            "size": "medium"
           }
         },
         {
           "option_id": "C",
           "features": {
-            "color": "green",
-            "shape": "circle",
+            "color": "yellow",
+            "shape": "heart",
             "size": "small"
           }
         },
         {
           "option_id": "D",
           "features": {
-            "color": "yellow",
-            "shape": "watering_can",
-            "size": "small"
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
           }
         },
         {
           "option_id": "E",
           "features": {
             "color": "green",
-            "shape": "triangle",
-            "size": "large"
+            "shape": "star",
+            "size": "small"
           }
         },
         {
           "option_id": "F",
           "features": {
-            "color": "red",
-            "shape": "circle",
-            "size": "medium"
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
           }
         },
         {
           "option_id": "G",
           "features": {
             "color": "red",
-            "shape": "watering_can",
-            "size": "small"
+            "shape": "rabbit",
+            "size": "medium"
           }
         },
         {
           "option_id": "H",
           "features": {
             "color": "blue",
-            "shape": "triangle",
-            "size": "large"
+            "shape": "watering_can",
+            "size": "small"
           }
         },
         {
           "option_id": "I",
           "features": {
-            "color": "blue",
+            "color": "yellow",
             "shape": "umbrella",
-            "size": "medium"
+            "size": "large"
           }
         }
       ],
-      "correct_option_id": "B",
+      "correct_option_id": "E",
       "n_options": 9,
       "is_anchor": false,
       "target_rule": {
@@ -2689,8 +2509,8 @@
       }
     },
     {
-      "item_id": "v4_level4_05",
-      "level": 4,
+      "item_id": "v5_level3_05",
+      "level": 3,
       "question_type": "logic",
       "prompt_text": "一起來找找看，紅色而且是愛心的圖片在哪裡呢？",
       "audio_ref": "audio/v4-l4-05.mp3",
@@ -2699,45 +2519,53 @@
         {
           "option_id": "A",
           "features": {
-            "color": "blue",
-            "shape": "heart",
-            "size": "small"
+            "color": "red",
+            "shape": "watering_can",
+            "size": "large"
           }
         },
         {
           "option_id": "B",
           "features": {
-            "color": "red",
-            "shape": "circle",
+            "color": "blue",
+            "shape": "heart",
             "size": "small"
           }
         },
         {
           "option_id": "C",
           "features": {
-            "color": "green",
-            "shape": "square",
-            "size": "large"
+            "color": "yellow",
+            "shape": "fish",
+            "size": "small"
           }
         },
         {
           "option_id": "D",
           "features": {
             "color": "green",
-            "shape": "fish",
+            "shape": "umbrella",
             "size": "medium"
           }
         },
         {
           "option_id": "E",
           "features": {
-            "color": "red",
-            "shape": "rabbit",
-            "size": "small"
+            "color": "yellow",
+            "shape": "star",
+            "size": "large"
           }
         },
         {
           "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
           "features": {
             "color": "blue",
             "shape": "square",
@@ -2745,31 +2573,23 @@
           }
         },
         {
-          "option_id": "G",
-          "features": {
-            "color": "red",
-            "shape": "heart",
-            "size": "medium"
-          }
-        },
-        {
           "option_id": "H",
           "features": {
             "color": "blue",
-            "shape": "fish",
-            "size": "medium"
+            "shape": "rabbit",
+            "size": "small"
           }
         },
         {
           "option_id": "I",
           "features": {
-            "color": "yellow",
+            "color": "red",
             "shape": "heart",
-            "size": "small"
+            "size": "medium"
           }
         }
       ],
-      "correct_option_id": "G",
+      "correct_option_id": "I",
       "n_options": 9,
       "is_anchor": false,
       "target_rule": {
@@ -2786,11 +2606,108 @@
       }
     },
     {
-      "item_id": "v4_level4_06",
-      "level": 4,
+      "item_id": "v5_level3_06",
+      "level": 3,
       "question_type": "logic",
       "prompt_text": "一起來找找看，藍色而且是圓形的圖片在哪裡呢？",
       "audio_ref": "audio/v4-l4-06.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "D",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "blue"
+          },
+          {
+            "feature": "shape",
+            "value": "circle"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level3_07",
+      "level": 3,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，紅色而且是圓形的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-01.mp3",
       "target_features": {},
       "options": [
         {
@@ -2804,16 +2721,307 @@
         {
           "option_id": "B",
           "features": {
-            "color": "blue",
-            "shape": "square",
-            "size": "small"
+            "color": "red",
+            "shape": "heart",
+            "size": "large"
           }
         },
         {
           "option_id": "C",
           "features": {
             "color": "green",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
             "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "green",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "red"
+          },
+          {
+            "feature": "shape",
+            "value": "circle"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level3_08",
+      "level": 3,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，藍色而且是正方形的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-02.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "rabbit",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "heart",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "F",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "blue"
+          },
+          {
+            "feature": "shape",
+            "value": "square"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level3_09",
+      "level": 3,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，黃色而且是三角形的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-03.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "star",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "heart",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "fish",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "H",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "yellow"
+          },
+          {
+            "feature": "shape",
+            "value": "triangle"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level3_10",
+      "level": 3,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，綠色而且是星星的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-04.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "star",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
             "size": "medium"
           }
         },
@@ -2821,8 +3029,784 @@
           "option_id": "D",
           "features": {
             "color": "red",
+            "shape": "watering_can",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "heart",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
             "shape": "triangle",
             "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "G",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "green"
+          },
+          {
+            "feature": "shape",
+            "value": "star"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level3_11",
+      "level": 3,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，紅色而且是愛心的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-05.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "heart",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "heart",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "red"
+          },
+          {
+            "feature": "shape",
+            "value": "heart"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level3_12",
+      "level": 3,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，藍色而且是圓形的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-06.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "heart",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "fish",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "B",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "blue"
+          },
+          {
+            "feature": "shape",
+            "value": "circle"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level4_01",
+      "level": 4,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，紅色而且是圓形的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-01.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "umbrella",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "circle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "circle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "green",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "D",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "red"
+          },
+          {
+            "feature": "shape",
+            "value": "circle"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level4_02",
+      "level": 4,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，藍色而且是正方形的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-02.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "heart",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "umbrella",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "green",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "circle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "H",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "blue"
+          },
+          {
+            "feature": "shape",
+            "value": "square"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level4_03",
+      "level": 4,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，黃色而且是三角形的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-03.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "heart",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "fish",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "triangle",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "yellow",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "red",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "star",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "C",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "yellow"
+          },
+          {
+            "feature": "shape",
+            "value": "triangle"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level4_04",
+      "level": 4,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，綠色而且是星星的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-04.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "rabbit",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "heart",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "yellow",
+            "shape": "star",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "blue",
+            "shape": "star",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "F",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "green"
+          },
+          {
+            "feature": "shape",
+            "value": "star"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level4_05",
+      "level": 4,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，紅色而且是愛心的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-05.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "heart",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "square",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "star",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "umbrella",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "heart",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "green",
+            "shape": "heart",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "heart",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "rabbit",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "green",
+            "shape": "triangle",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "A",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "red"
+          },
+          {
+            "feature": "shape",
+            "value": "heart"
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level4_06",
+      "level": 4,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，藍色而且是圓形的圖片在哪裡呢？",
+      "audio_ref": "audio/v4-l4-06.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "square",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "triangle",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "watering_can",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "circle",
+            "size": "medium"
           }
         },
         {
@@ -2836,33 +3820,33 @@
         {
           "option_id": "F",
           "features": {
-            "color": "red",
-            "shape": "fish",
-            "size": "large"
+            "color": "green",
+            "shape": "circle",
+            "size": "small"
           }
         },
         {
           "option_id": "G",
           "features": {
-            "color": "blue",
-            "shape": "rabbit",
-            "size": "medium"
+            "color": "yellow",
+            "shape": "circle",
+            "size": "large"
           }
         },
         {
           "option_id": "H",
           "features": {
             "color": "yellow",
-            "shape": "triangle",
+            "shape": "heart",
             "size": "small"
           }
         },
         {
           "option_id": "I",
           "features": {
-            "color": "yellow",
-            "shape": "fish",
-            "size": "large"
+            "color": "green",
+            "shape": "rabbit",
+            "size": "medium"
           }
         }
       ],
@@ -2883,7 +3867,7 @@
       }
     },
     {
-      "item_id": "v4_level4_07",
+      "item_id": "v5_level4_07",
       "level": 4,
       "question_type": "logic",
       "prompt_text": "一起來找找看，紅色而且有四隻腳的動物在哪裡呢？",
@@ -2893,77 +3877,77 @@
         {
           "option_id": "A",
           "features": {
-            "color": "blue",
-            "shape": "dog",
-            "size": "small"
+            "color": "red",
+            "shape": "fish",
+            "size": "medium"
           }
         },
         {
           "option_id": "B",
           "features": {
             "color": "red",
-            "shape": "duck",
+            "shape": "cat",
             "size": "small"
           }
         },
         {
           "option_id": "C",
           "features": {
-            "color": "blue",
-            "shape": "butterfly",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "yellow",
+            "color": "red",
             "shape": "chicken",
             "size": "large"
           }
         },
         {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "butterfly",
+            "size": "small"
+          }
+        },
+        {
           "option_id": "E",
           "features": {
-            "color": "green",
-            "shape": "duck",
+            "color": "yellow",
+            "shape": "dog",
             "size": "medium"
           }
         },
         {
           "option_id": "F",
           "features": {
-            "color": "red",
-            "shape": "fish",
-            "size": "small"
+            "color": "blue",
+            "shape": "horse",
+            "size": "large"
           }
         },
         {
           "option_id": "G",
           "features": {
-            "color": "blue",
-            "shape": "duck",
-            "size": "large"
+            "color": "green",
+            "shape": "cat",
+            "size": "small"
           }
         },
         {
           "option_id": "H",
           "features": {
             "color": "yellow",
-            "shape": "horse",
-            "size": "medium"
+            "shape": "duck",
+            "size": "large"
           }
         },
         {
           "option_id": "I",
           "features": {
-            "color": "red",
-            "shape": "cat",
-            "size": "small"
+            "color": "green",
+            "shape": "butterfly",
+            "size": "medium"
           }
         }
       ],
-      "correct_option_id": "I",
+      "correct_option_id": "B",
       "n_options": 9,
       "is_anchor": false,
       "target_rule": {
@@ -2980,7 +3964,7 @@
       }
     },
     {
-      "item_id": "v4_level4_08",
+      "item_id": "v5_level4_08",
       "level": 4,
       "question_type": "logic",
       "prompt_text": "一起來找找看，藍色而且有翅膀的動物在哪裡呢？",
@@ -2990,16 +3974,16 @@
         {
           "option_id": "A",
           "features": {
-            "color": "red",
-            "shape": "duck",
-            "size": "small"
+            "color": "blue",
+            "shape": "dog",
+            "size": "large"
           }
         },
         {
           "option_id": "B",
           "features": {
             "color": "blue",
-            "shape": "dog",
+            "shape": "fish",
             "size": "small"
           }
         },
@@ -3007,23 +3991,23 @@
           "option_id": "C",
           "features": {
             "color": "blue",
-            "shape": "butterfly",
-            "size": "medium"
+            "shape": "cat",
+            "size": "small"
           }
         },
         {
           "option_id": "D",
           "features": {
-            "color": "yellow",
-            "shape": "horse",
+            "color": "green",
+            "shape": "chicken",
             "size": "large"
           }
         },
         {
           "option_id": "E",
           "features": {
-            "color": "green",
-            "shape": "cat",
+            "color": "yellow",
+            "shape": "duck",
             "size": "medium"
           }
         },
@@ -3031,7 +4015,104 @@
           "option_id": "F",
           "features": {
             "color": "red",
-            "shape": "dog",
+            "shape": "chicken",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "butterfly",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "horse",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "cat",
+            "size": "medium"
+          }
+        }
+      ],
+      "correct_option_id": "G",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "blue"
+          },
+          {
+            "feature": "wings",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level4_09",
+      "level": 4,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，黃色而且有四隻腳的動物在哪裡呢？",
+      "audio_ref": "audio/v4-l4-09.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "yellow",
+            "shape": "duck",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "yellow",
+            "shape": "butterfly",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "yellow",
+            "shape": "chicken",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "horse",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "green",
+            "shape": "cat",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "cat",
             "size": "small"
           }
         },
@@ -3046,8 +4127,8 @@
         {
           "option_id": "H",
           "features": {
-            "color": "yellow",
-            "shape": "dog",
+            "color": "green",
+            "shape": "duck",
             "size": "medium"
           }
         },
@@ -3055,8 +4136,299 @@
           "option_id": "I",
           "features": {
             "color": "yellow",
+            "shape": "dog",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "I",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "yellow"
+          },
+          {
+            "feature": "legs",
+            "value": 4
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level4_10",
+      "level": 4,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，綠色而且有翅膀的動物在哪裡呢？",
+      "audio_ref": "audio/v4-l4-10.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "green",
+            "shape": "horse",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "green",
+            "shape": "cat",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "green",
+            "shape": "fish",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "yellow",
+            "shape": "duck",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "red",
+            "shape": "chicken",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "duck",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "blue",
+            "shape": "dog",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
             "shape": "butterfly",
             "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "dog",
+            "size": "small"
+          }
+        }
+      ],
+      "correct_option_id": "H",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "green"
+          },
+          {
+            "feature": "wings",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level4_11",
+      "level": 4,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，紅色而且有四隻腳的動物在哪裡呢？",
+      "audio_ref": "audio/v4-l4-11.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "red",
+            "shape": "butterfly",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "red",
+            "shape": "duck",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "red",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "red",
+            "shape": "dog",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "green",
+            "shape": "cat",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "blue",
+            "shape": "horse",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "yellow",
+            "shape": "dog",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "green",
+            "shape": "chicken",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "large"
+          }
+        }
+      ],
+      "correct_option_id": "D",
+      "n_options": 9,
+      "is_anchor": false,
+      "target_rule": {
+        "all": [
+          {
+            "feature": "color",
+            "value": "red"
+          },
+          {
+            "feature": "legs",
+            "value": 4
+          }
+        ]
+      }
+    },
+    {
+      "item_id": "v5_level4_12",
+      "level": 4,
+      "question_type": "logic",
+      "prompt_text": "一起來找找看，藍色而且有翅膀的動物在哪裡呢？",
+      "audio_ref": "audio/v4-l4-12.mp3",
+      "target_features": {},
+      "options": [
+        {
+          "option_id": "A",
+          "features": {
+            "color": "blue",
+            "shape": "horse",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "B",
+          "features": {
+            "color": "blue",
+            "shape": "fish",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "C",
+          "features": {
+            "color": "blue",
+            "shape": "chicken",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "D",
+          "features": {
+            "color": "blue",
+            "shape": "dog",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "E",
+          "features": {
+            "color": "yellow",
+            "shape": "butterfly",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "F",
+          "features": {
+            "color": "red",
+            "shape": "duck",
+            "size": "medium"
+          }
+        },
+        {
+          "option_id": "G",
+          "features": {
+            "color": "green",
+            "shape": "butterfly",
+            "size": "large"
+          }
+        },
+        {
+          "option_id": "H",
+          "features": {
+            "color": "yellow",
+            "shape": "cat",
+            "size": "small"
+          }
+        },
+        {
+          "option_id": "I",
+          "features": {
+            "color": "red",
+            "shape": "fish",
+            "size": "medium"
           }
         }
       ],
@@ -3077,395 +4449,7 @@
       }
     },
     {
-      "item_id": "v4_level4_09",
-      "level": 4,
-      "question_type": "logic",
-      "prompt_text": "一起來找找看，黃色而且有四隻腳的動物在哪裡呢？",
-      "audio_ref": "audio/v4-l4-09.mp3",
-      "target_features": {},
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "red",
-            "shape": "dog",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "yellow",
-            "shape": "duck",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "yellow",
-            "shape": "butterfly",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "green",
-            "shape": "fish",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "red",
-            "shape": "duck",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "yellow",
-            "shape": "dog",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "G",
-          "features": {
-            "color": "blue",
-            "shape": "horse",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "H",
-          "features": {
-            "color": "yellow",
-            "shape": "chicken",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "I",
-          "features": {
-            "color": "green",
-            "shape": "horse",
-            "size": "large"
-          }
-        }
-      ],
-      "correct_option_id": "F",
-      "n_options": 9,
-      "is_anchor": false,
-      "target_rule": {
-        "all": [
-          {
-            "feature": "color",
-            "value": "yellow"
-          },
-          {
-            "feature": "legs",
-            "value": 4
-          }
-        ]
-      }
-    },
-    {
-      "item_id": "v4_level4_10",
-      "level": 4,
-      "question_type": "logic",
-      "prompt_text": "一起來找找看，綠色而且有翅膀的動物在哪裡呢？",
-      "audio_ref": "audio/v4-l4-10.mp3",
-      "target_features": {},
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "red",
-            "shape": "duck",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "green",
-            "shape": "dog",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "red",
-            "shape": "cat",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "green",
-            "shape": "butterfly",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "blue",
-            "shape": "dog",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "blue",
-            "shape": "butterfly",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "G",
-          "features": {
-            "color": "yellow",
-            "shape": "chicken",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "H",
-          "features": {
-            "color": "green",
-            "shape": "fish",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "I",
-          "features": {
-            "color": "red",
-            "shape": "fish",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "D",
-      "n_options": 9,
-      "is_anchor": false,
-      "target_rule": {
-        "all": [
-          {
-            "feature": "color",
-            "value": "green"
-          },
-          {
-            "feature": "wings",
-            "value": true
-          }
-        ]
-      }
-    },
-    {
-      "item_id": "v4_level4_11",
-      "level": 4,
-      "question_type": "logic",
-      "prompt_text": "一起來找找看，紅色而且有四隻腳的動物在哪裡呢？",
-      "audio_ref": "audio/v4-l4-11.mp3",
-      "target_features": {},
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "blue",
-            "shape": "dog",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "red",
-            "shape": "duck",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "green",
-            "shape": "butterfly",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "blue",
-            "shape": "cat",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "yellow",
-            "shape": "dog",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "yellow",
-            "shape": "fish",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "G",
-          "features": {
-            "color": "green",
-            "shape": "chicken",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "H",
-          "features": {
-            "color": "red",
-            "shape": "dog",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "I",
-          "features": {
-            "color": "red",
-            "shape": "butterfly",
-            "size": "small"
-          }
-        }
-      ],
-      "correct_option_id": "H",
-      "n_options": 9,
-      "is_anchor": false,
-      "target_rule": {
-        "all": [
-          {
-            "feature": "color",
-            "value": "red"
-          },
-          {
-            "feature": "legs",
-            "value": 4
-          }
-        ]
-      }
-    },
-    {
-      "item_id": "v4_level4_12",
-      "level": 4,
-      "question_type": "logic",
-      "prompt_text": "一起來找找看，藍色而且有翅膀的動物在哪裡呢？",
-      "audio_ref": "audio/v4-l4-12.mp3",
-      "target_features": {},
-      "options": [
-        {
-          "option_id": "A",
-          "features": {
-            "color": "red",
-            "shape": "duck",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "B",
-          "features": {
-            "color": "blue",
-            "shape": "chicken",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "C",
-          "features": {
-            "color": "blue",
-            "shape": "dog",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "D",
-          "features": {
-            "color": "red",
-            "shape": "duck",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "E",
-          "features": {
-            "color": "blue",
-            "shape": "horse",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "F",
-          "features": {
-            "color": "yellow",
-            "shape": "duck",
-            "size": "large"
-          }
-        },
-        {
-          "option_id": "G",
-          "features": {
-            "color": "green",
-            "shape": "horse",
-            "size": "medium"
-          }
-        },
-        {
-          "option_id": "H",
-          "features": {
-            "color": "red",
-            "shape": "cat",
-            "size": "small"
-          }
-        },
-        {
-          "option_id": "I",
-          "features": {
-            "color": "red",
-            "shape": "butterfly",
-            "size": "large"
-          }
-        }
-      ],
-      "correct_option_id": "B",
-      "n_options": 9,
-      "is_anchor": false,
-      "target_rule": {
-        "all": [
-          {
-            "feature": "color",
-            "value": "blue"
-          },
-          {
-            "feature": "wings",
-            "value": true
-          }
-        ]
-      }
-    },
-    {
-      "item_id": "v4_level5_01",
+      "item_id": "v5_level5_01",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起來找找看，紅色、大的圓形在哪裡呢？",
@@ -3566,7 +4550,7 @@
       }
     },
     {
-      "item_id": "v4_level5_02",
+      "item_id": "v5_level5_02",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起來找找看，藍色、小的正方形在哪裡呢？",
@@ -3667,7 +4651,7 @@
       }
     },
     {
-      "item_id": "v4_level5_03",
+      "item_id": "v5_level5_03",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起來找找看，黃色、大的三角形在哪裡呢？",
@@ -3768,7 +4752,7 @@
       }
     },
     {
-      "item_id": "v4_level5_04",
+      "item_id": "v5_level5_04",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起來找找看，綠色、小的星星在哪裡呢？",
@@ -3869,7 +4853,7 @@
       }
     },
     {
-      "item_id": "v4_level5_05",
+      "item_id": "v5_level5_05",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起來找找看，紅色、大的愛心在哪裡呢？",
@@ -3970,7 +4954,7 @@
       }
     },
     {
-      "item_id": "v4_level5_06",
+      "item_id": "v5_level5_06",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起來找找看，藍色、小的圓形在哪裡呢？",
@@ -4071,7 +5055,7 @@
       }
     },
     {
-      "item_id": "v4_level5_07",
+      "item_id": "v5_level5_07",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起找紅色的圓形，或是藍色的正方形，找到其中一種就點它。",
@@ -4184,7 +5168,7 @@
       }
     },
     {
-      "item_id": "v4_level5_08",
+      "item_id": "v5_level5_08",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起找藍色的正方形，或是黃色的三角形，找到其中一種就點它。",
@@ -4297,7 +5281,7 @@
       }
     },
     {
-      "item_id": "v4_level5_09",
+      "item_id": "v5_level5_09",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起找黃色的三角形，或是綠色的星星，找到其中一種就點它。",
@@ -4410,7 +5394,7 @@
       }
     },
     {
-      "item_id": "v4_level5_10",
+      "item_id": "v5_level5_10",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起找綠色的星星，或是紅色的愛心，找到其中一種就點它。",
@@ -4523,7 +5507,7 @@
       }
     },
     {
-      "item_id": "v4_level5_11",
+      "item_id": "v5_level5_11",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起找紅色的愛心，或是藍色的圓形，找到其中一種就點它。",
@@ -4636,7 +5620,7 @@
       }
     },
     {
-      "item_id": "v4_level5_12",
+      "item_id": "v5_level5_12",
       "level": 5,
       "question_type": "logic",
       "prompt_text": "一起找藍色的圓形，或是黃色的正方形，找到其中一種就點它。",

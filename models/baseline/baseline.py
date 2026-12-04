@@ -16,8 +16,9 @@ DEFAULT_PARAMS = {
     "slip": 0.03,                # 會做也可能手滑，P 上限 = 1 - slip
 }
 
-SKILLS = ("color", "shape", "size", "hybrid")
-LEVEL_TO_N_OPTIONS = {0: 1, 1: 3, 2: 6, 3: 3, 4: 9, 5: 9}
+SKILLS = ("color", "shape", "size", "hybrid", "knowledge", "logic")
+# Current bank only. Historical records must supply their recorded n_options.
+LEVEL_TO_N_OPTIONS = {0: 1, 1: 9, 2: 9, 3: 9, 4: 9, 5: 9}
 
 
 # --------------------------------------------------------------------------- #

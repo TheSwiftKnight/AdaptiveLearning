@@ -49,7 +49,7 @@ try {
   await uploadSession('integration-complete', session, false)
   const stored = await admin('sessions/integration-complete')
   assert.equal(stored.child_id, session.child_id)
-  assert.ok(Object.values(stored.responses).some((r: any) => r?.n_options === 6))
+  assert.ok(Object.values(stored.responses).every((r: any) => r?.n_options === 9))
   assert.equal(Object.values(stored.responses).filter(Boolean).length, 10)
   assert.equal(typeof stored.uploaded_at, 'number')
   await assert.rejects(uploadSession('integration-complete', session, false))

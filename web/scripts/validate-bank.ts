@@ -2,7 +2,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { everydayShapes, geometricShapes, type Item, type TargetRule } from '../src/types/index.ts'
 
-import { animalTraits, asksAboutSize, matchesTarget } from '../src/game/targets.ts'
+import { animalTraits, asksAboutSize, matchesRule, matchesTarget } from '../src/game/targets.ts'
 
 const content = new URL('../../content/', import.meta.url)
 const bank: { bank_version: string; items: Item[] } = JSON.parse(readFileSync(new URL('question_bank.json', content), 'utf8'))
@@ -13,7 +13,7 @@ const allowed = {
   shape: [...geometricShapes, ...everydayShapes],
   size: ['small', 'medium', 'large'],
 }
-const expectedTypes = [['practice'], ['color', 'size', 'shape'], ['color', 'size', 'shape'], ['color', 'size', 'shape', 'knowledge'], ['logic'], ['logic']]
+const expectedTypes = [['practice'], ['color', 'size', 'shape'], ['color', 'size', 'shape', 'knowledge'], ['logic'], ['logic'], ['logic']]
 const targetKeys = { practice: ['shape'], color: ['color'], size: ['size'], shape: ['shape'], hybrid: ['color', 'shape'], knowledge: [], logic: [] }
 function validateRule(rule: TargetRule, id: string, depth = 0): void {
   assert.ok(rule && typeof rule === 'object' && depth < 5, `${id}：無效或過深規則`)
@@ -38,7 +38,7 @@ for (const item of bank.items) {
   assert.ok(typeof id === 'string' && id && !ids.has(id), `重複或無效的題號 ${id}`)
   ids.set(id, item)
   assert.ok(expectedTypes[item.level]?.includes(item.question_type), id)
-  assert.equal(item.n_options, [1, 3, 6, 9, 9, 9][item.level], id)
+  assert.equal(item.n_options, item.level === 0 ? 1 : 9, id)
   assert.equal(item.options.length, item.n_options, id)
   assert.equal(typeof item.is_anchor, 'boolean', id)
   assert.ok(!item.is_anchor || item.level > 0, id)
@@ -46,9 +46,12 @@ for (const item of bank.items) {
   if (item.question_type === 'knowledge' || item.question_type === 'logic') {
     assert.ok(item.target_rule, id)
     validateRule(item.target_rule, id)
-    if (item.level === 3) assert.ok('feature' in item.target_rule, id)
-    if (item.level === 4) {
+    if (item.question_type === 'knowledge') assert.ok('feature' in item.target_rule, id)
+    if (item.level === 3 || item.level === 4) {
       assert.ok('all' in item.target_rule && item.target_rule.all.length === 2, id)
+      if (item.level === 3) {
+        assert.deepEqual(item.target_rule.all.map((term) => 'feature' in term ? term.feature : '').sort(), ['color', 'shape'], id)
+      }
     }
     if (item.level === 5) {
       const rule = item.target_rule
@@ -66,6 +69,9 @@ for (const item of bank.items) {
   }
   const varying = Object.keys(allowed).filter((key) => new Set(item.options.map(({ features }) => features[key as keyof typeof allowed])).size > 1)
   assert.equal(varying.length, [0, 3, 3, 3, 3, 3][item.level], id)
+  const shapeCount = new Set(item.options.map((option) => option.features.shape)).size
+  if (item.level === 1) assert.equal(shapeCount, 3, `${id}：第一關使用三種圖案`)
+  if (item.level === 2) assert.ok(shapeCount >= 5, `${id}：第二關至少使用五種圖案`)
   if (item.level >= 1 && item.level <= 3 && item.question_type === 'color') {
     const distractors = item.options.filter((option) => option.option_id !== item.correct_option_id)
     const colors = allowed.color.filter((color) => color !== item.target_features.color)
@@ -90,8 +96,11 @@ for (const item of bank.items) {
   if (item.target_rule && 'all' in item.target_rule) {
     const terms = item.target_rule.all
     for (const term of terms) {
-      assert.ok(item.options.some((option) => !matchesTarget(option.features, { ...item, target_rule: term }) &&
-        terms.filter((other) => other !== term).every((other) => matchesTarget(option.features, { ...item, target_rule: other }))), `${id}：缺少單條件近似干擾`)
+      const nearMisses = item.options.filter((option) => !matchesRule(option.features, term) &&
+        terms.filter((other) => other !== term).every((other) => matchesRule(option.features, other))).length
+      if (item.level === 3 || item.level === 4) {
+        assert.equal(nearMisses, item.level === 3 ? 1 : 3, `${id}：中高關卡近似干擾數量不符`)
+      } else assert.ok(nearMisses >= 1, `${id}：缺少單條件近似干擾`)
     }
   }
   assert.deepEqual(matches.map((option) => option.option_id), [item.correct_option_id], id)

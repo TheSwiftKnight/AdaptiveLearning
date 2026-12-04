@@ -33,6 +33,38 @@ test('size and compound size questions use only large/small with a unique answer
   }
 })
 
+test('nine-option levels bridge single-feature tasks to dense conjunction distractors', () => {
+  const { items }: { items: Item[] } = JSON.parse(readFileSync(
+    new URL('../../content/question_bank.json', import.meta.url), 'utf8'))
+  assert.equal(items.find((item) => item.level === 0)!.options.length, 1)
+  for (const item of items.filter((item) => item.level > 0)) {
+    assert.equal(item.n_options, 9, item.item_id)
+    assert.equal(item.options.length, 9, item.item_id)
+    assert.equal(probability(-100, { difficulty: 0, optionCount: item.n_options }), 1 / 9)
+    if (item.level !== 3 && item.level !== 4) continue
+    const rule = item.target_rule!
+    assert.ok('all' in rule && rule.all.length === 2, item.item_id)
+    const matchingCounts = item.options.map((option) => rule.all
+      .filter((term) => matchesRule(option.features, term)).length)
+    assert.equal(matchingCounts.filter((count) => count === 2).length, 1, item.item_id)
+    assert.equal(matchingCounts.filter((count) => count === 1).length, item.level === 3 ? 2 : 6, item.item_id)
+    assert.equal(matchingCounts.filter((count) => count === 0).length, item.level === 3 ? 6 : 2, item.item_id)
+    if (item.level === 3) {
+      assert.deepEqual(rule.all.map((term) => 'feature' in term ? term.feature : '').sort(), ['color', 'shape'], item.item_id)
+    }
+  }
+  const progress: ChildProgress = { round: 1, assignment: 0, seen: [], completed: [] }
+  const exposed = new Set<string>()
+  for (let assignment = 0; assignment < 140; assignment++) {
+    const plan = fixedPlan(items, { ...progress, assignment }, 'R1')
+    assert.equal(plan.length, 10)
+    assert.equal(new Set(plan.map((item) => item.item_id)).size, 10)
+    assert.deepEqual([...new Set(plan.map((item) => item.level))].sort(), [1, 2, 3, 4, 5])
+    for (const item of plan) exposed.add(item.item_id)
+  }
+  assert.equal(exposed.size, 60)
+})
+
 test('AND/OR evaluate full branches and animal traits independently of appearance', () => {
   const dog = { shape: 'dog', color: 'red', size: 'small' } as const
   const duck = { shape: 'duck', color: 'blue', size: 'large' } as const
