@@ -9,7 +9,7 @@
 | T3 | Data Validation & Cleaning | 核對題庫版本、作答欄位與正誤，將異常場次隔離。 | Completed |
 | T4 | Feature Engineering | 根據幼兒資訊、題目特徵及先前作答紀錄建立模型輸入特徵，避免使用作答當下還不知道的資訊。 | Completed |
 | T5 | GroupKFold Splitting | 依幼兒 ID 建立六種模型共用的五折交叉驗證分組，同一位幼兒的資料在每折都只會落在訓練集或測試集其中一側。 | Completed |
-| T6 | Model Training | 建立共用訓練流程來預測幼兒答對題目的機率，已實作 5 / 6 種模型。 | In Progress |
+| T6 | Model Training | 建立共用訓練流程來預測幼兒答對題目的機率，已實作 6 / 6 種模型。 | Completed |
 | T7 | Model Evaluation | 比較模型的預測表現、預測機率與實際答對率是否一致，以及作答歷史有限時的表現。 | Pending |
 | T8 | Model Export | 用完整正式資料重新訓練選定模型，保存模型與版本資訊。 | Pending |
 | T9 | Inference Interface | 根據幼兒資訊、先前作答與候選題目，提供逐題答對機率。 | Pending |
@@ -20,7 +20,7 @@
 | A | 共用訓練框架、分折預測及模型保存與重載。 | Completed |
 | B | Per-level Mean、Logistic Regression 和 Random Forest。 | Completed |
 | C | Static XGBoost 和 Optimized XGBoost。 | Completed |
-| D | Per-level IRT。 | Pending |
+| D | Per-level IRT。 | Completed |
 
 ## 2. File Structure
 
@@ -51,6 +51,7 @@ ml/
 │       ├── artifacts.py              # 保存訓練結果、核對檔案完整性並重載模型
 │       ├── config.py                 # 讀取訓練設定並檢查資料是否符合用途
 │       ├── inputs.py                 # 建立特徵矩陣與標籤，檢查預測機率
+│       ├── irt.py                    # 校準五關難度並依同場答前歷史預測
 │       ├── mean.py                   # 根據各難度的訓練答對比例預測答對機率
 │       ├── sklearn_models.py         # 訓練 LR 和 RF，管理補值、標準化及模型重載
 │       ├── registry.py               # 記錄各模型使用的輸入格式與可用狀態
@@ -63,6 +64,7 @@ ml/
     ├── test_feature_dataset.py       # 測試特徵資料集建立、場次資格和輸入版本檢查
     ├── test_features.py              # 測試特徵計算與是否誤用當題或後續作答
     ├── test_ingest.py                # 測試不同 Firebase JSON 格式的匯入
+    ├── test_irt.py                   # 核對 IRT 校準、場次隔離、重載與 Python／TypeScript 一致性
     ├── test_mean.py                  # 核對各難度答對率、平滑及缺少某難度的訓練資料時的處理
     ├── test_sklearn_models.py        # 核對 LR／RF 前處理、訓練、重載及測試資料隔離
     ├── test_policy_compatibility.py  # 測試各版驗證規則如何處理舊資料與異常場次
@@ -105,7 +107,7 @@ python -m pip check
 python -c "import numpy, scipy, sklearn, joblib, xgboost; print(numpy.__version__, scipy.__version__, sklearn.__version__, joblib.__version__, xgboost.__version__)"
 ```
 
-預期 pip 回報相依性正常，NumPy 版本為 >=2.1.3、<3，scikit-learn 為 1.8.0，joblib 為 >=1.5.3、<2，XGBoost 為 3.2.0。XGBoost 訓練使用 CPU。
+預期 pip 回報相依性正常，NumPy 版本為 >=2.1.3、<3，SciPy 為 >=1.15.3、<2，scikit-learn 為 1.8.0，joblib 為 >=1.5.3、<2，XGBoost 為 3.2.0。XGBoost 和 IRT 訓練使用 CPU。
 
 ### 3.2 CLI Reference
 
@@ -118,11 +120,11 @@ python -c "import numpy, scipy, sklearn, joblib, xgboost; print(numpy.__version_
 | `validate` | 檢查欄位、題目、正誤及場次資格。 | `--input` 指向匯入目錄。`--long-rt-seconds` 可調整長反應時間的警示門檻，預設 60 秒。 | 通過驗證的作答 `cleaned.jsonl`、場次與異常記錄，以及 `quality_report.json`。 |
 | `features` | 為合格的 Round 1 作答建立模型輸入，歷史特徵只使用該題之前的作答。 | `--input` 指向驗證目錄，`--source-kind` 必須與匯入時一致。 | `features.jsonl`、特徵欄位定義及統計報告。 |
 | `split` | 依幼兒劃分各折的訓練集和測試集。 | `--input` 指向特徵目錄。`--mode formal` 為預設，固定五折且至少要有五位幼兒。`--mode smoke` 供小樣本試跑，可用 `--n-splits` 指定 2–5 折，幼兒數不足時會縮減折數，至少需要兩位幼兒。 | 幼兒及作答的測試折對照表，以及 `split_report.json`。 |
-| `train` | 沿用已建立的分組做交叉驗證訓練。 | `--input` 和 `--folds` 須指向同一次特徵資料集及其分折，並提供 `--config` 和 `--purpose engineering` 或 `--purpose research`。可用 `--models` 選擇設定中的模型。 | 各折模型、OOF 預測與訓練報告。工程用途請用 `--models` 指定已實作的五種模型或其子集。 |
+| `train` | 沿用已建立的分組做交叉驗證訓練。 | `--input` 和 `--folds` 須指向同一次特徵資料集及其分折，並提供 `--config` 和 `--purpose engineering` 或 `--purpose research`。預設執行設定檔中的全部模型，可用 `--models` 指定子集。 | 各折模型、OOF 預測與訓練報告。 |
 
 - `--source-kind` 可用 `synthetic`（合成資料）、`real`（實際匯出）或 `fixture`（固定測試樣本）。`ingest` 的 `--manifest` 和 `--session-id` 只可搭配單一輸入。
 - `generate` 與 `validate` 預設使用 `content/question_bank.json` 和 `web/src/setup/question-plans.json`。工程測試可用 `--bank`、`--plans` 各指定一份檔案，兩者的題庫版本須一致。`validate --no-plans` 可略過出題計畫比對。
-- 可用模型為 `per_level_mean`、`logistic_regression`、`random_forest`、`xgboost_static`、`xgboost_optimized`。`research` 要求符合資格的當前真實資料、正式五折、完整預算與全六模型，須等 `per_level_irt` 實作。
+- 可用模型為 `per_level_mean`、`logistic_regression`、`random_forest`、`xgboost_static`、`xgboost_optimized`、`per_level_irt`。`research` 要求符合資格的當前真實資料、正式五折、完整預算與全六模型。
 
 ### 3.3 Synthetic Data Pipeline
 
@@ -167,7 +169,7 @@ if ($LASTEXITCODE -ne 0) { throw "split failed" }
 
 ### 3.5 Automated Tests
 
-安裝 3.1 的開發依賴後，從根目錄執行完整 ML 回歸測試。
+安裝 3.1 的開發依賴後，從根目錄執行完整 ML 回歸測試。IRT 跨語言測試需要 PATH 上可執行 TypeScript 的 Node.js（本次使用 22.22.2）。
 
 ```powershell
 $testDir = Join-Path ([System.IO.Path]::GetTempPath()) (
@@ -178,7 +180,7 @@ python -m pytest ml -q -p no:cacheprovider --basetemp "$testDir/all"
 if ($LASTEXITCODE -ne 0) { throw "ML regression failed" }
 ```
 
-預期摘要為 `421 passed`，結束代碼為 0。驗收後，在同一個 PowerShell 工作階段清除本次測試目錄。
+預期摘要為 `465 passed`，結束代碼為 0。驗收後，在同一個 PowerShell 工作階段清除本次測試目錄。
 
 ```powershell
 $cleanup = Get-Item -LiteralPath $testDir -ErrorAction Stop
@@ -312,17 +314,17 @@ python -c "import sys; from adaptive_ml.data.split import load_splits; r = load_
 
 #### Model Training
 
-使用已核對的輸入和 full-budget 設定，明列五個可用模型並寫入新目錄。快速確認流程時，可改用 `ml/configs/training_smoke.json` 並另外指定新輸出目錄。
+使用已核對的輸入和 full-budget 設定，預設訓練六個模型並寫入新目錄。快速確認流程時，可改用 `ml/configs/training_smoke.json` 並另外指定新輸出目錄。兩種 IRT 預算均要求每折訓練資料涵蓋五關。
 
 ```powershell
-$models = @("per_level_mean", "logistic_regression", "random_forest", "xgboost_static", "xgboost_optimized")
+$models = @("per_level_mean", "logistic_regression", "random_forest", "xgboost_static", "xgboost_optimized", "per_level_irt")
 $t6Inputs = @("--input", "$run/features", "--folds", "$run/folds",
     "--config", "ml/configs/training_full.json")
-$out = "$run/models-five"
+$out = "$run/models-six"
 if (Test-Path -LiteralPath $out) {
     $out = "$out-" + [guid]::NewGuid().ToString("N")
 }
-adaptive-ml train @t6Inputs --purpose engineering --models @models --out "$out"
+adaptive-ml train @t6Inputs --purpose engineering --out "$out"
 if ($LASTEXITCODE -ne 0) { throw "Model training failed" }
 ```
 
@@ -339,6 +341,7 @@ foreach ($model in $models) {
     $foldCount = @(Get-ChildItem -LiteralPath $modelDir -Directory).Count
     $artifact = switch -Wildcard ($model) {
         "per_level_mean" { "parameters.json" }
+        "per_level_irt" { "parameters.json" }
         "xgboost_*" { "model.json" }
         default { "pipeline.joblib" }
     }
@@ -355,7 +358,7 @@ $report.integrity | Format-List
 $report.inputs | Format-List bank_version, feature_dataset_fingerprint, split_fingerprint, formal_research_eligible
 ```
 
-每模型應有 5 份 fold manifest、5 個 fold model、1,400 筆 OOF 預測，合計 25 個模型、7,000 筆預測。若只執行兩種 XGBoost，合計 10 個模型、2,800 筆預測。run 應為 completed、engineering、full，comparison_complete 和 test_only 均為 false。9 / 9 項 integrity 檢查應為 true，formal_research_eligible 為 false，題庫版本和兩個指紋應與 3.6 相符。完整報告可用 `Get-Content "$out/training_report.json" -Raw` 讀取。
+每模型應有 5 份 fold manifest、5 個 fold model、1,400 筆 OOF 預測，合計 30 個模型、8,400 筆預測。run 應為 completed、engineering、full，comparison_complete 和 test_only 均為 false。九項共用 integrity 檢查和 IRT 序列檢查均應為 true，formal_research_eligible 為 false，題庫版本和兩個指紋應與 3.6 相符。完整報告可用 `Get-Content "$out/training_report.json" -Raw` 讀取。
 
 #### Model-specific Verification
 
@@ -378,6 +381,11 @@ foreach ($model in @("xgboost_static", "xgboost_optimized")) {
             final_training_response_count, fallback_used, fallback_reason
     }
 }
+$report.folds.per_level_irt | ForEach-Object {
+    $_ | Format-List fold_id, reload_max_abs_probability_difference, theta_reload_max_abs_difference, se_reload_max_abs_difference
+    $_.training_diagnostics | Format-List estimated_b, optimizer_success, gradient_infinity_norm, b_local_sd, `
+        hessian_condition_number, cold_start_prediction_count, session_reset_count, warnings
+}
 ```
 
 | 模型 | 每折預期結果 |
@@ -387,18 +395,19 @@ foreach ($model in @("xgboost_static", "xgboost_optimized")) {
 | random_forest | 15 個特徵，每折 300 棵樹，五折 seed 依序為 42–46。 |
 | xgboost_static | 10 個特徵，每折以 89／23 位幼兒選輪，以 1,120 筆作答重訓，booster 輪數等於所選輪數。 |
 | xgboost_optimized | 15 個特徵，與 Static 同折的內切指紋相同，獨立選輪並使用同一組外折訓練作答。 |
+| per_level_irt | 五個有限難度，Optimizer 成功且梯度無窮範數 ≤1e-4。每折 280 筆預測，28 場重置及 28 筆首題預測。重載機率、θ 和 SE 的最大差均 ≤1e-12。 |
 
 這份合成資料的兩種 XGBoost 均應進行探索訓練，各折 `selected_rounds = best_iteration + 1`，兩種模型的最大重載機率差均應在 `1e-7` 以內。
 
 #### CLI Protection Tests
 
-沿用已完成的 `$out` 及同一組輸入，檢查模型可用性、輸出路徑及研究資料資格。
+沿用已完成的 `$out` 及同一組輸入，檢查未知模型、輸出路徑及研究資料資格。
 
 ```powershell
 $tag = [guid]::NewGuid().ToString("N")
-$blocked = "$run/not-implemented-$tag"
-adaptive-ml train @t6Inputs --purpose engineering --models per_level_irt --out "$blocked"
-if ($LASTEXITCODE -ne 2 -or (Test-Path -LiteralPath $blocked)) { throw "Availability guard failed" }
+$blocked = "$run/unknown-model-$tag"
+adaptive-ml train @t6Inputs --purpose engineering --models unknown_model --out "$blocked"
+if ($LASTEXITCODE -ne 2 -or (Test-Path -LiteralPath $blocked)) { throw "Unknown model guard failed" }
 $before = (Get-FileHash "$out/manifest.json").Hash
 adaptive-ml train @t6Inputs --purpose engineering --models @models --out "$out"
 if ($LASTEXITCODE -ne 2 -or (Get-FileHash "$out/manifest.json").Hash -ne $before) { throw "Overwrite guard failed" }
@@ -421,7 +430,7 @@ if ($LASTEXITCODE -ne 2 -or (Test-Path -LiteralPath $blocked)) { throw "Research
 | Question Bank Version | `prototype-0.4.2` |
 | Validation Policy | `m1-v2` |
 | Feature Schema | `m2-v1` |
-| Training Config Version | `t6-config-v3` |
+| Training Config Version | `t6-config-v4` |
 | Training Artifact Version | `t6-artifacts-v1` |
 | Per-level Mean Parameter Schema | `t6-per-level-mean-v1` |
 | Python Requirement | >=3.11 |

@@ -164,14 +164,16 @@ Per-level IRT 維持 p=c+(1-c)×sigmoid(theta-b_level)，c=1/n_options 依實際
 
 ### T6　同一批 held-out 幼兒的六種機率預測
 
+M3 與 T6 均為 Completed，T7–T10 為 Pending。
+
 | Checkpoint | 範圍 | 狀態 |
 |---|---|---|
-| A | 共用設定與資格政策、T4/T5 載入、輸入轉換、registry、runner、OOF、產物與 CLI | 已實作，待使用者確認 |
-| B | Per-level Mean、Logistic Regression、Random Forest，含各折前處理與重載驗證 | 已實作，合成工程驗收通過 |
-| C | Static／Optimized XGBoost，含共用的 inner 策略與原生模型格式 | 已實作，待使用者本機驗收 |
-| D | Per-level IRT，含校準、EAP、場內序列推論及 parity | Pending |
+| A | 共用設定與資格政策、T4/T5 載入、輸入轉換、registry、runner、OOF、產物與 CLI | Completed |
+| B | Per-level Mean、Logistic Regression、Random Forest，含各折前處理與重載驗證 | Completed |
+| C | Static／Optimized XGBoost，含共用的 inner 策略與原生模型格式 | Completed |
+| D | Per-level IRT，含校準、EAP、場內序列推論及 parity | Completed |
 
-`models/train.py` 透過 `load_splits` 一次核對和讀取 T4/T5，逐折為每個模型建立新狀態。Fit 取得該折訓練資料，Predict 只取得 held-out 答前特徵，runner 在預測完成後配對標籤與 OOF 鍵。Mean 透過 registry 投影至難度，LR／RF 沿用 `project_matrix` 的 15 欄。模型以各自的 codec 儲存與重載。完整產物與測試見 [T6 資料契約](DATA_SCHEMA.md#t6-訓練產物)及 [T6 本機驗收](../../ml/README.md#37-t6-model-training-acceptance)。
+`models/train.py` 透過 `load_splits` 一次核對和讀取 T4/T5，逐折為每個模型建立新狀態。Fit 取得該折訓練資料。Mean 透過 registry 投影至難度，LR／RF 沿用 `project_matrix` 的 15 欄。IRT 由 registry 投影完整資料列的候選題與場次欄位，再透過同場重播產生逐題預測。單題推論只取得候選題與答前歷史，重播在當題預測完成後才讀取標籤。模型以各自的 codec 儲存與重載。完整產物與測試見 [T6 資料契約](DATA_SCHEMA.md#t6-訓練產物)及 [T6 本機驗收](../../ml/README.md#37-t6-model-training-acceptance)。
 
 建議先固定超參數，降低約 140 個獨立幼兒單位上的選擇變異。若需 early stopping／調參，只在 outer train 內依 child_id 做相同 inner 分割；imputer/scaler 等僅以 inner train fit。確定參數／迭代數後用全 outer train 重訓。不可以 outer test 選 threshold、超參數、停止輪次或校準器。各模型的 OOF 成績用於團隊比較；選中模型的 OOF 成績仍受選模影響。
 
@@ -182,19 +184,19 @@ Per-level IRT 維持 p=c+(1-c)×sigmoid(theta-b_level)，c=1/n_options 依實際
 |T6.3 xgboost_models.py，optimized|加入 T4 五個答前歷史欄，原生處理 NaN。與 static 共用 seed、inner assignments、停止規則、預算及 outer folds，各自選輪。|核對相同 inner split 指紋，OOF 鍵與標籤對齊。以固定外折更動測試特徵及標籤，核對探索訓練、最終訓練及樹狀態。|
 |T6.4 sklearn_models.py，LR|固定 optimized 15 欄、逐折 median 補值與標準化，L2 Logistic（C=1、max_iter=1000）。|五折收斂，補值與標準化統計對照各折訓練資料重算，測試資料變動後參數一致。|
 |T6.5 sklearn_models.py，RF|固定 optimized 15 欄與逐折 median 補值，full 300 棵、smoke 12 棵，max_depth=4、min_samples_leaf=10、max_features=sqrt，使用 fold seed。|五折各 300 棵，重跑及重載機率一致，測試資料變動後各樹參數一致。|
-|T6.6 irt.py、cat/eap.py|依下節估五個 b，每場單獨用 EAP 更新；以 P(θ_EAP,b,n) 預測，與 TS 同式。|參數輸出五鍵、prior 與 prefix 測例、已知模擬方向及不收斂診斷；Python／TS parity。|
+|T6.6 irt.py|同一模組共用能力網格、校準與 EAP。每場單獨更新 EAP，將 θ 代入答對率公式。|五關參數、梯度有限差分、收斂與不確定性、同場歷史隔離、codec 重載與 Python／TS parity。|
 
-Per-level IRT 規劃於 Checkpoint D。指定模型的任一折失敗會中止整次執行，錯誤指出模型、折次及原因，暫存產物會清理。Checkpoint A 用測試替身驗證 OOF 機率範圍與 fit 隔離。Checkpoint B 以三模型 full-budget 工程執行驗證保存、重載、覆蓋及交叉模型對齊。Checkpoint C 另以兩模型、五模型及反轉執行順序的 full-budget 工程訓練驗證。
+指定模型的任一折失敗會中止整次執行，錯誤指出模型、折次及原因，暫存產物會清理。Checkpoint A 用測試替身驗證 OOF 機率範圍與 fit 隔離。Checkpoint B 以三模型 full-budget 工程執行驗證保存、重載、覆蓋及交叉模型對齊。Checkpoint C 另以兩模型、五模型及反轉執行順序的 full-budget 工程訓練驗證。Checkpoint D 增加 IRT-only、六模型、同配置重跑及六模型 smoke 驗收。 [開發紀錄](DEVELOPMENT_PROGRESS.md)
 
 #### Per-level IRT 校準
 
-鑑別度固定 1，c=1/n，p=c+(1−c) sigmoid(θ−b_level)。固定族群 θ prior 為 N(0,1) 定位並定尺度，不同選項數直接取版本題庫。建議使用帶弱常態懲罰的 marginal maximum likelihood。對每位 train 幼兒，把其正式作答的 Bernoulli log likelihood 在同一 θ 上相加，再以常態 prior 積分；不同幼兒的 log 邊際似然相加。每人僅十題，積分消去個人參數，只最佳化五個共享難度，避免逐人聯合估計的不穩定。
+鑑別度固定 1，c=1/n，p=c+(1−c) sigmoid(θ−b_level)。固定族群 θ prior 為 N(0,1) 定位並定尺度，每題選項數沿用已核對的 T4 資料。對每位 train 幼兒，把其正式作答的 Bernoulli log likelihood 在同一 θ 上相加，再以常態 prior 積分。不同幼兒的 log 邊際似然相加。實作用幼兒內的關卡、選項數和標籤計數加總相同的 log likelihood 項，跨合法場次仍以幼兒分組。
 
 以 −8..8、0.1 間隔的常態權重格點，logsumexp 做積分；對五個 b 使用獨立 N(0,3²) 弱懲罰，從零開始用 L-BFGS-B 最小化負 log marginal likelihood 加懲罰。不強制關卡單調。保存 objective、梯度、收斂與各關兩類數量。用 penalized Hessian 逆矩陣對角線平方根報局部近似 SD；矩陣不正定／病態時報 NA，必要時以幼兒為單位 bootstrap 重估。此 SD 與 θ 的 posterior SD 分欄報告。替代方案為無懲罰 MML 或完整 Bayesian posterior；前者極端比例易發散，後者增加計算及診斷負擔。
 
-缺整關表示該 b 無資料支持，正式 fold 停止並報原因，不以 mock／test 補參數；僅一類或稀少觀察時保留弱懲罰、標示 prior 敏感性，覆核收斂與不確定性再准正式交付。每關合併題目掩蓋題內差異，固定題序混入位置效應，小樣本下估計可能受 prior 影響。每一 outer fold 重新校準；完整 R1 的 b 僅於正式選定後匯出。
+缺整關時中止該折與整次發布。單關只有一類時記警示並繼續估計。整折只有一類時，工程訓練可在涵蓋全部關卡且收斂的條件下完成，研究訓練則拒絕。每關合併題目掩蓋題內差異，固定題序混入位置效應，小樣本下估計可能受 prior 影響。每一 outer fold 重新校準。完整 R1 的 b 待正式選定後匯出。
 
-EAP 在相同 161 點以 log prior 加 prefix log likelihood 正規化，回 posterior mean 和 SD；空歷史回 (0,1)。測試直接以同一組 b、n 和空／混合／全對／全錯 prefix 呼叫 `web/src/adaptive/irt.ts` 與 Python（可由 ML tests 啟動 Node），比較 θ 與 SE 絕對誤差 <1e−6，另比對 plug-in p。既有 web/tests/irt-reference.py 作第二參考。此處僅交付機率與能力推論。
+EAP 在相同 161 點以 log prior 加 prefix log likelihood 正規化，回 posterior mean 和 SD，空歷史回 (0,1)。ML 測試用 Node 直接執行 `web/src/adaptive/irt.ts`，使用 mock 與實際 fitted b，比較 θ、SE 及 plug-in p 的絕對誤差，容差為 1e−6、相對容差為 0。既有前端測試另保有 `web/tests/irt-reference.py`。
 
 ## Milestone 4 · Evaluation & Delivery
 

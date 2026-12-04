@@ -37,7 +37,7 @@ Round 1 的正式比較固定使用以 `child_id` 分組的五折 GroupKFold。�
 
 ## T6 Checkpoint 核准範圍
 
-Checkpoint A 核准共用訓練基礎設施。Checkpoint B 核准 Per-level Mean、Logistic Regression、Random Forest，預測幼兒首次回答候選題的答對機率。Checkpoint C 核准兩版 XGBoost。Checkpoint D 的 Per-level IRT 與 EAP 待核准。
+Checkpoint A 核准共用訓練基礎設施。Checkpoint B 核准 Per-level Mean、Logistic Regression、Random Forest，預測幼兒首次回答候選題的答對機率。Checkpoint C 核准兩版 XGBoost。Checkpoint D 核准 Per-level IRT 校準、場次內 EAP 和六模型訓練驗收。
 
 `9e417f2` 將平台 Baseline 改為免訓練的 Rule-based Predictor，原 XGBoost Baseline（`1f18222`）作為歷史參考。平台預測器獨立於六種正式比較模型。兩版研究用 XGBoost 以 m2-v1 與 T4 投影決定 10／15 欄順序。Checkpoint C 維持按幼兒分組的 inner validation、early stopping 與全 outer train 重訓規劃。
 
@@ -63,13 +63,21 @@ Checkpoint A 核准共用訓練基礎設施。Checkpoint B 核准 Per-level Mean
 - 其餘採 3.2.0 預設，包括 NaN 缺值標記、`gbtree`、`depthwise`、`max_bin=256`、`sampling_method=uniform`、`colsample_bylevel=1`、`colsample_bynode=1`、`num_parallel_tree=1`、`scale_pos_weight=1`、自動估計的 `base_score` 及無單調性或互動限制。 [XGBoost 3.2.0 參數參考](https://github.com/dmlc/xgboost/blob/v3.2.0/doc/parameter.rst)
 - 最終模型使用原生 JSON，輸出未修改精度的正類機率。重載逐折比對 `atol=1e-7, rtol=0`，三個 B 模型仍使用 `atol=1e-12, rtol=0`。
 
+### Checkpoint D 模型政策
+
+- 每個外折獨立估 L1–L5 的共享難度。鑑別度 1，猜測下限為各題實際選項數的倒數。以 N(0,1) 定義能力尺度，在 `[-8, 8]` 上使用間距 0.1 的 161 點，離散權重總和為 1。同幼兒的條件 log likelihood 合併後再用 logsumexp 積分。使用 float64、`log_expit` 及 `logaddexp` 保留極端機率的 log likelihood。
+- 難度採獨立 N(0,3²) 先驗。最佳化目標是各幼兒負邊際 log likelihood 的總和加 `Σ b²/18`。解析梯度按幼兒後驗權重加總各題導數，再加 `b/9`。答對項導數使用 log-space 的 `−(1−c)σ(z)σ(−z)/p`，答錯項為 `σ(z)`，其中 `z=θ−b`。
+- Full 和 smoke 都以零向量為初始值，使用 SciPy 無有限 bounds 的 L-BFGS-B。固定 `maxiter=500`、`ftol=1e-12`、`gtol=1e-6`，其餘採 SciPy 預設。接受條件包含成功狀態、有限值、目標無數值惡化，以及最終梯度無窮範數 ≤1e-4。缺整關或校準失敗時中止發布。非遞增順序、單類關卡照實記錄。整折只有一類時，工程訓練記弱識別警示，正式研究拒絕。 [SciPy L-BFGS-B](https://docs.scipy.org/doc/scipy-1.15.3/reference/optimize.minimize-lbfgsb.html)
+- 在解附近以步長 1e-4 對解析梯度做中央差分並對稱化 Hessian。矩陣有限、正定且條件數 ≤1e10 時，以線性方程求逆矩陣對角線，再開根號為 `b_local_sd`。不可靠時保留診斷及警示，`b_local_sd` 為 null。這是懲罰目標的局部高斯近似。能力 SE 則是給定固定 b 的後驗 SD，預測評估的不確定性留待 T7。
+- 場次第一題的 θ=0、SE=1。後續用同場嚴格答前歷史在相同網格更新後驗，將 EAP θ 代入候選題的反應公式。每題在新增作答前輸出預測與答前能力。測試資料只更新場次內能力。Python 與 TypeScript 共用相同的先驗和機率語意，Python 對後驗採 logsumexp 正規化。
+
 ## 分工及與 SPEC 的差異
 
 |原文件或既有系統|本次採用的範圍|
 |---|---|
 |SPEC §5.3 描述 Admin SDK 匯出|後端負責交付本機 JSON；ML 從本機讀取開始。資料庫管理、Firebase 部署與匯出作業由其他人負責。|
 |SPEC §5.5 與附錄仍列 Round 1 排法 TBD／試玩|本次依現行題庫及預先產生的 140 份 plans 規劃。舊版曝光結果屬歷史開發驗收。|
-|SPEC §6 預設 IRT 為主要方法，列三種難度模型及無猜測對照|比較表中六種模型；IRT 僅做五個 per-level b，排除 per-item、LLTM、hierarchical 及額外 Rasch 對照。選模兼顧 Round 1 評估與部署需求。|
+|SPEC §6 的六模型比較與固定猜測 IRT|正式 IRT 使用五個 per-level b。選模兼顧 Round 1 評估與部署需求。|
 |SPEC FR-9 描述 IRT 驅動的前端選題|現況使用 mock IRT。ML 負責序列化與候選題機率介面；適性選題策略與前端整合由其他組員負責。|
 |SPEC §7.2–7.3 包含獨立測驗與效度／效率比較|無獨立參考測驗。此次交付以 Round 1 預測評估為主；Round 2 正式分析待施測設計確認後另定。|
 

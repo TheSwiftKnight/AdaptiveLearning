@@ -45,7 +45,7 @@ def test_train_help_and_required_args(capsys):
     ("features", "Unknown T4 source kind"),
     ("folds", "fingerprint"),
     ("unknown", "Unknown model ID"),
-    ("unimplemented", "not implemented: per_level_irt"),
+    ("duplicate", "Duplicate model ID"),
     ("test-only", "Unknown model ID"),
     ("existing", "already exists"),
     ("nested-features", "outside the feature and fold directories"),
@@ -67,9 +67,9 @@ def test_public_validation(tmp_path, training_inputs, case, message, capsys):
         folds = copytree(folds, tmp_path / "bad-folds")
         path = folds / "split_report.json"
         path.write_text(json.dumps({**read_json(path), "fingerprints": {}}))
-    if case in {"unknown", "unimplemented", "test-only"}:
-        model = {"unknown": "invalid", "unimplemented": "per_level_irt", "test-only": "test_static"}[case]
-        extra = ["--models", model]
+    if case in {"unknown", "duplicate", "test-only"}:
+        models = {"unknown": ["invalid"], "duplicate": ["per_level_irt"] * 2, "test-only": ["test_static"]}[case]
+        extra = ["--models", *models]
     if case == "existing":
         out.mkdir()
         (out / "keep").write_text("original")
@@ -107,13 +107,20 @@ def test_success_only_via_injection(tmp_path, training_inputs, test_config, caps
 
 
 @pytest.mark.parametrize("purpose,message", [
-    ("engineering", "not implemented: per_level_irt"),
+    ("engineering", None),
     ("research", "eligible current real data"),
 ])
 def test_default_model_list_is_never_silently_reduced(tmp_path, training_inputs, capsys, purpose, message):
     out = tmp_path / "out"
     args = argv(training_inputs, out)
     args[args.index("--purpose") + 1] = purpose
+    if message is None:
+        assert cli.main(argv(training_inputs, out, SMOKE)) == 0
+        report = read_json(out / "training_report.json")
+        assert len(report["run"]["completed_models"]) == 6
+        assert all(report["integrity"].values())
+        assert all(model["oof_count"] == 50 for model in report["models"].values())
+        return
     with pytest.raises(SystemExit) as stopped:
         cli.main(args)
     assert stopped.value.code == 2 and message in capsys.readouterr().err

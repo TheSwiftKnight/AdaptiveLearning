@@ -320,12 +320,12 @@ train_records, test_records, train_children, test_children = split.get_fold(0)
 
 | 路徑 | `t6-artifacts-v1` 契約 |
 |---|---|
-| `training_config.json` | 解析後的 `t6-config-v3`，含 purpose、已選模型的固定排序、budget、master seed、seed policy、共用政策、五模型固定設定及重載容差對照。 |
+| `training_config.json` | 解析後的 `t6-config-v4`，含 purpose、已選模型的固定排序、budget、master seed、seed policy、共用政策、六模型固定設定及重載容差對照。 |
 | `training_report.json` | `run` 保存用途、預算、請求和完成模型、折數、完成狀態、config 指紋及比較資格。 `inputs` 保存來源、資料資格、場數、T4/T5 身分及原檔雜湊。 `environment` 保存實測 Python、套件、OS、CPU、Git revision 及 thread 環境變數。 `models` 保存欄位、設定、警示、路徑及筆數。 `folds` 保存各折計數、標籤分布、seed、耗時及 fit 診斷。 `integrity` 保存 OOF、隔離、跨模型對齊及重載檢查。 |
 | `manifest.json` | 記錄 `test_only`、資料集與 split 指紋、設定指紋、各模型逐折 identity、各 OOF 語意指紋、run 語意指紋和產物 SHA-256。 |
 | `<model_id>/fold_<fold_id>/fold_manifest.json` | 保存 schema version、模型和折 ID、資料集和 split 綁定、訓練 identity、輸入契約及 feature set、固定欄序和欄數、seed、train/test 幼兒與作答數、設定、實作版本及所需套件版本、codec 格式、run-relative 路徑、模型原檔 SHA-256 及診斷。結構化輸入可使用 `null` 欄序與欄數。 |
-| `<model_id>/fold_<fold_id>/<model-artifact>` | Mean 保存 `parameters.json`（`per-level-mean-json-v1`），LR／RF 保存完整 `pipeline.joblib`（`sklearn-pipeline-joblib-v1`），兩版 XGBoost 保存最終重訓的原生 `model.json`（`xgboost-json-v1`）。Checkpoint A 注入測試使用 `test_model.json`（`test-probability-json-v1`）。 |
-| `<model_id>/oof_predictions.jsonl` | 每個 model 各一份，逐題保存 `model_id`、`fold_id`、`session_id`、`seq_num`、`child_id`、`y_true`、`p_predicted`。 |
+| `<model_id>/fold_<fold_id>/<model-artifact>` | Mean 保存 `parameters.json`（`per-level-mean-json-v1`），LR／RF 保存完整 `pipeline.joblib`（`sklearn-pipeline-joblib-v1`），兩版 XGBoost 保存最終重訓的原生 `model.json`（`xgboost-json-v1`）。IRT 保存 `parameters.json`（`per-level-irt-json-v1`）。Checkpoint A 注入測試使用 `test_model.json`（`test-probability-json-v1`）。 |
+| `<model_id>/oof_predictions.jsonl` | 每個 model 各一份，逐題保存 `model_id`、`fold_id`、`session_id`、`seq_num`、`child_id`、`y_true`、`p_predicted`。IRT 在同列的 `diagnostics` 物件中保存 `theta_before` 和 `se_before`。 |
 
 OOF 例（測試替身）如下。
 
@@ -333,13 +333,15 @@ OOF 例（測試替身）如下。
 {"model_id":"test_static","fold_id":0,"session_id":"example-session","seq_num":4,"child_id":"EXMPLE","y_true":1,"p_predicted":0.72}
 ```
 
-Run-level 鍵為 `(model_id, session_id, seq_num)`。每個請求模型的 `(session_id, seq_num)` 必須完整匹配 T5 的 test assignment，並與 T4 的 child、標籤一致。T7 可用這組鍵連接題型、關卡及其他 T4 欄位。`y_true` 為整數 0 或 1，`p_predicted` 為有限數字且可等於 0 或 1。未來模型可在 `diagnostics` 物件提供明確定義的欄位，例如作答前的 `theta_before` 與 `se_before`。報告保存彙總人數，逐筆 OOF 留在受控資料目錄。
+Run-level 鍵為 `(model_id, session_id, seq_num)`。每個請求模型的 `(session_id, seq_num)` 必須完整匹配 T5 的 test assignment，並與 T4 的 child、標籤一致。T7 可用這組鍵連接題型、關卡及其他 T4 欄位。`y_true` 為整數 0 或 1，`p_predicted` 為有限數字且可等於 0 或 1。IRT 的答前能力為有限數字，SE 非負，每場首題為 (0,1)。跨模型對齊沿用共同鍵、fold、child 和標籤。報告保存彙總人數，逐筆 OOF 留在受控資料目錄。
 
 T6 報告的 `input_artifact_raw_sha256` 保留本次載入的 T4 三檔及 T5 三檔原始 SHA-256。`t5_build_time_feature_raw_sha256` 保留 T5 建立當時的 T4 三檔 SHA-256。透過語意驗證的換行或列序變更可讓這兩組 T4 雜湊不同。
 
 Mean 的參數文件 `t6-per-level-mean-v1` 保存「1」至「5」各關的筆數、答對數、機率、全域後備機率、缺關清單及平滑政策。訓練診斷另記各關答錯數及套用平滑的關卡。LR／RF 逐折保存欄名、類別計數、補值統計、整欄缺失名稱、實際參數及警示。LR 另記 scaler 的 mean、scale、迭代數與收斂狀態。RF 另記樹數、fold seed 及深度摘要。診斷以字串 `"NaN"` 記錄 imputer 使用的缺值標記。
 
 XGBoost 的 `training_diagnostics` 保存內切幼兒與作答數、兩側標籤計數、`inner_split_fingerprint` 與涵蓋檢查、驗證輪數上限、patience、最佳輪次、log loss、實際探索輪數、是否提早停止、固定輪數原因、所選輪數及完整重訓的幼兒數、作答數與 booster 輪數。跳過探索時，最佳輪次及 log loss 為 `null`，探索輪數為 0。外折計數、欄序、模型與折識別及套件版號沿用既有欄位。報告每折另記 `reload_verified`、`reload_max_abs_probability_difference` 與 `reload_absolute_tolerance`。
+
+IRT 讀取已驗證的 Round 1 T4 列，按幼兒分組做校準，按同場的數字題序重播。候選題使用場次身分、題序、正式難度 1–5 和該題選項數 3、6 或 9。歷史另外包含先前作答的布林標籤。參數 schema `t6-per-level-irt-v1` 保存模型 ID、五個關卡字串鍵及有限 b、固定 profile、解析後設定指紋與 `fit_diagnostics_ref`。同折 manifest 的 `training_diagnostics` 保存各關類別計數、目標分解、收斂、最終梯度、難度順序、Hessian 與 `b_local_sd`、警示、重播及場次重置計數。重載驗證重做整折重播，報告另記 `theta_reload_max_abs_difference` 與 `se_reload_max_abs_difference`。同樣使用 `atol=1e-12, rtol=0`。含 IRT 的 run 另有 `irt_sequential_integrity`。既有 `comparison_complete` 只在研究用途完成時為 true。
 
 ```python
 from adaptive_ml.models.artifacts import load_fold_model

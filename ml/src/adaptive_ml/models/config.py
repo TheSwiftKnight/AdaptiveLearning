@@ -6,11 +6,12 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ..data.ingest import canonical, fingerprint
+from .irt import MODEL_ID as IRT_MODEL_ID, PROFILE as IRT_PROFILE
 from .registry import REGISTRY, model_specs
 from .xgboost_models import MODEL_FEATURE_SETS, approved_settings
 
 
-CONFIG_VERSION = "t6-config-v3"
+CONFIG_VERSION = "t6-config-v4"
 SEED_POLICY = "master_plus_fold_uint32"
 UINT32 = 2**32
 POLICIES = MappingProxyType({
@@ -81,6 +82,7 @@ class TrainingConfig:
             "model_settings": {
                 **baseline_settings(self.budget),
                 **{model_id: approved_settings(self.budget) for model_id in MODEL_FEATURE_SETS},
+                IRT_MODEL_ID: dict(IRT_PROFILE),
             },
             "reload_atol": dict(RELOAD_ATOL),
         }
@@ -116,7 +118,7 @@ def load_training_config(path, *, purpose, models=None, _test_registry=None):
     document = json.loads(Path(path).read_bytes(), object_pairs_hook=_unique_object)
     keys = {"schema_version", "budget", "master_seed", "seed_policy", "models", "policies",
             "model_settings", "reload_atol"}
-    if type(document) is dict and document.get("schema_version") in ("t6-config-v1", "t6-config-v2"):
+    if type(document) is dict and document.get("schema_version") in ("t6-config-v1", "t6-config-v2", "t6-config-v3"):
         raise ValueError(
             f"Legacy training configuration schema {document['schema_version']}; "
             f"use a checked-in {CONFIG_VERSION} profile"

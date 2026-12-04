@@ -19,7 +19,7 @@ Git、兩份 fixture、題庫和 plans 已對照 TS types、結果畫面與上�
 |[x]|T3 validation／cleaning|版本化回接、整場隔離、原值保留與品質報告已驗收|T1，T2 用於多場驗收|
 |[x]|T4 features|m2-v1、共用 prefix builder、產物對帳及 current-version guard 已驗收|T3|
 |[x]|T5 folds|共用 GroupKFold、CLI 與工程驗收已完成|T4|
-|[ ]|T6 六模型（In Progress）|A 共用訓練框架已完成。B 三種基準模型已完成工程與本機驗收。C 兩種 XGBoost 已實作並通過工程驗收，本機驗收待使用者確認。D（Per-level IRT）為 Pending。|T4、T5 共用 outer folds|
+|[x]|T6 六模型（Completed）|Checkpoint A–D 已完成，T6 最終工程及本機驗收均通過。|T4、T5 共用 outer folds|
 |[ ]|T7 evaluation|舊 metrics 及 calibration CSV 可參考，缺對齊 OOF、CI、圖與 cold-start|T6|
 |[ ]|T8 export|舊 booster 可存檔，缺選模紀錄、全量 refit 及 bundle|T6、T7|
 |[ ]|T9 inference|mock IRT 可預測，缺統一本機模型載入與機率介面|T4、T8|
@@ -32,13 +32,13 @@ Git、兩份 fixture、題庫和 plans 已對照 TS types、結果畫面與上�
 - [x] T6.3 Optimized XGBoost。使用 15 欄 T4 投影，與 Static 共用內切幼兒分派並獨立選輪與重訓。
 - [x] T6.4 Logistic Regression。各折訓練集補值、標準化、模型重載與五折收斂已驗收。
 - [x] T6.5 Random Forest。各折訓練集補值、固定樹數與 seed、模型重載已驗收。
-- [ ] T6.6 Per-level IRT。有 TS EAP 與 Python 測試參考；尚缺五關校準、估計不確定性與訓練版 parity。
+- [x] T6.6 Per-level IRT。五關校準、Hessian 局部 SD、同場答前 EAP、重載與實際 TS parity。
 
 ### Milestone 清單
 
 - [x] M1 · Data Infrastructure。T1/T2/T3 已用 fixture、synthetic、各種 export 結構及異常測例驗收。
 - [ ] M2 · Training Preparation。依賴 M1；通過 prefix leakage tests 與共用 folds 檢核。
-- [ ] M3 · Model Implementation。依賴 M2；六模型在同一 smoke run 上輸出完整 held-out 機率，含 IRT parity。
+- [x] M3 · Model Implementation（Completed）。依賴 M2；六模型在同一 smoke run 上輸出完整 held-out 機率，含 IRT parity。
 - [ ] M4 · Evaluation & Delivery。依賴 M3；完成比較、校準、cold-start、匯出重載與機率介面。
 - [ ] M5 · Pipeline Integration。依賴 M1–4；四種模式、分段 CLI、reproducibility、文件與 E2E tests 通過。
 
@@ -393,3 +393,32 @@ scale   10.123468,1.476298,2.528117,2.872281,.463873,.337674,.328683,1,.223391,.
 - XGBoost fallback 次數為 0，模型重載後的最大絕對機率差為 0.0。CLI 保護測試及 Git diff review 均通過。
 
 **Checkpoint D Readiness — GO**。Checkpoint D 須經使用者授權後才可開始實作。
+
+## M3 · T6 Checkpoint D
+
+2026-12-05 在 `feat/ml-model-training` 的起始 HEAD `b3ada69024a0caee8b6a173fcbdc398e2027e5dc` 完成 Per-level IRT。Checkpoint D、T6 Model Training 與 M3 均為 **Completed**。T6 Final Engineering Acceptance 與 T6 Final Local Acceptance 均為 **PASS**。Checkpoint A 個別人工項目的證據狀態沿用原紀錄。
+
+### Checkpoint D Codex Engineering Acceptance — PASS
+
+- 沿用 T4、T5 和 `t6-artifacts-v1`。在 `models/irt.py` 共用訓練及 EAP 數值網格，registry 新增資料列投影和序列重播。沿用 OOF 的 `diagnostics` 物件。設定為 `t6-config-v4`，參數格式為 `t6-per-level-irt-v1`，SciPy 新增為直接依賴。 [研究規格](RESEARCH_DECISIONS.md#checkpoint-d-模型政策) · [T6 產物契約](DATA_SCHEMA.md#t6-訓練產物)
+- Windows、Python 3.13.2、NumPy 2.1.3、SciPy 1.15.3、scikit-learn 1.8.0、joblib 1.5.3、XGBoost 3.2.0。Editable install、`pip check`、import 及 SciPy 數值 optimizer 驗證通過。ML 完整 suite **465 passed、0 failed、0 skipped，73.25 秒**，比 421 項基準多 44 項。中央差分梯度最大絕對差 9.00e-11，容差 1e-8。
+- 既有資料與歷史 `models-five` 拒絕存取。以公開 CLI 在暫存目錄重建 seed 42 資料，重現 140 人、140 場、1,400 筆及 791 對／609 錯，七組語意指紋完全一致。各關筆數 336、196、336、196、336。歷史 OOF 未能直接讀取，另以 Checkpoint C 的 Git 原始碼在同一環境重跑五模型，7,000 筆 OOF 的鍵、fold、child 與真值相同，機率最大差 0。五模型的有效設定、欄序、訓練診斷及重載容差亦一致。
+- IRT-only 有五個可重載模型和 1,400 筆 OOF。每折用 112 位幼兒及 1,120 答校準，預測 280 答。五折全部收斂、難度嚴格遞增、Hessian 正定且沒有警示。最大梯度無窮範數 1.55e-5。140 場各重置一次，140 筆首題的 θ=0、SE=1。Held-out 第三題標籤變更只影響同場後續預測，折 manifest 的校準與參數完全一致。
+- 六模型 full-budget 和 smoke 均產出 30 個折模型、8,400 筆 OOF。九項共用檢查、IRT 序列完整性及 XGBoost 內切對齊均通過。預設與明列六模型的 run 語意指紋相同。工程報告為 `completed` 且 `test_only`、`formal_research_eligible`、`comparison_complete` 均為 false。公開 CLI 的八項保護驗收均回傳 2，並保護既有輸出。
+- IRT-only 重跑的 b、`b_local_sd`、校準診斷、θ、SE、p、模型及 run 指紋一致。和六模型執行的 IRT 數值及 OOF 指紋亦一致，模型與 run 指紋依設計反映不同的模型集合。IRT-only run 指紋為 `d2024bdc4dc046f67b9300b5c7e21d2be384b43e0e5a5e7f2a2329b4332a838b`，六模型 run 為 `2a9f79e148cb9a1051c3bc71cbd0ca51dabc40e640e0e7fa62a9969ef22a2c04`。
+- Node 22.22.2 直接呼叫 `web/src/adaptive/irt.ts`，使用 mock 與五組 full-budget fitted b。空歷史、1／3／10 題及混合、全對、全錯情境共 540 組，θ、SE、p 最大絕對差依序為 2.00e-15、5.55e-16、3.89e-16。工作樹的既有 Node 環境未解析到 Firebase。以暫存前端副本、lockfile 離線安裝及 Python launcher 執行後，前端回歸 **15 passed、0 failed、0 skipped**。
+- 本次驗收的暫存資料、模型、虛擬環境與前端副本均已清除。原有資料與產物保留。
+
+### Checkpoint D Local Manual Acceptance — PASS
+
+使用者在本機完成以下驗收。
+
+- ML 回歸測試 465 passed。SciPy 安裝、套件版本核對與 `pip check` 均通過。
+- 六模型 full-budget 工程訓練通過。6 / 6 種模型各完成 5 個 outer folds，共 30 個最終折模型。每模型 1,400 筆 OOF 預測，合計 8,400 筆。
+- 輸入語意指紋 7 / 7 一致，完整性檢查 10 / 10 通過，包含 `irt_sequential_integrity`。本機六模型 configuration fingerprint 為 `0e955f890ab6c5f668bbee8fb16ba24d3b2b2dd4f6ac8ce0b597aedd19efb94e`。
+- IRT 難度估計五折皆收斂，各折難度均嚴格遞增，梯度無窮範數均符合 1e-4 門檻。五折 Hessian 均正定且條件數符合門檻，25 個 `b_local_sd` 全數產生。難度參數、optimizer 與 Hessian 診斷均與 Codex 工程驗收在已報告精度下一致。
+- IRT 序列預測通過。140 / 140 場冷啟動均為 θ=0、SE=1。模型重載後預測機率的最大差異為 0.0，IRT 的 θ 與 SE 最大差異也各為 0.0。
+- 歷史五模型 OOF 回歸比對、CLI 保護測試與 Git diff review 均通過。
+- 本次使用合成資料進行工程驗收，報告為 `purpose=engineering`、`status=completed`、`comparison_complete=false`、`formal_research_eligible=false`、`test_only=false`。
+
+**T7 Readiness — GO**。T7 維持 Pending，須完成 Checkpoint D 的 Git commit 與 branch integration，並取得使用者另行授權後才可開始實作。

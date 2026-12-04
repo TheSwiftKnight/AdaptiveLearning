@@ -1,5 +1,5 @@
 {
-  "schema_version": "t6-config-v3",
+  "schema_version": "t6-config-v4",
   "budget": "full",
   "master_seed": 42,
   "seed_policy": "master_plus_fold_uint32",
@@ -102,6 +102,27 @@
       "max_rounds": 500,
       "early_stopping_patience": 30,
       "fallback_rounds": 100
+    },
+    "per_level_irt": {
+      "discrimination": 1.0,
+      "guessing_policy": "reciprocal_n_options",
+      "ability_prior_mean": 0.0,
+      "ability_prior_sd": 1.0,
+      "difficulty_prior_mean": 0.0,
+      "difficulty_prior_sd": 3.0,
+      "theta_min": -8.0,
+      "theta_max": 8.0,
+      "theta_step": 0.1,
+      "theta_grid_size": 161,
+      "optimizer": "L-BFGS-B",
+      "optimizer_maxiter": 500,
+      "optimizer_ftol": 1e-12,
+      "optimizer_gtol": 1e-06,
+      "gradient_acceptance_atol": 0.0001,
+      "hessian_step": 0.0001,
+      "hessian_condition_limit": 10000000000.0,
+      "prediction_policy": "eap_plugin",
+      "history_policy": "sequential_predict_then_observe"
     }
   },
   "reload_atol": {

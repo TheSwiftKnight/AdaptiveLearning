@@ -5,6 +5,7 @@ import platform
 import subprocess
 from copy import deepcopy
 from importlib.metadata import version
+from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -20,6 +21,7 @@ from .artifacts import (ARTIFACT_VERSION, artifact_path, input_contract, load_fo
                         training_identity_fields, write_json, write_jsonl)
 from .config import validate_config, validate_eligibility
 from .inputs import TrainingInputs, probabilities, probability, project_matrix, target_value, targets
+from .irt import MODEL_ID as IRT_MODEL_ID
 from .registry import model_specs, package_versions
 from .xgboost_models import MODEL_FEATURE_SETS
 
@@ -57,11 +59,15 @@ def validate_oof(predictions, split):
                 probability(row["p_predicted"])
             except ValueError as error:
                 raise ValueError(f"{model_id}: {error}") from error
+            if model_id == IRT_MODEL_ID:
+                _validate_ability(row)
         if seen != expected.keys():
             raise ValueError(f"{model_id}: missing OOF responses")
 
 
 def _project(spec, records):
+    if spec.record_projection is not None:
+        return spec.record_projection(records)
     if spec.feature_set is not None:
         return project_matrix(records, spec.feature_set)
     if spec.structured_projection is None:
@@ -70,7 +76,21 @@ def _project(spec, records):
 
 
 def _predict_fold(model, spec, records):
-    return probabilities(model.predict(_project(spec, records)), len(records))
+    if spec.sequential_replay is not None:
+        predictions, replay_diagnostics = spec.sequential_replay(model, records)
+        values, diagnostics = zip(*predictions, strict=True)
+        return probabilities(values, len(records)), diagnostics, replay_diagnostics
+    return probabilities(model.predict(_project(spec, records)), len(records)), None, {}
+
+
+def _validate_ability(row):
+    diagnostics = row.get("diagnostics", {})
+    if diagnostics.keys() != {"theta_before", "se_before"} or any(
+        type(value) not in (int, float) or not isfinite(value) for value in diagnostics.values()
+    ) or diagnostics["se_before"] < 0:
+        raise ValueError(f"{IRT_MODEL_ID}: invalid OOF ability diagnostics")
+    if row["seq_num"] == 1 and diagnostics != {"theta_before": 0.0, "se_before": 1.0}:
+        raise ValueError(f"{IRT_MODEL_ID}: invalid OOF cold-start ability")
 
 
 def _environment(packages):
@@ -110,13 +130,17 @@ def _fit_fold(stage, spec, partition, identity):
     fit_warnings = diagnostics.get("warnings", [])
     if type(fit_warnings) is not list or any(type(warning) is not str for warning in fit_warnings):
         raise ValueError("Model fit warnings must be a list of strings")
-    values = _predict_fold(model, spec, test_rows)
+    values, ability, replay_diagnostics = _predict_fold(model, spec, test_rows)
+    diagnostics.update(replay_diagnostics)
     rows = [
         {"model_id": spec.model_id, "fold_id": identity["fold_id"],
          "session_id": row["session_id"], "seq_num": row["seq_num"], "child_id": row["child_id"],
          "y_true": target_value(row), "p_predicted": value}
         for row, value in zip(test_rows, values, strict=True)
     ]
+    if ability is not None:
+        for row, estimate in zip(rows, ability, strict=True):
+            row["diagnostics"] = estimate
     fold_path = f"{spec.model_id}/fold_{identity['fold_id']}"
     if Path(spec.codec.filename).name != spec.codec.filename or spec.codec.filename == "fold_manifest.json":
         raise ValueError("Invalid codec filename")
@@ -210,16 +234,29 @@ def _execute(stage, split, config, specs, packages, test_registry):
                 restored = load_fold_model(stage, model_id, fold_id, expected_dataset=dataset_id,
                                            expected_split=split_id, _test_registry=test_registry)
                 records = split.get_fold(fold_id).test_records
-                actual = _predict_fold(restored, specs[model_id], records)
-                expected = [row["p_predicted"] for row in predictions[model_id][offset:offset + len(records)]]
+                actual, ability, replay_diagnostics = _predict_fold(restored, specs[model_id], records)
+                expected = predictions[model_id][offset:offset + len(records)]
                 tolerances = config_doc["reload_atol"]
                 atol = tolerances.get(model_id, tolerances["default"])
-                difference = float(np.max(np.abs(np.asarray(actual) - expected)))
+                difference = float(np.max(np.abs(np.asarray(actual) - [row["p_predicted"] for row in expected])))
                 if difference > atol:
                     raise ValueError(f"Reloaded model predictions differ from saved OOF (max difference {difference}, "
                                      f"tolerance {atol})")
                 report.update(reload_verified=True, reload_max_abs_probability_difference=difference,
                               reload_absolute_tolerance=atol)
+                if ability is not None:
+                    for row, estimate in zip(expected, ability, strict=True):
+                        _validate_ability({**row, "diagnostics": estimate})
+                    if any(report["training_diagnostics"][key] != value for key, value in replay_diagnostics.items()):
+                        raise ValueError("Reloaded model sequential diagnostics differ")
+                    for field in ("theta", "se"):
+                        key = f"{field}_before"
+                        difference = max(abs(estimate[key] - row["diagnostics"][key])
+                                         for estimate, row in zip(ability, expected, strict=True))
+                        if not difference <= atol:
+                            raise ValueError(f"Reloaded model {field} differs from saved OOF (max difference "
+                                             f"{difference}, tolerance {atol})")
+                        report[f"{field}_reload_max_abs_difference"] = difference
                 offset += len(records)
             except Exception as error:
                 raise ValueError(f"{model_id} fold {fold_id} reload: {error}") from error
@@ -253,6 +290,12 @@ def _execute(stage, split, config, specs, packages, test_registry):
             "cross_model_alignment", "valid_probabilities", "train_test_isolation", "model_reload_verification",
         ), True),
     }
+    if IRT_MODEL_ID in fold_reports:
+        report["integrity"]["irt_sequential_integrity"] = all(
+            item["training_diagnostics"]["history_boundary_integrity"]
+            and item["training_diagnostics"]["predict_before_observe_integrity"]
+            for item in fold_reports[IRT_MODEL_ID]
+        )
     write_json(stage / "training_report.json", report)
     hashes["training_report.json"] = raw_sha256(stage / "training_report.json")
     write_json(stage / "manifest.json", manifest)

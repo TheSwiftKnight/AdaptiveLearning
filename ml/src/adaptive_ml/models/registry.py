@@ -9,12 +9,11 @@ from types import MappingProxyType
 from typing import Protocol
 
 from .inputs import TrainingInputs
-from . import mean, sklearn_models, xgboost_models
+from . import irt, mean, sklearn_models, xgboost_models
 
 
 class FoldModel(Protocol):
     def fit(self, inputs: TrainingInputs) -> dict: ...
-    def predict(self, inputs): ...
 
 
 @dataclass(frozen=True)
@@ -37,6 +36,8 @@ class ModelSpec:
     implementation_version: str | None = None
     structured_projection: Callable[[tuple[dict, ...]], object] | None = None
     identity_diagnostics: tuple[str, ...] = ()
+    record_projection: Callable[[tuple[dict, ...]], object] | None = None
+    sequential_replay: Callable[[FoldModel, tuple[dict, ...]], tuple[list, dict]] | None = None
 
     @property
     def implemented(self):
@@ -69,7 +70,12 @@ REGISTRY = MappingProxyType({spec.model_id: spec for spec in (
     _sklearn_spec("logistic_regression"),
     _sklearn_spec("random_forest"),
     *(_xgboost_spec(*entry) for entry in xgboost_models.MODEL_FEATURE_SETS.items()),
-    ModelSpec("per_level_irt", "difficulty_n_options_response_history"),
+    ModelSpec(irt.MODEL_ID, "difficulty_n_options_response_history", factory=irt.make_model,
+              codec=ModelCodec("per-level-irt-json-v1", "parameters.json", irt.save_model,
+                               irt.load_model, irt.validate_loaded_model),
+              dependencies=("scipy",), implementation_version="t6-irt-v1",
+              identity_diagnostics=irt.IDENTITY_DIAGNOSTICS, record_projection=irt.project_candidates,
+              sequential_replay=irt.replay),
 )})
 
 

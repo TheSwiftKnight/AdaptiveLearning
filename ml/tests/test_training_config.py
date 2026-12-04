@@ -8,6 +8,7 @@ from adaptive_ml.data.split import load_splits
 from adaptive_ml.models.config import (CONFIG_VERSION, SEED_POLICY, TrainingConfig,
                                        load_training_config, validate_eligibility)
 from adaptive_ml.models.registry import REGISTRY
+from adaptive_ml.models.irt import PROFILE
 from adaptive_ml.models.train import run_training
 from conftest import ROOT
 from training_support import MODEL_IDS, REGISTRY as TEST_REGISTRY, pipeline, training_inputs
@@ -25,6 +26,8 @@ def test_checked_in_configs_and_stable_fingerprint(tmp_path):
     assert full.models == smoke.models == tuple(sorted(REGISTRY))
     assert full.document()["schema_version"] == CONFIG_VERSION
     assert full.document()["seed_policy"] == SEED_POLICY
+    assert full.document()["model_settings"]["per_level_irt"] == smoke.document()["model_settings"]["per_level_irt"] == PROFILE
+    assert full.document()["reload_atol"]["default"] == 1e-12
     copied = tmp_path / "other-name.json"
     doc = json.loads(FULL.read_bytes())
     doc["models"].reverse()
@@ -91,18 +94,19 @@ def test_unapproved_model_settings(tmp_path, model, section, key, value):
         load_training_config(path, purpose="research")
 
 
-@pytest.mark.parametrize("legacy", ["t6-config-v1", "t6-config-v2"])
+@pytest.mark.parametrize("legacy", ["t6-config-v1", "t6-config-v2", "t6-config-v3"])
 def test_legacy_config_has_explicit_migration_error(tmp_path, legacy):
     document = json.loads(FULL.read_bytes())
     document["schema_version"] = legacy
+    del document["model_settings"]["per_level_irt"]
     if legacy == "t6-config-v1":
         del document["model_settings"], document["reload_atol"]
-    else:
+    elif legacy == "t6-config-v2":
         document["reload_atol"] = 1e-12
         del document["model_settings"]["xgboost_static"], document["model_settings"]["xgboost_optimized"]
     path = tmp_path / "legacy.json"
     path.write_text(json.dumps(document))
-    with pytest.raises(ValueError, match=f"Legacy .* {legacy}; use .* t6-config-v3"):
+    with pytest.raises(ValueError, match=f"Legacy .* {legacy}; use .* {CONFIG_VERSION}"):
         load_training_config(path, purpose="engineering")
 
 
@@ -158,24 +162,28 @@ def test_research_requires_validated_eligible_session_counts(changes):
         validate_eligibility(load_training_config(FULL, purpose="research"), split)
 
 
-def test_research_passes_current_data_gate_then_checks_availability(tmp_path):
+def test_research_passes_current_data_gate_and_reaches_irt_fit(tmp_path, monkeypatch):
     # The real-source artifacts are built from mock data through the existing T4 guard.
     inputs = pipeline(tmp_path, source="real")
     config = load_training_config(FULL, purpose="research")
     run = tmp_path / "research"
-    with pytest.raises(ValueError, match="not implemented.*per_level_irt"):
+    def stop_at_irt(model, inputs):
+        assert model.purpose == "research" and inputs.fold_id == 0
+        raise ValueError("reached research IRT fit")
+
+    monkeypatch.setattr("adaptive_ml.models.irt.PerLevelIRT.fit", stop_at_irt)
+    with pytest.raises(ValueError, match="per_level_irt fold 0: reached research IRT fit"):
         run_training(*inputs, config, run)
     assert not run.exists()
 
 
-def test_known_model_availability(tmp_path, training_inputs):
-    config = load_training_config(FULL, purpose="engineering", models=["per_level_irt"])
+def test_known_model_availability():
     assert {key for key, model in REGISTRY.items() if model.implemented} == {
-        "per_level_mean", "logistic_regression", "random_forest", "xgboost_static", "xgboost_optimized",
+        "per_level_irt", "per_level_mean", "logistic_regression", "random_forest", "xgboost_static", "xgboost_optimized",
     }
-    with pytest.raises(ValueError, match="not implemented: per_level_irt"):
-        run_training(*training_inputs, config, tmp_path / "out")
-    assert not list(tmp_path.iterdir())
+    irt = REGISTRY["per_level_irt"]
+    assert irt.feature_set is None and irt.sequential_replay is not None
+    assert irt.input_contract == "difficulty_n_options_response_history"
 
 
 def test_missing_model_dependency_is_actionable(tmp_path, training_inputs):
