@@ -19,7 +19,7 @@ Git、兩份 fixture、題庫和 plans 已對照 TS types、結果畫面與上�
 |[x]|T3 validation／cleaning|版本化回接、整場隔離、原值保留與品質報告已驗收|T1，T2 用於多場驗收|
 |[x]|T4 features|m2-v1、共用 prefix builder、產物對帳及 current-version guard 已驗收|T3|
 |[x]|T5 folds|共用 GroupKFold、CLI 與工程驗收已完成|T4|
-|[ ]|T6 六模型|僅部分舊模型及前端推論可參考|T4、T5 共用 outer folds|
+|[x]|T6 六模型（Completed）|Checkpoint A–D 已完成，T6 最終工程及本機驗收均通過。|T4、T5 共用 outer folds|
 |[ ]|T7 evaluation|舊 metrics 及 calibration CSV 可參考，缺對齊 OOF、CI、圖與 cold-start|T6|
 |[ ]|T8 export|舊 booster 可存檔，缺選模紀錄、全量 refit 及 bundle|T6、T7|
 |[ ]|T9 inference|mock IRT 可預測，缺統一本機模型載入與機率介面|T4、T8|
@@ -27,18 +27,18 @@ Git、兩份 fixture、題庫和 plans 已對照 TS types、結果畫面與上�
 
 ### T6 模型清單
 
-- [ ] T6.1 Per-level Mean。既有全局平均不足以完成分關 baseline。
-- [ ] T6.2 Static XGBoost。有舊訓練器與儲存產物；須移入共同 fold 與嚴格前處理。
-- [ ] T6.3 Optimized XGBoost。尚缺加入歷史後的配對重訓。
-- [ ] T6.4 Logistic Regression。尚缺 fold 內補值、編碼、標準化與訓練。
-- [ ] T6.5 Random Forest。尚缺 fold 內前處理與限制過擬合的設定。
-- [ ] T6.6 Per-level IRT。有 TS EAP 與 Python 測試參考；尚缺五關校準、估計不確定性與訓練版 parity。
+- [x] T6.1 Per-level Mean。分關機率、邊界平滑與缺關回退已通過驗收。
+- [x] T6.2 Static XGBoost。使用 m2-v1 的 10 欄 T4 投影及共用外折。
+- [x] T6.3 Optimized XGBoost。使用 15 欄 T4 投影，與 Static 共用內切幼兒分派並獨立選輪與重訓。
+- [x] T6.4 Logistic Regression。各折訓練集補值、標準化、模型重載與五折收斂已驗收。
+- [x] T6.5 Random Forest。各折訓練集補值、固定樹數與 seed、模型重載已驗收。
+- [x] T6.6 Per-level IRT。五關校準、Hessian 局部 SD、同場答前 EAP、重載與實際 TS parity。
 
 ### Milestone 清單
 
 - [x] M1 · Data Infrastructure。T1/T2/T3 已用 fixture、synthetic、各種 export 結構及異常測例驗收。
 - [ ] M2 · Training Preparation。依賴 M1；通過 prefix leakage tests 與共用 folds 檢核。
-- [ ] M3 · Model Implementation。依賴 M2；六模型在同一 smoke run 上輸出完整 held-out 機率，含 IRT parity。
+- [x] M3 · Model Implementation（Completed）。依賴 M2；六模型在同一 smoke run 上輸出完整 held-out 機率，含 IRT parity。
 - [ ] M4 · Evaluation & Delivery。依賴 M3；完成比較、校準、cold-start、匯出重載與機率介面。
 - [ ] M5 · Pipeline Integration。依賴 M1–4；四種模式、分段 CLI、reproducibility、文件與 E2E tests 通過。
 
@@ -275,6 +275,150 @@ Fold 0、1、2、3、4 各有 train 112 人／1,120 列、test 28 人／280 列�
 | M2.1 Compatibility Verification | Completed |
 | T6 Readiness | GO |
 
-T1–T5 已完成。T6–T10 的實作狀態仍為 Pending。
+M2.1 驗收時，T1–T5 已完成，T6–T10 仍為 Pending。
 
 Per-level Mean 使用 difficulty。Logistic Regression、Random Forest 與 Optimized XGBoost 共用相同的 15 欄 optimized 輸入契約。Static XGBoost 使用 10 欄 static，兩版 XGBoost 用於比較加入歷史特徵前後的表現。Per-level IRT 使用 difficulty、n_options 與作答歷史。
+
+## M3 · T6 Checkpoint A
+
+共用訓練基礎設施已實作，等待使用者確認。T6 進行中，B–D 和 T7–T10 為 Pending。正式 registry 記錄六個模型及輸入契約，正式模型實作數為 0。工程驗收涵蓋設定、資格防護、相同 outer folds、train/predict 隔離、OOF、語意指紋、模型重載及失敗與並行發布。 [操作與驗收](../../ml/README.md#37-t6-checkpoint-a-驗收)
+
+原本 140 人合成資料的 `features/features.jsonl` 讀取回傳 `PermissionError: [Errno 13] Permission denied`。驗收以獨立暫存目錄、題庫 `prototype-0.4.2` 與 seed 42 重建。140 人、140 場、1,400 筆（791 對、609 錯），正式合格場數為 0。資料集與 split 指紋和 M2.1 表中的值一致。兩個替身使用五折，每折 112／28 人及 1,120／280 筆 train/test，兩模型各產出 1,400 筆 OOF，完整覆蓋同一組 T5 鍵並通過重載。這次驗收屬於 engineering run。
+
+2026-12-04 於 Windows x64、Python 3.13.2、NumPy 2.1.3、scikit-learn 1.8.0、pytest 8.2.2 執行完整 ML suite。既有 231 項、新增 98 項，合計 329 passed、0 failed、0 skipped，耗時 49.29 秒。公開 CLI 另驗證 help、正式模型尚未實作及輸入／輸出目錄防護。
+
+## M3 · T6 Checkpoint B
+
+2026-12-04 完成三種基準，T6 為 In Progress，正式比較模型已實作 3 / 6。Checkpoint A 的使用者本機回歸歷史紀錄為 329 passed（42.95 秒），其本機 CLI 人工驗收與既有原始碼差異審查仍待確認。Checkpoint B 的 full-budget 合成工程驗收、Local Model Training Acceptance 與 Local Manual Acceptance 均為 PASS。C、D 及 T7–T10 待後續核准。 [本機操作](../../ml/README.md#37-t6-model-training-acceptance)
+
+### 使用者本機 Full-budget Training Report 驗收
+
+**Checkpoint B Local Model Training Acceptance：PASS。** 依據使用者提供的 Training Report，題庫為 `prototype-0.4.2`，訓練設定為 `t6-config-v2`，產物版本為 `t6-artifacts-v1`。Training Configuration Fingerprint 為 `21c1a9cf25419c74fbf4753d4350b236e7f198357329336ba3152940deda1ad8`。
+
+- 訓練狀態為 `completed`，purpose 為 `engineering`，budget 為 `full`，source kind 為 `synthetic`，split mode 為 `formal`。三個已實作模型各完成五折，共 15 個 fold models。每模型有 1,400 筆 OOF 預測，共 4,200 筆。
+- 九項 integrity checks 全為 `true`，七組 input semantic fingerprints 與 M2.1 驗收基準逐項一致。`test_only=false`、`comparison_complete=false`、`formal_research_eligible=false`。
+- Per-level Mean 五折共 25 個難度層級機率參數與 Codex 驗收結果一致。各層計數與機率計算正確，層級齊全，未使用 smoothing。
+- Logistic Regression 使用 15 個特徵，五折均收斂，依序迭代 17、21、19、18、11 次。Random Forest 使用相同的 15 個特徵，每折 300 棵樹，五折 seed 依序為 42–46，每棵樹深度皆為 4。兩模型均無訓練警告，同折的 imputer statistics 完全一致。
+
+**Checkpoint B Local Manual Acceptance：PASS。** 使用者已確認本機完整 pytest、CLI Protection Tests 與 Git Diff Review 通過。
+
+### Codex 自動測試與工程驗收輸入
+
+- 分支 `feat/ml-model-training`，開始時 HEAD 為 Checkpoint A commit `0a48deaa711b1bdabf61f7128afc32eebcacff27`，工作樹乾淨。基準分支 `model-opt` 的共同祖先為 `868ee85f33f03c1d9d95f319bb527060e8ab7d02`。
+- 完整 ML suite 為 **379 passed、0 failed、0 skipped，46.71 秒**，較 329 項基準新增 50 項。固定折分別更動 held-out 特徵與標籤後，Mean 參數、LR 補值與 scaler 統計及係數、RF 補值與樹節點的 fitted 欄位均一致。另覆蓋單類、收斂警示、整欄缺值、補值時保留合法測試值、重載及失敗清理。
+- 本次仍無法讀取既有 `manual_test_v042_140/features/features.jsonl`（Windows `PermissionError 13`）。以相同題庫 `prototype-0.4.2`、seed 42 與公開 CLI 於系統暫存目錄重建，得到 140 人、140 場、1,400 筆，791 對、609 錯，正式合格場數 0。
+- 每折 112／28 人、1,120／280 筆，幼兒與作答的 train/test 交集均為 0。特徵指紋 `67949c3f5917fe7a0f2bea25f3bbad23280c04b5ac97ec8b65d88b676a442616`、split 指紋 `3a6942dece4d2e880e37ecacc294a1747781bf23bab9d8f193f324023349bb14` 均與 M2.1 一致。
+
+### Per-level Mean
+
+每格依序為訓練筆數 n、答對數 s、保存機率 p（四捨五入至 6 位）。本資料各折每關均有兩類，平滑關卡及缺關清單皆為空。各折仍保存平滑全域機率。
+
+| Fold | 難度 1 | 難度 2 | 難度 3 | 難度 4 | 難度 5 | 全域後備 |
+|---:|---|---|---|---|---|---:|
+| 0 | 271／206／0.760148 | 159／110／0.691824 | 269／134／0.498141 | 154／66／0.428571 | 267／92／0.344569 | 0.542819 |
+| 1 | 267／210／0.786517 | 151／109／0.721854 | 268／139／0.518657 | 162／72／0.444444 | 272／101／0.371324 | 0.563336 |
+| 2 | 271／215／0.793358 | 156／112／0.717949 | 270／137／0.507407 | 154／64／0.415584 | 269／102／0.379182 | 0.562444 |
+| 3 | 270／215／0.796296 | 160／114／0.712500 | 265／145／0.547170 | 155／75／0.483871 | 270／107／0.396296 | 0.585638 |
+| 4 | 265／210／0.792453 | 158／115／0.727848 | 272／145／0.533088 | 159／67／0.421384 | 266／102／0.383459 | 0.570473 |
+
+### Logistic Regression 與 Random Forest
+
+兩種模型在各折均為 15 欄、類別 `[0, 1]`、整欄缺失數 0、warnings 0。LR 五折皆收斂。RF 五折每棵樹深度均為 4，只有根節點的樹共 0 棵。
+
+| Fold | 訓練答對／答錯 | LR 迭代 | RF 棵數 | RF seed | RF 深度 min／mean／max |
+|---:|---:|---:|---:|---:|---|
+| 0 | 608／512 | 17 | 300 | 42 | 4／4／4 |
+| 1 | 631／489 | 21 | 300 | 43 | 4／4／4 |
+| 2 | 630／490 | 19 | 300 | 44 | 4／4／4 |
+| 3 | 656／464 | 18 | 300 | 45 | 4／4／4 |
+| 4 | 639／481 | 11 | 300 | 46 | 4／4／4 |
+
+下列統計按 `m2-v1` optimized 欄序顯示，四捨五入至 6 位。LR 與 RF 共用表中的訓練中位數，各自在該折擬合補值。Mean 與 scale 是 LR 補值後的訓練統計，獨立重算後落在 `atol=1e-12, rtol=0` 內。
+
+```text
+fold 0
+median  52.5,3,9,5.5,0,0,0,0,0,0,4.5,.666667,.666667,2.893250,.125000
+mean    52.812500,2.988393,7.122321,5.5,.307143,.138393,.129464,0,.049107,.375893,4.5,.675146,.614881,2.937370,.173944
+scale   10.485135,1.483495,2.542187,2.872281,.461309,.345312,.335713,1,.216092,.484353,2.872281,.273127,.337617,.872823,.209275
+fold 1
+median  54.5,3,9,5.5,0,0,0,0,0,0,4.5,.750000,.666667,2.757607,.125000
+mean    53.276786,3.018750,7.165179,5.5,.308036,.138393,.119643,0,.046429,.387500,4.5,.704223,.633631,2.828831,.168629
+scale   10.540915,1.484625,2.535541,2.872281,.461681,.345312,.324543,1,.210411,.487179,2.872281,.269872,.333779,.846510,.213855
+fold 2
+median  52,3,9,5.5,0,0,0,0,0,0,4.5,.750000,.666667,2.691875,.133929
+mean    52.508929,2.994643,7.130357,5.5,.316964,.133036,.122321,0,.050000,.377679,4.5,.705985,.631399,2.760889,.172978
+scale   10.331121,1.485035,2.543368,2.872281,.465293,.339613,.327657,1,.217945,.484807,2.872281,.269349,.335885,.815129,.200704
+fold 3
+median  55,3,9,5.5,0,0,0,0,0,0,4.5,.750000,.666667,2.859929,.133929
+mean    53.642857,2.995536,7.125000,5.5,.311607,.137500,.119643,0,.051786,.379464,4.5,.717368,.650744,2.921299,.179240
+scale   10.533838,1.486540,2.539421,2.872281,.463150,.344374,.324543,1,.221594,.485254,2.872281,.261164,.324312,.852995,.215337
+fold 4
+median  53.5,3,9,5.5,0,0,0,0,0,0,4.5,.750000,.666667,2.731333,.125000
+mean    52.794643,3.002679,7.157143,5.5,.313393,.131250,.123214,0,.052679,.379464,4.5,.708699,.638393,2.831412,.171666
+scale   10.123468,1.476298,2.528117,2.872281,.463873,.337674,.328683,1,.223391,.485254,2.872281,.261602,.329659,.862358,.213945
+```
+
+### 產物與重現性
+
+- 每模型 5 組 manifest 和模型、1,400 筆 OOF，共 15 組、4,200 筆。逐筆核對兩次訓練的 T4/T5 鍵、標籤、幼兒及折 ID。遺漏、重複、未知鍵與非法機率均為 0。兩次執行各獨立驗證 35 個檔案原始 SHA-256，首次執行的 15 個模型均重新載入並逐筆預測。
+- 重載與反轉 CLI 模型順序重跑，三模型最大絕對機率差均為 0。語意 run 指紋均為 `f6258c046a3317edcaf7286d3384ef6c6192af858db8fa1eef4ad71802a6a2d6`。本機兩次執行的 10 個 joblib SHA-256 亦相同。
+- 報告九項 integrity 皆為 true，狀態為 `engineering / full / synthetic / formal`，`test_only=false`、`comparison_complete=false`、`formal_research_eligible=false`。未實作模型、預設全選、既有輸出、兩個輸入子目錄及合成資料 research 均以代碼 2 拒絕。
+
+## Pre-Checkpoint C · 上游整合回歸
+
+- `feat/ml-model-training` 的整合點 `ca51273` 包含上游 Baseline 更新 `9e417f2`、Checkpoint A `0a48dea` 與 B `82a663e`。
+- 使用者在整合後回報 378 passed、1 failed。舊測試用 AST 讀取歷史 XGBoost Baseline（`1f18222`）的 `NUM_FEATURES` 與 `SKILLS`。上游改用免訓練規則式預測器後移除 `NUM_FEATURES`，測試組裝預期欄序時出現 `KeyError`。這是測試依賴相容性問題，T4 自身使用 m2-v1。
+- `test_schema_and_feature_order` 改以固定的 m2-v1 預期值驗證 static 10 欄及 optimized 15 欄，保留投影值、欄位分組、缺值欄位、指紋穩定性及無效投影檢查。
+- 修正後 feature tests 48 passed，完整 ML suite 379 passed、0 failed、0 skipped。Checkpoint C 工程就緒（GO），實作須等使用者核准。
+
+## M3 · T6 Checkpoint C
+
+2026-12-05 在 `feat/ml-model-training` 的起始版本 `0d40038` 完成兩種 XGBoost，正式比較模型已實作 5 / 6。工程驗收與本機人工驗收均為 PASS，Checkpoint D、T7–T10 仍為 Pending。 [本機操作](../../ml/README.md#37-t6-model-training-acceptance)
+
+- 沿用 `m1-v2`、`m2-v1`、既有 T5 外折及 `t6-artifacts-v1`。設定升為 `t6-config-v3`，加入完整 XGBoost profiles 與模型重載容差。兩版透過原先的 factory 和 codec 共用實作。每個模型確定性地重算相同的內切，runner 核對同折指紋及 fallback 原因。回歸測試指出共用 runner 原有固定模型執行順序，因此只有兩種 XGBoost 採相對請求順序，語意文件仍採固定排序。
+- 在 Windows 11（10.0.26200，AMD64）及 Python 3.13.2 驗證，NumPy 2.1.3、SciPy 1.15.3、scikit-learn 1.8.0、joblib 1.5.3、XGBoost 3.2.0。sandbox 內首次下載遇到 `WinError 10013`，以獲准的網路執行於暫存虛擬環境安裝固定版本，editable install 與 `pip check` 隨後通過。確認原生 JSON 保留欄名和推論結果，從既有 manifest 驗證 fold/model ID 與輪數。
+- 既有資料與 B 產物目錄回報拒絕存取。經公開 CLI 以 seed 42 重建 `prototype-0.4.2` 合成資料，140 位幼兒、140 場、1,400 筆、791 對／609 錯，題庫、出題表、feature schema、feature dataset、child assignments、response assignments 和 split 七個語意指紋全部相符。未與歷史 B OOF 做逐筆比對。Five-model run 核對了 B 三模型的有效設定及原重載容差，並通過現有回歸測試。
+- Full-budget 兩模型共 10 次探索、10 次完整重訓、10 個最終模型與 2,800 筆 OOF，各折 89／23 位內切幼兒、890／230 筆內切作答、1,120 筆完整重訓作答。全部提早停止，fallback 為 0。五模型共 25 個可重載的最終模型及 7,000 筆對齊 OOF。兩種 XGBoost 也通過公開 CLI smoke budget。
+- 反轉實際模型執行順序後，內切分派、所選輪數、fallback、OOF、模型及 run 語意指紋一致。三次 full-budget 共 45 個模型獨立重載，最大絕對機率差 0.0，逐筆 OOF 索引、標籤及機率驗證通過。兩模型與反轉 run 的語意指紋均為 `57eb7e0d943f7eb1d79577a0d6d1ba8d026f1434e7fe685395aabefb89df6fbe`。五模型為 `1327e06326b4d0bc735c32a45357a3cc3147f176859308d3e4af9a6fbf3c8ac8`。三次 run 的九項 integrity 檢查全數通過。
+- 完整 ML suite **421 passed、0 failed、0 skipped，62.55 秒**，包含既有 379 項與新增 42 項。另以公開 CLI 核對六項保護，涵蓋未實作的 IRT、預設全模型、既有輸出、兩個輸入子目錄及合成資料的研究資格。
+- 原生套件回報損壞 JSON 時提供底層 parser 訊息，重載器加上穩定的模型錯誤訊息並保留原例外。 [訓練規格與固定參數](RESEARCH_DECISIONS.md#checkpoint-c-模型政策)
+
+### Checkpoint C Local Manual Acceptance — PASS
+
+使用者回報的本機驗收結果如下。
+
+- 自動化測試為 421 passed、0 failed、0 skipped。XGBoost 3.2.0 安裝、套件版本核對及 `pip check` 均通過。
+- 五模型 full-budget 工程訓練通過，共產生 25 個最終折模型與 7,000 筆 OOF 預測。輸入語意指紋 7 / 7 一致，完整性檢查 9 / 9 通過。
+- Static 與 Optimized XGBoost 的內切指紋逐折一致。按 fold 0–4 排列，Static 選定輪數為 51、87、26、73、115，Optimized 為 58、43、38、72、50。Early stopping、選定輪數及 final refit 均與 Codex 工程驗收一致。
+- XGBoost fallback 次數為 0，模型重載後的最大絕對機率差為 0.0。CLI 保護測試及 Git diff review 均通過。
+
+**Checkpoint D Readiness — GO**。Checkpoint D 須經使用者授權後才可開始實作。
+
+## M3 · T6 Checkpoint D
+
+2026-12-05 在 `feat/ml-model-training` 的起始 HEAD `b3ada69024a0caee8b6a173fcbdc398e2027e5dc` 完成 Per-level IRT。Checkpoint D、T6 Model Training 與 M3 均為 **Completed**。T6 Final Engineering Acceptance 與 T6 Final Local Acceptance 均為 **PASS**。Checkpoint A 個別人工項目的證據狀態沿用原紀錄。
+
+### Checkpoint D Codex Engineering Acceptance — PASS
+
+- 沿用 T4、T5 和 `t6-artifacts-v1`。在 `models/irt.py` 共用訓練及 EAP 數值網格，registry 新增資料列投影和序列重播。沿用 OOF 的 `diagnostics` 物件。設定為 `t6-config-v4`，參數格式為 `t6-per-level-irt-v1`，SciPy 新增為直接依賴。 [研究規格](RESEARCH_DECISIONS.md#checkpoint-d-模型政策) · [T6 產物契約](DATA_SCHEMA.md#t6-訓練產物)
+- Windows、Python 3.13.2、NumPy 2.1.3、SciPy 1.15.3、scikit-learn 1.8.0、joblib 1.5.3、XGBoost 3.2.0。Editable install、`pip check`、import 及 SciPy 數值 optimizer 驗證通過。ML 完整 suite **465 passed、0 failed、0 skipped，73.25 秒**，比 421 項基準多 44 項。中央差分梯度最大絕對差 9.00e-11，容差 1e-8。
+- 既有資料與歷史 `models-five` 拒絕存取。以公開 CLI 在暫存目錄重建 seed 42 資料，重現 140 人、140 場、1,400 筆及 791 對／609 錯，七組語意指紋完全一致。各關筆數 336、196、336、196、336。歷史 OOF 未能直接讀取，另以 Checkpoint C 的 Git 原始碼在同一環境重跑五模型，7,000 筆 OOF 的鍵、fold、child 與真值相同，機率最大差 0。五模型的有效設定、欄序、訓練診斷及重載容差亦一致。
+- IRT-only 有五個可重載模型和 1,400 筆 OOF。每折用 112 位幼兒及 1,120 答校準，預測 280 答。五折全部收斂、難度嚴格遞增、Hessian 正定且沒有警示。最大梯度無窮範數 1.55e-5。140 場各重置一次，140 筆首題的 θ=0、SE=1。Held-out 第三題標籤變更只影響同場後續預測，折 manifest 的校準與參數完全一致。
+- 六模型 full-budget 和 smoke 均產出 30 個折模型、8,400 筆 OOF。九項共用檢查、IRT 序列完整性及 XGBoost 內切對齊均通過。預設與明列六模型的 run 語意指紋相同。工程報告為 `completed` 且 `test_only`、`formal_research_eligible`、`comparison_complete` 均為 false。公開 CLI 的八項保護驗收均回傳 2，並保護既有輸出。
+- IRT-only 重跑的 b、`b_local_sd`、校準診斷、θ、SE、p、模型及 run 指紋一致。和六模型執行的 IRT 數值及 OOF 指紋亦一致，模型與 run 指紋依設計反映不同的模型集合。IRT-only run 指紋為 `d2024bdc4dc046f67b9300b5c7e21d2be384b43e0e5a5e7f2a2329b4332a838b`，六模型 run 為 `2a9f79e148cb9a1051c3bc71cbd0ca51dabc40e640e0e7fa62a9969ef22a2c04`。
+- Node 22.22.2 直接呼叫 `web/src/adaptive/irt.ts`，使用 mock 與五組 full-budget fitted b。空歷史、1／3／10 題及混合、全對、全錯情境共 540 組，θ、SE、p 最大絕對差依序為 2.00e-15、5.55e-16、3.89e-16。工作樹的既有 Node 環境未解析到 Firebase。以暫存前端副本、lockfile 離線安裝及 Python launcher 執行後，前端回歸 **15 passed、0 failed、0 skipped**。
+- 本次驗收的暫存資料、模型、虛擬環境與前端副本均已清除。原有資料與產物保留。
+
+### Checkpoint D Local Manual Acceptance — PASS
+
+使用者在本機完成以下驗收。
+
+- ML 回歸測試 465 passed。SciPy 安裝、套件版本核對與 `pip check` 均通過。
+- 六模型 full-budget 工程訓練通過。6 / 6 種模型各完成 5 個 outer folds，共 30 個最終折模型。每模型 1,400 筆 OOF 預測，合計 8,400 筆。
+- 輸入語意指紋 7 / 7 一致，完整性檢查 10 / 10 通過，包含 `irt_sequential_integrity`。本機六模型 configuration fingerprint 為 `0e955f890ab6c5f668bbee8fb16ba24d3b2b2dd4f6ac8ce0b597aedd19efb94e`。
+- IRT 難度估計五折皆收斂，各折難度均嚴格遞增，梯度無窮範數均符合 1e-4 門檻。五折 Hessian 均正定且條件數符合門檻，25 個 `b_local_sd` 全數產生。難度參數、optimizer 與 Hessian 診斷均與 Codex 工程驗收在已報告精度下一致。
+- IRT 序列預測通過。140 / 140 場冷啟動均為 θ=0、SE=1。模型重載後預測機率的最大差異為 0.0，IRT 的 θ 與 SE 最大差異也各為 0.0。
+- 歷史五模型 OOF 回歸比對、CLI 保護測試與 Git diff review 均通過。
+- 本次使用合成資料進行工程驗收，報告為 `purpose=engineering`、`status=completed`、`comparison_complete=false`、`formal_research_eligible=false`、`test_only=false`。
+
+**T7 Readiness — GO**。T7 維持 Pending，須完成 Checkpoint D 的 Git commit 與 branch integration，並取得使用者另行授權後才可開始實作。

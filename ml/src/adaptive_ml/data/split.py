@@ -30,6 +30,8 @@ class SplitResult:
     response_folds: tuple[dict, ...]
     report: dict
     _partitions: tuple[FoldPartition, ...]
+    feature_raw_sha256: dict[str, str]
+    fold_raw_sha256: dict[str, str] | None = None
 
     def get_fold(self, fold_id: int) -> FoldPartition:
         """Return the records and child IDs for a zero-based outer fold."""
@@ -151,7 +153,8 @@ def _partitions(rows, children, responses, fold_count):
     return tuple(partitions), summaries
 
 
-def _assemble(dataset: FeatureDataset, child_rows, response_rows, config, input_hashes) -> SplitResult:
+def _assemble(dataset: FeatureDataset, child_rows, response_rows, config, input_hashes,
+              fold_hashes=None) -> SplitResult:
     fold_count = config["actual_n_splits"]
     children = _assignment_map(child_rows, {GROUPING_KEY, "test_fold"}, lambda row: row[GROUPING_KEY],
                                {row[GROUPING_KEY] for row in dataset.rows}, fold_count)
@@ -180,7 +183,7 @@ def _assemble(dataset: FeatureDataset, child_rows, response_rows, config, input_
                              "complete_out_of_fold_coverage": True},
         "fingerprints": {**assignment_hashes, "split_fingerprint": split_hash},
     }
-    return SplitResult(child_folds, response_folds, report, partitions)
+    return SplitResult(child_folds, response_folds, report, partitions, dataset.raw_sha256, fold_hashes)
 
 
 def build_splits(
@@ -203,7 +206,7 @@ def load_splits(
 ) -> SplitResult:
     """Verify saved assignments and return fold membership without rerunning GroupKFold."""
     dataset = load_feature_dataset(input_dir, current_metadata=current_metadata)
-    artifacts, _ = read_artifacts(Path(folds_dir), FOLD_FILES)
+    artifacts, fold_hashes = read_artifacts(Path(folds_dir), FOLD_FILES)
     children, responses, report = (artifacts[name] for name in FOLD_FILES)
     config, provenance = report.get("split_configuration"), report.get("input_provenance")
     _require(isinstance(config, dict) and isinstance(provenance, dict), "Invalid split report structure")
@@ -217,7 +220,7 @@ def load_splits(
     input_hashes = provenance.get("input_artifact_sha256")
     _require(isinstance(input_hashes, dict) and input_hashes.keys() == dataset.raw_sha256.keys()
              and all(_digest(digest) for digest in input_hashes.values()), "Invalid split input artifact hashes")
-    result = _assemble(dataset, children, responses, expected, input_hashes)
+    result = _assemble(dataset, children, responses, expected, input_hashes, fold_hashes)
     _require(result.report["fingerprints"] == report.get("fingerprints"), "Fold assignment or split fingerprint mismatch")
     _require(fingerprint(result.report) == fingerprint(report), "Split report disagrees with validated assignments")
     return result

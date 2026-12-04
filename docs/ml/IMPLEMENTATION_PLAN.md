@@ -164,36 +164,45 @@ Per-level IRT 維持 p=c+(1-c)×sigmoid(theta-b_level)，c=1/n_options 依實際
 
 ### T6　同一批 held-out 幼兒的六種機率預測
 
-`models/train.py` 規劃透過 `load_splits` 取得以 T4 指紋綁定的 T5 train/test membership，再依 model_name/config 呼叫各模組的 fit 與機率推論。Mean／IRT 可取各自需要的欄位。每 fold 保存 estimator、前處理、train/inner validation 分組指紋、設定、seed、版本、診斷、逐題 OOF。每個 held-out 場次從空歷史開始，先預測當題，再揭示觀察值。不同模型共用資料母體與 score keys。模型收到 outer train 以外的資料只能做 transform/predict。
+M3 與 T6 均為 Completed，T7–T10 為 Pending。
+
+| Checkpoint | 範圍 | 狀態 |
+|---|---|---|
+| A | 共用設定與資格政策、T4/T5 載入、輸入轉換、registry、runner、OOF、產物與 CLI | Completed |
+| B | Per-level Mean、Logistic Regression、Random Forest，含各折前處理與重載驗證 | Completed |
+| C | Static／Optimized XGBoost，含共用的 inner 策略與原生模型格式 | Completed |
+| D | Per-level IRT，含校準、EAP、場內序列推論及 parity | Completed |
+
+`models/train.py` 透過 `load_splits` 一次核對和讀取 T4/T5，逐折為每個模型建立新狀態。Fit 取得該折訓練資料。Mean 透過 registry 投影至難度，LR／RF 沿用 `project_matrix` 的 15 欄。IRT 由 registry 投影完整資料列的候選題與場次欄位，再透過同場重播產生逐題預測。單題推論只取得候選題與答前歷史，重播在當題預測完成後才讀取標籤。模型以各自的 codec 儲存與重載。完整產物與測試見 [T6 資料契約](DATA_SCHEMA.md#t6-訓練產物)及 [T6 本機驗收](../../ml/README.md#37-t6-model-training-acceptance)。
 
 建議先固定超參數，降低約 140 個獨立幼兒單位上的選擇變異。若需 early stopping／調參，只在 outer train 內依 child_id 做相同 inner 分割；imputer/scaler 等僅以 inner train fit。確定參數／迭代數後用全 outer train 重訓。不可以 outer test 選 threshold、超參數、停止輪次或校準器。各模型的 OOF 成績用於團隊比較；選中模型的 OOF 成績仍受選模影響。
 
-|任務與檔案（models/）|訓練、推論及配置提案|單測與驗收|
+|任務與檔案（models/）|訓練、推論及配置|單測與驗收|
 |---|---|---|
 |T6.1 mean.py|各關 train 正確數 s、筆數 n；內點用實際 s/n。極端 0/1 採預先固定的 (s+0.5)/(n+1)；缺關用 train 全域平滑率。記錄每關數量與 fallback。|手算含缺關／全對／全錯；換 test 標籤預測不變。|
-|T6.2 xgb.py，static|沿用 binary:logistic、hist、depth=3、eta=.05、min_child_weight=5、row/column subsample=.8、lambda=2、單執行緒、傳入 seed。至多 500 trees，inner child validation logloss patience=30，兩 XGB 共用 inner IDs；inner 資料不足可預設固定 100 棵，雙方同政策。|與 baseline.build_features 固定欄序核對；類別缺席仍同寬。套件缺失明確失敗。記錄最佳輪數及全 outer train 重訓輪數。|
-|T6.3 同 xgb.py，history|只切換 feature configuration，加入 T4 五個 prefix 欄；XGB 原生處理 NA。與 static 使用同 seed、停止規則、預算及 folds，分別記實際樹數。|共用 factory、inner/outer map、OOF 鍵與 target 全等；prefix mutation 測試通過。需要嚴格固定容量時另報兩者同輪數的敏感度分析。|
-|T6.4 logistic.py|建議 static + 核心歷史；固定類別 one-hot、數值 train median 補值（整欄缺值用固定 0）、標準化、L2 Logistic（C=1、max_iter=1000）。count 指示空 prefix。|檢查 encoder/scaler/imputer 的 fit 範圍、空歷史、正類索引與收斂狀態。|
-|T6.5 forest.py|建議與 Logistic 相同資訊，固定 one-hot 與 train-only 補值；300 棵、max_depth=4、min_samples_leaf=10、max_features=sqrt、seed 固定。限制小葉節點，避免逐題記憶幼兒。|驗參數及獨立 fold estimator，類別／欄位順序、種子重現、held-out 機率合法。|
-|T6.6 irt.py、cat/eap.py|依下節估五個 b，每場單獨用 EAP 更新；以 P(θ_EAP,b,n) 預測，與 TS 同式。|參數輸出五鍵、prior 與 prefix 測例、已知模擬方向及不收斂診斷；Python／TS parity。|
+|T6.2 xgboost_models.py，static|T4 static 10 欄，CPU hist。各折以排序後的幼兒 ID 和 fold seed 做單次 GroupShuffleSplit。內切 log loss 選輪後以全 outer train 重訓。|核對固定欄序、內切涵蓋與隔離、最佳輪數、完整重訓輪數及原生 JSON 重載。設定見 [研究決策](RESEARCH_DECISIONS.md#checkpoint-c-模型政策)。|
+|T6.3 xgboost_models.py，optimized|加入 T4 五個答前歷史欄，原生處理 NaN。與 static 共用 seed、inner assignments、停止規則、預算及 outer folds，各自選輪。|核對相同 inner split 指紋，OOF 鍵與標籤對齊。以固定外折更動測試特徵及標籤，核對探索訓練、最終訓練及樹狀態。|
+|T6.4 sklearn_models.py，LR|固定 optimized 15 欄、逐折 median 補值與標準化，L2 Logistic（C=1、max_iter=1000）。|五折收斂，補值與標準化統計對照各折訓練資料重算，測試資料變動後參數一致。|
+|T6.5 sklearn_models.py，RF|固定 optimized 15 欄與逐折 median 補值，full 300 棵、smoke 12 棵，max_depth=4、min_samples_leaf=10、max_features=sqrt，使用 fold seed。|五折各 300 棵，重跑及重載機率一致，測試資料變動後各樹參數一致。|
+|T6.6 irt.py|同一模組共用能力網格、校準與 EAP。每場單獨更新 EAP，將 θ 代入答對率公式。|五關參數、梯度有限差分、收斂與不確定性、同場歷史隔離、codec 重載與 Python／TS parity。|
 
-一般分類模型 outer train 單類時標為 fit_failed 並保留應預測鍵與原因；正式完整六模型比較停止，避免只在成功列上計分。若 inner validation 無法合理早停，記錄預定固定樹數方案。正常 synthetic smoke 須六模型皆成功，所有 OOF 機率有限且在 [0,1]；故障測例單獨驗錯。修改 held-out outcomes 不得改變已 fit 參數；它僅能影響該場後續答前預測。
+指定模型的任一折失敗會中止整次執行，錯誤指出模型、折次及原因，暫存產物會清理。Checkpoint A 用測試替身驗證 OOF 機率範圍與 fit 隔離。Checkpoint B 以三模型 full-budget 工程執行驗證保存、重載、覆蓋及交叉模型對齊。Checkpoint C 另以兩模型、五模型及反轉執行順序的 full-budget 工程訓練驗證。Checkpoint D 增加 IRT-only、六模型、同配置重跑及六模型 smoke 驗收。 [開發紀錄](DEVELOPMENT_PROGRESS.md)
 
 #### Per-level IRT 校準
 
-鑑別度固定 1，c=1/n，p=c+(1−c) sigmoid(θ−b_level)。固定族群 θ prior 為 N(0,1) 定位並定尺度，不同選項數直接取版本題庫。建議使用帶弱常態懲罰的 marginal maximum likelihood。對每位 train 幼兒，把其正式作答的 Bernoulli log likelihood 在同一 θ 上相加，再以常態 prior 積分；不同幼兒的 log 邊際似然相加。每人僅十題，積分消去個人參數，只最佳化五個共享難度，避免逐人聯合估計的不穩定。
+鑑別度固定 1，c=1/n，p=c+(1−c) sigmoid(θ−b_level)。固定族群 θ prior 為 N(0,1) 定位並定尺度，每題選項數沿用已核對的 T4 資料。對每位 train 幼兒，把其正式作答的 Bernoulli log likelihood 在同一 θ 上相加，再以常態 prior 積分。不同幼兒的 log 邊際似然相加。實作用幼兒內的關卡、選項數和標籤計數加總相同的 log likelihood 項，跨合法場次仍以幼兒分組。
 
 以 −8..8、0.1 間隔的常態權重格點，logsumexp 做積分；對五個 b 使用獨立 N(0,3²) 弱懲罰，從零開始用 L-BFGS-B 最小化負 log marginal likelihood 加懲罰。不強制關卡單調。保存 objective、梯度、收斂與各關兩類數量。用 penalized Hessian 逆矩陣對角線平方根報局部近似 SD；矩陣不正定／病態時報 NA，必要時以幼兒為單位 bootstrap 重估。此 SD 與 θ 的 posterior SD 分欄報告。替代方案為無懲罰 MML 或完整 Bayesian posterior；前者極端比例易發散，後者增加計算及診斷負擔。
 
-缺整關表示該 b 無資料支持，正式 fold 停止並報原因，不以 mock／test 補參數；僅一類或稀少觀察時保留弱懲罰、標示 prior 敏感性，覆核收斂與不確定性再准正式交付。每關合併題目掩蓋題內差異，固定題序混入位置效應，小樣本下估計可能受 prior 影響。每一 outer fold 重新校準；完整 R1 的 b 僅於正式選定後匯出。
+缺整關時中止該折與整次發布。單關只有一類時記警示並繼續估計。整折只有一類時，工程訓練可在涵蓋全部關卡且收斂的條件下完成，研究訓練則拒絕。每關合併題目掩蓋題內差異，固定題序混入位置效應，小樣本下估計可能受 prior 影響。每一 outer fold 重新校準。完整 R1 的 b 待正式選定後匯出。
 
-EAP 在相同 161 點以 log prior 加 prefix log likelihood 正規化，回 posterior mean 和 SD；空歷史回 (0,1)。測試直接以同一組 b、n 和空／混合／全對／全錯 prefix 呼叫 `web/src/adaptive/irt.ts` 與 Python（可由 ML tests 啟動 Node），比較 θ 與 SE 絕對誤差 <1e−6，另比對 plug-in p。既有 web/tests/irt-reference.py 作第二參考。此處僅交付機率與能力推論。
+EAP 在相同 161 點以 log prior 加 prefix log likelihood 正規化，回 posterior mean 和 SD，空歷史回 (0,1)。ML 測試用 Node 直接執行 `web/src/adaptive/irt.ts`，使用 mock 與實際 fitted b，比較 θ、SE 及 plug-in p 的絕對誤差，容差為 1e−6、相對容差為 0。既有前端測試另保有 `web/tests/irt-reference.py`。
 
 ## Milestone 4 · Evaluation & Delivery
 
 ### T7　評估與配對比較
 
-- **輸入／介面／檔案**：T6 OOF、fold 模型與 T3/T4 歷史（重算 prefix 情境）、T5 map。於 `evaluation/{metrics,cold_start,report}.py` 實作 `evaluate(predictions, truth, folds, config)`。長表必含 child_id、session_id、seq_num、question_id、question_difficulty、fold_id、model_name、y_true、p_predicted，附 run/source、scenario、k。每模型每情境對照預期鍵集合，檢查唯一性、fold、真值與有限機率；有缺列或衝突先報差異，停止比較。
+- **輸入／介面／檔案**：T6 OOF、fold 模型與 T3/T4 歷史（重算 prefix 情境）、T5 map。於 `evaluation/{metrics,cold_start,report}.py` 實作 `evaluate(predictions, truth, folds, config)`。以 `(session_id, seq_num)` 將 T6 OOF 和 T4 題目 metadata 合併，再加上 run/source、scenario 及 k。每模型每情境對照預期鍵集合，檢查唯一性、fold、真值與有限機率；有缺列或衝突先報差異，停止比較。
 - **指標**：一般逐題（持續更新）OOF 為主。輸出 pooled、per-fold、per-level 的 ROC-AUC、Log Loss、Brier、ECE、calibration intercept/slope 及 accuracy（threshold .5）。Log Loss 與 logit 計算採固定 epsilon=1e−6，保留原始 p 作其他指標。校準擬合 logit(E[y])=α+β logit(p)，理想值 0/1；單類無 AUC、常數預測／完全分離／不收斂無可識別斜率時用 NA 與原因。此回歸僅作診斷。
 - **校準圖**：全體至多 10 個等頻 bins，每關至多 5 個；同 p 不拆，重複邊界合併，常數機率採一箱。展示各箱 n、平均 p、實際比例、95% 區間、對角線與機率直方圖；ECE 為箱內絕對差依 n 加權。同時輸出逐模型圖與比較圖。
 - **不確定性**：列有效 fold 數、fold 平均 ± SD。建議固定 seed、按 child 整群有放回抽樣 1000 次，同次抽樣對所有模型共用，報 pooled metrics 與 Optimized 減 Static 的 paired Δ、percentile 95% CI，以及無法計算的次數。每次保留被重抽孩子的全部列及重數，圖的區間可固定原箱邊界按相同群集重抽。此區間條件於既有 OOF fits，未包含完整重訓／選模不確定性。
@@ -235,12 +244,12 @@ fixture 執行 T1/T3/T4；smoke 先生成 JSON，再用共同 stages 執行六�
 |---|---|
 |M1 · T1 → T2 → T3|以實測 fixture 起步，T2 可獨立開發。10 筆 oracle、root/subtree/array 結構測例及多幼兒生成資料通過；跨格式得到相同 cleaned 核心列，異常有可對帳品質報告。|
 |M2 · T4、T5|T4 通過答前、冷啟動、混場與 offline/online 特徵測試後，T5 對已驗證的 T4 產物建立所有模型共用的幼兒互斥 folds。|
-|M3 · T6.1 → T6.2/3 → T6.4/5 → T6.6|六模型讀取 T5 共用 folds，在正常 synthetic data 上對同鍵各預測一次。驗收 fit 範圍、EAP parity、校準與例外。|
+|M3 · T6 Checkpoint A → B → C → D|A 以測試替身驗收共用基礎設施。B–D 依序驗收正式模型的 fit 範圍、同鍵 OOF、EAP parity、校準與例外。|
 |M4 · T7 → T8 → T9|六模型對齊，比較報表、校準圖與 k 報告可重建；各類 bundle 可重載，由共同 predictor 得到一致機率。|
 |M5 · T10|整合 M1–4；單指令 smoke 與分段執行均通過，含單元／整合／E2E 測試與 README；將本機 real JSON 代入同一路徑。首份實收資料仍須獨立核對。|
 
 ## 程式沿用與實作前待確認事項
 
-直接讀現有 bank、plans、mock JSON 格式與 fixture；沿用 baseline 的固定 one-hot 定義、XGB 有效設定與 sklearn 指標公式，將它們抽入能接收配置與 fold 的模組。以現有 TS probability/EAP 作 parity oracle。保留 baseline.py、舊產物、舊 fixture 和 web tests 作歷史對照。新版新增 local reader、validator、generator、共享 split、prefix builder、六模型 adapters、評估、匯出與 CLI。取代舊 CSV 布林強轉、推測 n_options、舊 30×30 generator、單次 split、缺套件替代模型、以列序比對、等寬單次評估等做法。
+直接讀現有 bank、plans、mock JSON 格式與 fixture。正式 one-hot 欄位與順序由 m2-v1 定義，兩版 XGBoost 使用 T4 的 static／optimized 投影（10／15 欄）。歷史 XGBoost Baseline（`1f18222`）的設定與 sklearn 指標公式可供規劃參考。自 `9e417f2` 起，`models/baseline/baseline.py` 是獨立的免訓練平台預測器。以現有 TS probability/EAP 作 parity oracle。舊 fixture 和 web tests 可供對照。研究 pipeline 規劃 local reader、validator、generator、共享 split、prefix builder、六模型 adapters、評估、匯出與 CLI，取代舊 CSV 布林強轉、推測 n_options、舊 30×30 generator、單次 split、缺套件替代模型、以列序比對、等寬單次評估等做法。
 
 本批 export 結構與研究範圍已完成驗收；跨裝置重複與後續個案覆核仍需研究團隊確認。建議先採共同完整場次以確保公平比較，但應報告排除偏差；敏感度分析可另行規劃。正式指標優先序、稀少關卡判讀、Logistic/RF 特徵集與 cold-start 母體待團隊確認。跨語言載入非 IRT 模型的環境 UNKNOWN，本階段交付可重現本機推論與 schema 給整合組員。每一 milestone 完成時依 [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) 更新測試與剩餘風險。

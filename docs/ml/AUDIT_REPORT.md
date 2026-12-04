@@ -102,9 +102,9 @@ flowchart TD
 
 `web/src/main.ts:296 parameters,383 showQuestion,507 init` 依 level 查 `difficulty_by_level`；五關 b 為 −1.8/−1.1/−0.4/0.3/1.0。上傳當題 p 使用 before，after 加入本題。前端靜態 import 指名的 mock JSON，啟動時檢查題庫版本；更換參數需符合鍵名、所有 level、版本並重建前端。無通用 predictor API、XGB loader 或訓練版參數註冊。Python 對照在 `web/tests/irt-reference.py:8 eap`，沒有估 b 的程序。
 
-## 9. Existing Baseline Analysis
+## 9. Historical XGBoost Baseline Analysis
 
-以下函式均位於 `models/baseline/baseline.py`。
+以下為歷史 XGBoost Baseline 的稽核快照。函式及行號對應上方稽核所列的 `model-opt` commit。同一舊版訓練器在上游更新前的 main 版本為 `1f18222`，當時已擴充為十個欄位。
 
 | 階段 | SOURCE 與限制 |
 |---|---|
@@ -194,4 +194,10 @@ SOURCE／INFERENCE：create-only 與固定 session_id 能防同鍵覆寫；child
 
 ## M1.2 後續註記
 
-上方保留原 audit 當時的題庫與八欄 baseline。合併後的 baseline.py 已有 knowledge／logic，現行十欄順序和 T4 規劃相符。新版驗證與合成結果見 [M1.2 驗收](DEVELOPMENT_PROGRESS.md#m12-當前題庫相容性驗收)。舊版正式資料退出新版研究。
+上方保留原 audit 當時的題庫與八欄 baseline。歷史 main 版本 `1f18222` 加入 knowledge／logic，當時的十欄順序和 T4 規劃相符。該階段的驗證與合成結果見 [M1.2 驗收](DEVELOPMENT_PROGRESS.md#m12-當前題庫相容性驗收)。舊版正式資料退出新版研究。
+
+## 2026-12-04 上游 Baseline 相容性
+
+`9e417f2` 將 `models/baseline/baseline.py` 改為免訓練的 Rule-based Predictor。它會拒絕 `knowledge`／`logic`，省略 `n_options` 時會把 Level 3 推導為 3 個選項，而 `prototype-0.4.2` 的 Level 3 為 9 個。其評估 CLI 仍可用 `--split_file` 讀取含 `test` 幼兒清單的 `child_split.json`，此介面與 T5 GroupKFold 產物各自獨立。
+
+正式 T4 使用自身的 m2-v1 schema、候選題資料與投影。上游整合後的 `KeyError: 'NUM_FEATURES'` 發生於回歸測試讀取舊常數，詳細修正見開發進度紀錄。

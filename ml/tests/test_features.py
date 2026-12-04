@@ -1,4 +1,3 @@
-import ast
 from dataclasses import replace
 
 import pytest
@@ -8,7 +7,6 @@ from adaptive_ml.features import (
     CandidateQuestion, ChildProfile, PriorResponse, SessionContext, build_one,
     feature_count, feature_names, project_features, schema_document,
 )
-from conftest import ROOT
 
 
 @pytest.fixture
@@ -22,21 +20,36 @@ def example():
     return profile, questions, responses
 
 
-def test_schema_and_baseline_order(example):
-    tree = ast.parse((ROOT / "models/baseline/baseline.py").read_text(encoding="utf-8"))
-    constants = {node.targets[0].id: ast.literal_eval(node.value) for node in tree.body
-                 if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
-                 and node.targets[0].id in {"NUM_FEATURES", "SKILLS"}}
-    expected_static = (*constants["NUM_FEATURES"], *(f"type_{kind}" for kind in constants["SKILLS"]))
-    expected_history = ("history_count", "historical_accuracy", "recent_accuracy",
-                        "historical_mean_response_time", "historical_mean_audio_replays")
+def test_schema_and_feature_order(example):
+    expected_static = (
+        "age_month",
+        "question_difficulty",
+        "n_options",
+        "seq_num",
+        "type_color",
+        "type_shape",
+        "type_size",
+        "type_hybrid",
+        "type_knowledge",
+        "type_logic",
+    )
+    expected_optimized = (
+        *expected_static,
+        "history_count",
+        "historical_accuracy",
+        "recent_accuracy",
+        "historical_mean_response_time",
+        "historical_mean_audio_replays",
+    )
     assert feature_names("static") == expected_static == feature_names()[:10]
-    assert feature_names() == expected_static + expected_history
+    assert feature_names() == expected_optimized
     assert (feature_count("static"), feature_count()) == (10, 15)
     schema = schema_document()
     assert schema["feature_sets"]["optimized"]["groups"] == ["static", "historical_basic"]
     assert schema["feature_sets"]["static"]["groups"] == ["static"]
-    assert schema["nullable_fields"] == list(expected_history[1:])
+    assert schema["feature_sets"]["static"]["ordered_feature_names"] == list(expected_static)
+    assert schema["feature_sets"]["optimized"]["ordered_feature_names"] == list(expected_optimized)
+    assert schema["nullable_fields"] == list(expected_optimized[11:])
     assert fingerprint(schema) == fingerprint(schema_document())
     profile, questions, _ = example
     values = build_one(profile, [], questions[0])

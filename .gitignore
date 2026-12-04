@@ -40,3 +40,9 @@ web/dist-test/
 
 # Realtime Database emulator logs
 database-debug.log*
+
+# ML temporary test artifacts
+/.t6-check-*/
+/.ml-test-*/
+/.pytest-*/
+/.pytest_cache/

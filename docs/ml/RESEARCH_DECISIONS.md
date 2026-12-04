@@ -35,13 +35,49 @@ Round 1 的正式比較固定使用以 `child_id` 分組的五折 GroupKFold。�
 |T2 synthetic|依題庫和 plans 產生多位虛構幼兒的本機 JSON，保存 seed 與生成設定。|跑相同 parsing、驗證、fold、訓練、評估及測試匯出流程。效能數字僅作工程檢查。|
 |正式資料|研究團隊於蒐集與交付時確認受測資格，操作者確認 real 來源與使用範圍。正式模型只用當前題庫有效 R1 資料。禁止跨版本合併訓練、難度校準及沿用舊參數。|正式 R1 使用 eligible_formal_round1；fixture／synthetic 僅供工程測試。答對率、RT 或裝置資訊不作為任意排除依據。正式比較另評估錯答群組數及收案完整性。詳見 [驗收紀錄](DEVELOPMENT_PROGRESS.md#m11-最終驗收)。|
 
+## T6 Checkpoint 核准範圍
+
+Checkpoint A 核准共用訓練基礎設施。Checkpoint B 核准 Per-level Mean、Logistic Regression、Random Forest，預測幼兒首次回答候選題的答對機率。Checkpoint C 核准兩版 XGBoost。Checkpoint D 核准 Per-level IRT 校準、場次內 EAP 和六模型訓練驗收。
+
+`9e417f2` 將平台 Baseline 改為免訓練的 Rule-based Predictor，原 XGBoost Baseline（`1f18222`）作為歷史參考。平台預測器獨立於六種正式比較模型。兩版研究用 XGBoost 以 m2-v1 與 T4 投影決定 10／15 欄順序。Checkpoint C 維持按幼兒分組的 inner validation、early stopping 與全 outer train 重訓規劃。
+
+- `source_kind` 來自 T4，`split_mode` 來自 T5，`purpose` 由操作者明示，`budget` 來自設定檔。Engineering 接受通過既有驗證的三種來源與兩種 split、budget，也可執行已實作的模型子集。Research 要求當前且全部納入場次皆具資格的 real 資料、正式五折、full budget 和全六個模型已可用且全部獲選。
+- Master seed 設為 42，各折 seed 為 `(master_seed + fold_id) % 2**32`。模型共用同一組外折及各折 seed，每折每模型建立新狀態。
+- OOF 以 `(model_id, session_id, seq_num)` 唯一識別並核對固定的 fold、child、真值及機率。所有模型共享同一 input identity，題目 metadata 從 T4 join。
+- 各折模型綁定 T4 dataset、T5 split、設定及 seed，產物原檔另存 SHA-256。整批產物通過覆蓋、對齊和重載檢查後才原子發布。任一必要折模型失敗中止整次執行。 [T6 產物契約](DATA_SCHEMA.md#t6-訓練產物)
+
+### Checkpoint B 模型政策
+
+- Per-level Mean 只用難度。各關訓練答對數為 s、作答數為 n。混合類別用 s/n，全對或全錯用 (s+0.5)/(n+1)。缺關以整折訓練答對數與總筆數套用相同公式，並記錄缺關。訓練只有單類時仍能使用平滑機率並記錄警示。
+- LR 與 RF 使用同一組 optimized 15 欄。兩者各自在每折訓練集 fit `SimpleImputer(strategy="median", keep_empty_features=True, add_indicator=False)`。整欄訓練缺值時保留欄位並以 0 補該欄缺值，測試資料的合法值仍照常通過。LR 在補值後以同一折訓練集 fit `StandardScaler`。
+- LR 使用 L2、`C=1.0`、`l1_ratio=0.0`、`lbfgs`、截距、`max_iter=1000`、`tol=1e-4` 及等權重。Full budget 遇到 `ConvergenceWarning` 中止，smoke 可保存預測並標記收斂警示。
+- RF 平均各樹葉節點的正類機率。Full 為 300 棵，smoke 為 12 棵。兩者使用深度上限 4、葉節點最少 10 筆、`sqrt` 特徵抽樣、bootstrap、Gini、等權重、單工作程序及 fold seed。記錄只有根節點的情況。
+- LR 與 RF 拒絕單類訓練集，測試集只有單類時照常預測。依 `classes_` 取標籤 1 的機率，保留合法端點。完整 pipeline 用 joblib 保存，只從可信本機訓練產物載入。發布前每折比較重載機率，容差為 `atol=1e-12, rtol=0`。
+
+### Checkpoint C 模型政策
+
+- Static 與 Optimized 分別使用 T4 的 10／15 欄，目標為 `target.is_correct`。NaN 直接交給 XGBoost，整欄缺值與常數欄保留其位置。
+- 只取該折 outer train 的排序後唯一幼兒 ID，以 `GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=fold_seed)` 分組後再映射回作答列。至少需要 2 位內切訓練幼兒、1 位內切驗證幼兒，且兩側各有 0 和 1。人數不足或任一內切標籤單類時，用固定輪數直接 fit 完整 outer train。Outer train 單類、非法診斷、套件、fit 或重載失敗均中止。
+- 探索模型在單一內切驗證集以 log loss 選 `best_iteration + 1`。即使跑滿預算，仍使用該最佳值。各版本可選出不同輪數。最終模型使用新 estimator、完整 outer train 及固定輪數，停用 early stopping。
+- 共用 XGBoost 3.2.0 設定為 `binary:logistic`、`logloss`、`hist`、`cpu`、`n_jobs=1`、`max_depth=3`、`learning_rate=0.05`、`min_child_weight=5`、`subsample=0.8`、`colsample_bytree=0.8`、`reg_lambda=2.0`、`reg_alpha=0.0`、`gamma=0.0`，並傳入各折 seed。Full 的最大輪數／patience／固定輪數為 500／30／100，smoke 為 20／4／10。
+- 其餘採 3.2.0 預設，包括 NaN 缺值標記、`gbtree`、`depthwise`、`max_bin=256`、`sampling_method=uniform`、`colsample_bylevel=1`、`colsample_bynode=1`、`num_parallel_tree=1`、`scale_pos_weight=1`、自動估計的 `base_score` 及無單調性或互動限制。 [XGBoost 3.2.0 參數參考](https://github.com/dmlc/xgboost/blob/v3.2.0/doc/parameter.rst)
+- 最終模型使用原生 JSON，輸出未修改精度的正類機率。重載逐折比對 `atol=1e-7, rtol=0`，三個 B 模型仍使用 `atol=1e-12, rtol=0`。
+
+### Checkpoint D 模型政策
+
+- 每個外折獨立估 L1–L5 的共享難度。鑑別度 1，猜測下限為各題實際選項數的倒數。以 N(0,1) 定義能力尺度，在 `[-8, 8]` 上使用間距 0.1 的 161 點，離散權重總和為 1。同幼兒的條件 log likelihood 合併後再用 logsumexp 積分。使用 float64、`log_expit` 及 `logaddexp` 保留極端機率的 log likelihood。
+- 難度採獨立 N(0,3²) 先驗。最佳化目標是各幼兒負邊際 log likelihood 的總和加 `Σ b²/18`。解析梯度按幼兒後驗權重加總各題導數，再加 `b/9`。答對項導數使用 log-space 的 `−(1−c)σ(z)σ(−z)/p`，答錯項為 `σ(z)`，其中 `z=θ−b`。
+- Full 和 smoke 都以零向量為初始值，使用 SciPy 無有限 bounds 的 L-BFGS-B。固定 `maxiter=500`、`ftol=1e-12`、`gtol=1e-6`，其餘採 SciPy 預設。接受條件包含成功狀態、有限值、目標無數值惡化，以及最終梯度無窮範數 ≤1e-4。缺整關或校準失敗時中止發布。非遞增順序、單類關卡照實記錄。整折只有一類時，工程訓練記弱識別警示，正式研究拒絕。 [SciPy L-BFGS-B](https://docs.scipy.org/doc/scipy-1.15.3/reference/optimize.minimize-lbfgsb.html)
+- 在解附近以步長 1e-4 對解析梯度做中央差分並對稱化 Hessian。矩陣有限、正定且條件數 ≤1e10 時，以線性方程求逆矩陣對角線，再開根號為 `b_local_sd`。不可靠時保留診斷及警示，`b_local_sd` 為 null。這是懲罰目標的局部高斯近似。能力 SE 則是給定固定 b 的後驗 SD，預測評估的不確定性留待 T7。
+- 場次第一題的 θ=0、SE=1。後續用同場嚴格答前歷史在相同網格更新後驗，將 EAP θ 代入候選題的反應公式。每題在新增作答前輸出預測與答前能力。測試資料只更新場次內能力。Python 與 TypeScript 共用相同的先驗和機率語意，Python 對後驗採 logsumexp 正規化。
+
 ## 分工及與 SPEC 的差異
 
 |原文件或既有系統|本次採用的範圍|
 |---|---|
 |SPEC §5.3 描述 Admin SDK 匯出|後端負責交付本機 JSON；ML 從本機讀取開始。資料庫管理、Firebase 部署與匯出作業由其他人負責。|
 |SPEC §5.5 與附錄仍列 Round 1 排法 TBD／試玩|本次依現行題庫及預先產生的 140 份 plans 規劃。舊版曝光結果屬歷史開發驗收。|
-|SPEC §6 預設 IRT 為主要方法，列三種難度模型及無猜測對照|比較表中六種模型；IRT 僅做五個 per-level b，排除 per-item、LLTM、hierarchical 及額外 Rasch 對照。選模兼顧 Round 1 評估與部署需求。|
+|SPEC §6 的六模型比較與固定猜測 IRT|正式 IRT 使用五個 per-level b。選模兼顧 Round 1 評估與部署需求。|
 |SPEC FR-9 描述 IRT 驅動的前端選題|現況使用 mock IRT。ML 負責序列化與候選題機率介面；適性選題策略與前端整合由其他組員負責。|
 |SPEC §7.2–7.3 包含獨立測驗與效度／效率比較|無獨立參考測驗。此次交付以 Round 1 預測評估為主；Round 2 正式分析待施測設計確認後另定。|
 

@@ -133,3 +133,15 @@ python scripts/evaluate.py --model irt_guess
 - 一次只改跟任務有關的檔案，不要順手重構無關的程式碼。
 - 新增需求或改變設計時，先更新 SPEC.md 再寫程式。
 - 不確定幼教相關的決定（題目、施測流程、metric 定義）時，標記 `[TBD]` 並詢問，不要自己假設。
+
+## ML README Maintenance Rules
+
+- `ml/README.md` 是目前版本的操作手冊。只有任務明確授權時才能修改，且只更新與該任務直接相關的既有內容。
+- 主章節、子章節、順序、表格欄位及用途由使用者指定。新增、刪除、重新命名、重排章節或調整結構前，須取得使用者明確批准，包括為 T7、T8 新增操作小節。
+- Development Status 只保留任務與 Checkpoint 表。直接替換現有 Status，限用 Completed、In Progress、Pending。
+- 新增程式檔案時，只在 File Structure 的既有目錄樹補上對應項目及一句用途。
+- Usage & Acceptance 說明目的、前提、PowerShell 指令與預期結果。以最新 Regression Baseline 取代舊值；模型數量變動時，直接替換 Expected Counts。
+- T6 後續 Checkpoint 沿用 3.7，只更新可用模型、訓練指令、預期數量、模型專屬核對及仍適用的未實作模型防護測試。共用訓練驗收流程只保留一份。
+- Version Information 只替換對應的 Version Value。歷史狀態、測試基準與驗收結果均不累加於 README。
+- 歷史驗收、Commit History、開發問題與解決過程記在 `docs/ml/DEVELOPMENT_PROGRESS.md`；研究設計與 Hyperparameters 記在 `docs/ml/RESEARCH_DECISIONS.md`；相容性分析記在 `docs/ml/AUDIT_REPORT.md`；詳細資料格式記在 `docs/ml/DATA_SCHEMA.md`。
+- 不得將 Implementation Report 附加至 README，也不得在 README 寫入給 Codex 的開發或維護指示。
