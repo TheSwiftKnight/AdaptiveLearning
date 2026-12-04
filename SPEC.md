@@ -1,7 +1,7 @@
 # SPEC — Adaptive Learning Companion (Group 10)
 
 > 來源：`docs/Adaptive_Learning_Companion_Proposal_中文版.pdf`
-> 狀態：Draft v0.4（2026-11-23）。標記 **[TBD]** 的地方要等團隊（尤其是幼教系）確認。
+> 狀態：Draft v0.5（2026-12-03）。標記 **[TBD]** 的地方要等團隊（尤其是幼教系）確認。
 
 ---
 
@@ -17,7 +17,7 @@
 **核心研究問題**：和不依作答表現調整難度的測驗相比，ML-based Adaptive Testing 能不能更準、或用更少題目，估計出幼兒在特定任務上的能力？
 
 **明確不做的事（Non-goals）**
-- 不診斷整體認知發展，也不產生智力或正式發展評量分數。θ 只是「特定任務上的相對尺度」。
+- 不診斷整體認知發展，也不產生智力或正式發展評量分數。θ 只是「特定任務上的相對尺度」。新版加入動物特徵與複合語意後，需檢查題型間的表現與模型配適，不能直接將 θ 解讀為純視覺辨識能力。
 - 不預先假設 ML 一定比固定策略好。這是小規模 Pilot Study，要報告效果大小和不確定性。
 - 沒有提示（Hint）機制。
 - 沒有登入／帳號系統。
@@ -29,8 +29,8 @@
 | 層 | 選擇 | 說明 |
 |---|---|---|
 | 裝置 | 平板瀏覽器 | 用 Chrome／Safari 開網頁即可，可以「加到主畫面」全螢幕執行 |
-| 前端 | Vite + TypeScript | 圖形（顏色／形狀／大小）用 **SVG 直接畫**，不需要圖片素材 |
-| Hosting | Firebase Hosting | 放前端程式、語音檔、題庫 JSON |
+| 前端 | Vite + TypeScript | 圖形與動物（顏色／形狀／大小）用 **SVG 直接畫**，不需要圖片素材 |
+| Hosting | Vercel Hobby／Firebase Hosting | 放前端程式、語音檔、題庫 JSON；Vercel 以 `web/` 為 Root Directory，建置需包含根目錄的 `content/` 與 `models/` |
 | 資料庫 | **Firebase Realtime Database** | 用免費的 Spark 方案就夠：1 GB 儲存、每月 10 GB 下載，30 位孩子的資料用量遠低於上限 |
 | 驗證 | **不使用 Authentication** | 用資料庫的 security rules 限制「只能新增、不能讀取或修改」（見 §5.4） |
 | ML | Python（離線） | 匯出資料庫 JSON 後做分析和訓練 |
@@ -56,12 +56,15 @@
 - FR-1.1 **測試版**：給團隊成員測試平台。作答**完全不寫進資料庫**，只顯示在畫面上或印在 console。
 - FR-1.2 **正式版**：給施測使用，session 完成後才上傳資料（見 FR-4）。
 - FR-1.3 首頁提供「測試版」和「正式版」入口。進入後要明顯標示目前版本。專用測試 build 與 `/test` 僅提供測試版入口。
+- FR-1.4 Vercel 部署須將前端路由轉送至 `index.html`，支援直接開啟與重新整理 `/test`；題庫、語音與其他靜態檔案仍直接提供原始檔案。
 
 ### FR-2 遊戲流程
+施測設定另提供七位施測者必選選單：蔡佳蓁、江映柔、程湘妘、王芹婷、李湘芸、黃湘岑、林冠呈。Round 2 第二場沿用施測者；此資訊只存本機與 Google Sheets 登記表，不加入 Firebase payload。
+
 1. **施測者設定畫面**：
    - 每次從首頁進入都是一位新孩子，不需操作任何代號欄位。Round 2 在同一次進入流程中接續第二場。
    - 用按鈕選擇 3、4 或 5 歲，再用下拉選單選擇 0–11 個月。儲存時換算為總月齡。
-   - 選擇 Round。Round 2 第一場開始前，施測者手動選擇 A→B 或 B→A，設定畫面顯示目前的條件與場次。
+   - 目前僅開放 Round 1 正式蒐集：正式版的 Round 2 顯示為停用，附上「目前僅開放 Round 1」，開始施測時亦強制使用 Round 1。測試版仍可選擇 Round 2，第一場開始前手動選擇 A→B 或 B→A，設定畫面顯示目前的條件與場次。
 2. **操作教學畫面**：用動畫示範「聽語音 → 點圖片」，接著做第零關的練習題。
 3. **正式 10 題**（1 個 session = 10 題，不含第零關）。
 4. **結束畫面**：上傳資料，並顯示上傳成功或失敗。
@@ -82,23 +85,33 @@
   - 因此資料庫裡只有完成的 session，不需要額外的狀態欄位。
 - FR-4.3 如果上傳失敗（例如沒網路），保留 `localStorage` 裡的資料，並在設定畫面顯示「有 N 筆待上傳」，讓施測者手動重送。
 - FR-4.4 作廢後重做時，盡量出**同一關卡、但這個孩子沒做過的題目**。
+- FR-4.5 正式版完成 10 題並成功上傳 Firebase 後，另將 session_id、tester_id、tester_name、completed_at（ms epoch）、child_id、age_month、round、condition 登記至 Google Sheets；接收端另加 received_at，兩個時間均以台灣時區顯示。Firebase schema 與安全規則不變。使用獨立本機佇列與明確成功回覆，失敗可補送且不得重送已成功的 Firebase 紀錄。接收端以 session_id 去重並加鎖避免並發重複。測試版、作廢與未完成場次不登記。未設定 VITE_TESTER_LOG_URL 時仍保留待登記資料並顯示狀態。
+- FR-4.6 Google Sheets 透過 Apps Script 網頁應用程式接收資料；前端以隱藏表單 POST 與帶隨機 request ID 的 postMessage 確認寫入，避免將跨來源不透明回覆視為成功。接收程式限制來源、驗證固定施測者及各欄位，僅回覆該次結果，不提供表格讀取功能。此為無登入的施測者登記，無法作為身分認證；來源限制也不等於防偽認證。
 
-### FR-5 關卡設計（2026-11-23 更新）
+### FR-5 關卡難度重設（2026-12-03）
 
-依團隊提供的[新版題庫文件](https://docs.google.com/document/d/1SnXQ9OV8Bh6aQJuCyTTKjp1ce5Ol0XSfsKldxdbqj1I/edit)改為五階段。每題只問一個特徵，其他變化為干擾維度。
+試測發現 3–5 歲幼兒幾乎全對，重新設計 `prototype-0.4.0`，不沿用先前降低難度的設計。保留 60 題正式題（每關 12 題）與第零關；每個 session 仍為 10 題。
 
-| 關卡 | 選項數 | 盤面變化維度 |
+| 關卡 | 選項數 | 任務與干擾 |
 |---|---|---|
-| 0 | 1 | 圓形練習，不進入 IRT |
-| 1 | 3（1×3） | 1 |
-| 2 | 6（2×3） | 1 |
-| 3 | 3（1×3） | 2 |
-| 4 | 9（3×3） | 2 |
-| 5 | 9（3×3） | 3 |
+| 0 | 1 | 圓形操作練習，不納入 IRT |
+| 1 | 3 | 單一顏色／圖案／大小辨識，顏色、圖案、大小同時變化 |
+| 2 | 6 | 同類任務，增加搜尋量與重複干擾特徵 |
+| 3 | 9 | 原有辨識任務集中到前三關；另加入四隻腳／兩隻腳／有翅膀的動物特徵辨識 |
+| 4 | 9 | 兩條件 AND；干擾項包含只符合第一條件與只符合第二條件的選項 |
+| 5 | 9 | 三條件 AND，或兩組雙條件的 OR；提供只差一個條件的相近干擾項 |
 
-單一指令可問顏色、圖案或大小，`question_type` 使用 `color` / `shape` / `size`；不再出混合指令。圖案包括圓形、正方形、三角形、星星、愛心、兔子、水壺、魚、雨傘，以星星／愛心取代菱形。大小一律念「最大的」或「最小的」，全場只有一個相符極值。尺寸面積比例大／中／小為 100%／65%／35%。
+每一正式題的三種視覺維度都變化，且每個選項的完整外觀組合不重複。
 
-保留 60 題正式題＋1 題練習：文件每階段的 10 題原樣轉錄，再各加 2 題只旋轉選項位置的變體；每階段 12 題。變體的教育等值性、共同校準題、正式出題排法與新關卡難度需幼教系確認 **[TBD]**。模型僅使用更新版本的模擬參數，不視為校準結果。Round 2 正式開始前仍須凍結題庫與模型。
+`prototype-0.4.1` 補充：Level 1–3 的純顏色題，錯誤選項須使用至少兩種非目標色；Level 2–3 使用全部三種非目標色，各色數量差不超過 1。正解、位置、圖案、大小與語音指令維持不變。
+
+`prototype-0.4.2`：純大小題及含大小條件的複合題，所有選項僅使用大／小，不含 medium。純大小題找最大時只有正解為大，其餘全小；找最小時只有正解為小，其餘全大。複合題保留各條件的近似干擾，只有完整符合條件的選項為正解。若合併尺寸造成錯誤選項外觀重複，僅調整該錯誤選項顏色來保留外觀差異。顏色題與圖案題等未詢問大小的題目仍可保留中尺寸。大小面積比例維持小／中／大 = 45%／70%／100%。所有題目只有一個正解，沿用第一次點擊計分。OR 使用「…，或是…，找到其中一種就點它」，兩組完整條件中只有一組出現在盤面，避免多個合法答案。
+
+動物用明確的狗、貓、馬、鴨、雞、魚、蝴蝶 SVG；四足動物畫出四隻腳，鴨／雞畫出兩隻腳及翅膀，蝴蝶畫出翅膀與六隻腳。特徵定義由前端固定目錄提供，題庫規則使用 `legs` / `wings` 判斷，不依賴顏色或畫面尺寸推測動物知識。依使用者確認，這版不納入「比你大／跑很快」。
+
+所有正式題使用新題號 `v4_levelN_XX`；舊資料必須依 `bank_version` 分開分析，不將舊題的作答或難度參數直接套用。出題表重新產生，仍為 140 份、每份 10 題、涵蓋五關。模型版本同步更新但只保留模擬值，尚未校準；難度順序與鑑別度須用新試測結果檢驗，不能由設計直接宣稱成立。
+
+新指令匯出至 `content/tts-scripts.tsv`，必須補齊對應錄音後才能完整施測；沿用指令使用原有音檔，新指令使用新路徑，不以舊錄音代替。正式採用前的幼教系題目／語音／適齡性審查 **[TBD]**。Round 2 正式開始後凍結規則不變。
 
 ### FR-6 題庫
 - FR-6.1 題庫用一份檔案維護：`content/question_bank.json`，放在 repo 裡，跟著前端一起 build 和部署。**不放進資料庫**，所以不需要同步腳本。
@@ -106,14 +119,14 @@
 - FR-6.3 用 `npm run validate:bank` 檢查格式，CI 和 build 前都會自動跑。檢查項目：
   - `item_id` 沒有重複
   - `options` 的數量等於 `n_options`
-  - `correct_option_id` 存在，而且**只有正解符合** `target_features`
+  - `correct_option_id` 存在，而且**只有正解符合** `target_features` 或 `target_rule`
   - 音檔路徑與文字稿一致；`validate:audio` 額外檢查所有 MP3 是否齊備（正式部署前必跑）
 - FR-6.4 題庫有 `bank_version`。Round 2 開始後**凍結**，不能再改。
 - FR-6.5 題量建議：第一到第五關每關至少 8–10 題，本版維持 60 題正式題。Round 1 和 Round 2 都從這個題庫抽題。
 
 ### FR-7 Round 1：資料蒐集模式
 - FR-7.1 依預先排好的順序出題。每個 session 的 10 題涵蓋第一到第五關，每關至少 1 題。
-- FR-7.2 建議的排法：依第一至第五階段順序（3→6→3→9→9 格）。**[TBD]**
+- FR-7.2 建議的排法：依第一至第五階段順序（3→6→9→9→9 格）。**[TBD]**
 - FR-7.3 安排幾題所有孩子都會做的**共同校準題（anchor）**，用來把不同孩子的難度尺度連在一起。
 - FR-7.4 **每位孩子在 Round 1 做 1 個 session**。目標招募 **140 名幼兒**，所以 140 × 10 = **約 1,400 筆作答**。實際數量以招募情況為準。
 - FR-7.5 每個孩子只做 10 題，題目分配要讓**每一題的作答數量差不多**：
@@ -148,10 +161,11 @@
 |---|---|---|
 | `item_id` | string（唯一） | 題目代號，例如 `color_shape_003` |
 | `level` | int | 關卡 0–5 |
-| `question_type` | string | `practice` / `color` / `size` / `shape`（`hybrid` 僅保留相容歷史紀錄） |
+| `question_type` | string | `practice` / `color` / `size` / `shape` / `knowledge` / `logic`（`hybrid` 保留相容歷史紀錄） |
 | `prompt_text` | string | 實際念給孩子聽的指令，例如「請找出紅色的」 |
 | `audio_ref` | string | 音檔路徑，例如 `audio/color_shape_003.mp3` |
-| `target_features` | object | 正解必須符合的條件，例如 `{"color":"red","shape":"circle"}` |
+| `target_features` | object | 單特徵題的條件；規則題為空物件，不同時使用兩種判斷方式 |
+| `target_rule` | object（選用） | 遞迴條件：`{"all":[規則,…]}` 為 AND、`{"any":[規則,…]}` 為 OR，葉節點 `{"feature":"color","value":"red"}`；可用 color/shape/size/legs/wings |
 | `options` | array | 所有選項。陣列順序就是畫面上的位置（0 起算） |
 | `options[].option_id` | string | 題內唯一，例如 `"A"` |
 | `options[].features` | object | 例如 `{"color":"red","shape":"circle","size":"large"}`，前端依此畫出 SVG |
@@ -194,7 +208,7 @@
 | `seq_num` | int | 這個 session 中的第幾題（1–10） |
 | `question_id` | string | 對應題庫的 `item_id` |
 | `question_difficulty` | int | 關卡 1–5 |
-| `question_type` | string | `color` / `size` / `shape`（歷史資料可能為 `hybrid`） |
+| `question_type` | string | `color` / `size` / `shape` / `knowledge` / `logic`（歷史資料可能為 `hybrid`） |
 | `n_options` | int | 3、6 或 9 |
 | `selected_option` | int | 實際點的位置（0 起算） |
 | `selected_option_id` | string | 點到的 `option_id` |
@@ -229,7 +243,7 @@
         ".validate": "newData.hasChildren(['child_id','age_month','round','condition','started_at','responses']) && newData.child('age_month').isNumber() && newData.child('age_month').val() >= 24 && newData.child('age_month').val() <= 96 && newData.child('responses').hasChildren(['1','2','3','4','5','6','7','8','9','10']) && newData.child('child_id').isString() && newData.child('started_at').isNumber() && newData.child('ended_at').isNumber() && newData.child('uploaded_at').isNumber() && (newData.child('round').val() == 1 || newData.child('round').val() == 2) && (newData.child('condition').val() == 'R1' || newData.child('condition').val() == 'A' || newData.child('condition').val() == 'B')",
         "responses": {
           "$seq": {
-            ".validate": "$seq.matches(/^(10|[1-9])$/) && newData.hasChildren(['seq_num','question_id','n_options','is_correct','response_time']) && newData.child('seq_num').isNumber() && newData.child('question_id').isString() && newData.child('is_correct').isBoolean() && newData.child('response_time').isNumber() && newData.child('response_time').val() >= 0 && (newData.child('n_options').val() == 3 || newData.child('n_options').val() == 6 || newData.child('n_options').val() == 9)"
+          ".validate": "$seq.matches(/^(10|[1-9])$/) && newData.hasChildren(['seq_num','question_id','n_options','is_correct','response_time']) && newData.child('seq_num').isNumber() && newData.child('question_id').isString() && newData.child('is_correct').isBoolean() && newData.child('response_time').isNumber() && newData.child('response_time').val() >= 0 && (newData.child('n_options').val() == 3 || newData.child('n_options').val() == 6 || newData.child('n_options').val() == 9) && newData.child('question_type').isString() && (newData.child('question_type').val() == 'color' || newData.child('question_type').val() == 'size' || newData.child('question_type').val() == 'shape' || newData.child('question_type').val() == 'hybrid' || newData.child('question_type').val() == 'knowledge' || newData.child('question_type').val() == 'logic')"
           }
         }
       }
@@ -279,7 +293,7 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 ```
 
 **難度 b 的參數化**，以下三種都試，用 §7.1 的指標比較：
-1. **因素式（LLTM）**：`b = β_grid[3、6 或 9] + β_dimensions[1／2／3]`，參數最少，資料量小時最穩。
+1. **因素式（LLTM）**：`b = β_grid[3、6 或 9] + β_rule[單特徵／動物特徵／AND／OR]`，視覺變化維度在新版全為 3，不另估其係數；資料量小時優先考慮此簡化模型。
 2. **每關一個 b**：`b_level`，共 5 個參數。
 3. **階層式**：`b_item = b_level + ε_item`，其中 ε ~ N(0, σ²)，讓資料少的題目往該關卡的平均值縮。
 
@@ -348,7 +362,7 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 - **隱私與倫理**：資料庫只存匿名 `child_id` 和月齡。若需保留姓名對照，交由幼教系另外保管。要取得家長知情同意，以及幼兒適當的參與同意。
 - **資料完整性**：只上傳完成的 session，寫入後不能修改。上傳失敗要保留在本機，可以重送。
 - **可重現性**：題庫、模型、前端都要有版本號，記錄在每個 session 上。分析用固定的 random seed。
-- **成本**：全程只用 Firebase 免費的 Spark 方案（Hosting＋Realtime Database）。
+- **成本**：Firebase 只用免費的 Spark 方案（Hosting＋Realtime Database）；前端亦可部署至 Vercel Hobby。
 
 ---
 
@@ -387,7 +401,7 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 
 Firebase 上傳等待超過 15 秒時顯示失敗並保留 pending。SDK 尚在等待網路時，重送沿用同一筆寫入，避免重複新增。
 
-為符合 TTS 服務要求，每種語音指令至少 10 個中文字（不計標點），並由題庫驗證程式檢查。指令採親切的「一起來找找看，…在哪裡呢？」，練習題為「一起試試看，點一下圓形吧！」；保留單一目標特徵及「最大／最小」語意，不增加提示或尺寸形容詞。文字稿是給音檔製作者使用的衍生清單，遊戲仍只讀題庫。
+為符合 TTS 服務要求，每種語音指令至少 10 個中文字（不計標點），並由題庫驗證程式檢查。指令採親切的「一起來找找看，…在哪裡呢？」，練習題為「一起試試看，點一下圓形吧！」；新版單特徵題保留原有文字；複合指令明確念出所有條件與連接詞。文字稿是給音檔製作者使用的衍生清單，遊戲仍只讀題庫。
 
 新版 16 個 MP3 已由使用者提供並補齊，與題庫 `prototype-0.3.2` 對應；舊 TTS 不再使用。
 

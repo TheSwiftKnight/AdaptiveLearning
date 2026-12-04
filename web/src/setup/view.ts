@@ -1,4 +1,5 @@
 import { rabbit, shape, wateringCan } from '../game/graphics.ts'
+import { testers } from './testers.ts'
 
 const introView = `
   <section class="intro" aria-labelledby="intro-title">
@@ -36,12 +37,20 @@ export function homeView(testOnly: boolean) {
 </main>`
 }
 
-export const setupView = `
+export function setupView(testing: boolean) {
+  return `
 <main class="setup-layout">
   ${introView}
   <section class="setup-panel" aria-labelledby="setup-title">
     <h2 id="setup-title">施測設定</h2>
     <form id="setup-form">
+      <div class="field">
+        <label for="tester">施測者</label>
+        <select id="tester" name="tester" required>
+          <option value="" disabled selected>選擇施測者</option>
+          ${testers.map((tester) => `<option value="${tester.id}">${tester.name}</option>`).join('')}
+        </select>
+      </div>
       <fieldset class="field">
         <legend>年齡</legend>
         <div class="segmented">
@@ -59,8 +68,9 @@ export const setupView = `
         <legend>施測輪次</legend>
         <div class="segmented">
           <label><input type="radio" name="round" value="1" checked><span>Round 1</span></label>
-          <label><input type="radio" name="round" value="2"><span>Round 2</span></label>
+          <label><input type="radio" name="round" value="2" ${testing ? '' : 'disabled'}><span>Round 2</span></label>
         </div>
+        ${testing ? '' : '<small>目前僅開放 Round 1。</small>'}
       </fieldset>
       <fieldset class="field" id="round2-order" hidden disabled>
         <legend>Round 2 施測順序</legend>
@@ -84,5 +94,6 @@ export const setupView = `
     <button class="home-link" id="setup-home" type="button">← 回首頁</button>
   </section>
 </main>`
+}
 
 export const conditionLabels = { R1: 'R1 · 資料蒐集', A: 'A · 固定選題', B: 'B · 適性選題' }

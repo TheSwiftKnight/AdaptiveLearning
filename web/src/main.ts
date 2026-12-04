@@ -5,6 +5,8 @@ import { estimateAbility, probability, selectMostInformative, type Observation }
 import { questionAudio } from './game/audio.ts'
 import { shape, speaker } from './game/graphics.ts'
 import { createLocalStore, type ChildProgress } from './session/local.ts'
+import { createTesterLogStore, sendTesterLog } from './session/tester-log.ts'
+import { testers } from './setup/testers.ts'
 import { adaptivePool, fixedPlan, nextCondition, round2Order } from './setup/plans.ts'
 import { conditionLabels, homeView, setupView } from './setup/view.ts'
 import { tutorialView } from './tutorial/view.ts'
@@ -18,6 +20,7 @@ const difficulty = mockModel.difficulty_by_level as Record<number, number>
 
 interface ActiveSession {
   id: string
+  testerId: string
   draft: SessionDraft
   progress: ChildProgress
   plan: Item[]
@@ -26,6 +29,8 @@ interface ActiveSession {
 
 let testing: boolean | undefined
 let store: ReturnType<typeof createLocalStore>
+let testerLog: ReturnType<typeof createTesterLogStore>
+let selectedTester = ''
 let bank: { bank_version: string; items: Item[] }
 let active: ActiveSession | undefined
 let audio: ReturnType<typeof questionAudio> | undefined
@@ -100,6 +105,8 @@ function showHome() {
   function enter(isTesting: boolean) {
     testing = isTesting
     store = createLocalStore(isTesting, localStorage, sessionStorage)
+    testerLog = createTesterLogStore(isTesting, localStorage,
+      (record) => sendTesterLog(import.meta.env.VITE_TESTER_LOG_URL ?? '', record))
     store.clearDraft()
     showSetup()
   }
@@ -109,14 +116,19 @@ function showHome() {
 }
 
 function showSetup(message = '') {
-  layout(setupView)
+  layout(setupView(Boolean(testing)))
   const form = element<HTMLFormElement>('setup-form')
   const months = element<HTMLSelectElement>('months')
+  const tester = element<HTMLSelectElement>('tester')
+  tester.value = selectedTester
+  tester.disabled = Boolean(lastSetup)
   const orderField = element<HTMLFieldSetElement>('round2-order')
   const condition = element('condition')
   const assignment = element('assignment')
   const error = element('setup-error')
-  const round = () => lastSetup?.round ?? Number(new FormData(form).get('round')) as 1 | 2
+  const round = (): 1 | 2 => testing
+    ? lastSetup?.round ?? Number(new FormData(form).get('round')) as 1 | 2
+    : 1
   const currentProgress = (): ChildProgress => {
     if (lastSetup) {
       const saved = store.getChild(lastSetup.child_id)
@@ -191,6 +203,11 @@ function showSetup(message = '') {
     }
 
     const fields = new FormData(form)
+    const testerId = lastSetup ? selectedTester : String(fields.get('tester') ?? '')
+    if (!testers.some((entry) => entry.id === testerId)) {
+      showError('請選擇施測者。')
+      return
+    }
     const age = lastSetup?.age_month ?? Number(fields.get('years')) * 12 + Number(fields.get('months'))
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
     const setup: Setup = {
@@ -202,6 +219,7 @@ function showSetup(message = '') {
     }
     const session: ActiveSession = {
       id,
+      testerId,
       progress,
       plan: selected === 'B' ? [] : fixedPlan(bank.items, progress, selected),
       history: [],
@@ -224,6 +242,7 @@ function showSetup(message = '') {
       return
     }
     active = session
+    selectedTester = testerId
     lastSetup = setup
     layout(tutorialView, true)
     element('try-practice').addEventListener('click', () => showQuestion(bank.items.find((item) => item.level === 0)!))
@@ -238,10 +257,13 @@ function showSetup(message = '') {
 function showDeliveryControls(message = '') {
   const root = element('delivery-controls')
   const pending = store.pendingIds()
+  const logPending = testerLog.pendingIds()
   root.innerHTML = `
-    <details class="delivery-details" ${pending.length || message ? 'open' : ''}>
+    <details class="delivery-details" ${pending.length || logPending.length || message ? 'open' : ''}>
       <summary>待上傳紀錄</summary>
       ${pending.length ? `<p>有 ${pending.length} 筆紀錄尚未上傳至資料庫。</p><button id="retry" class="button secondary" type="button">重新上傳</button>` : '<p>目前沒有待上傳的紀錄。</p>'}
+      ${logPending.length ? `<p>有 ${logPending.length} 筆 Google Sheet 施測紀錄待登記。</p><button id="retry-log" class="button secondary" type="button">補送施測登記</button>` : ''}
+      ${!import.meta.env.VITE_TESTER_LOG_URL ? '<p>Google Sheet 登記尚未啟用，完成後的登記資料會先保留在本機。</p>' : ''}
       <p id="retry-status" class="delivery-status" role="status"></p>
     </details>`
   element('retry-status').textContent = message
@@ -249,9 +271,26 @@ function showDeliveryControls(message = '') {
     (event.currentTarget as HTMLButtonElement).disabled = true
     const results = await Promise.allSettled(pending.map((id) => store.upload(id)))
     const failed = results.filter((result) => result.status === 'rejected').length
+    await retryTesterLogs()
     if (!root.isConnected) return
     showDeliveryControls(failed ? `有 ${failed} 筆紀錄上傳失敗，請確認網路後再試。` : '所有紀錄已上傳成功。')
   })
+  element<HTMLButtonElement>('retry-log')?.addEventListener('click', async (event) => {
+    (event.currentTarget as HTMLButtonElement).disabled = true
+    await retryTesterLogs()
+    if (root.isConnected) showDeliveryControls(testerLog.pendingIds().length
+      ? '仍有施測登記待補送，請確認網路、登記網址，及對應的資料庫紀錄已上傳。'
+      : 'Google Sheet 施測登記已全部完成。')
+  })
+}
+
+async function retryTesterLogs() {
+  // A Sheet retry must never resend a completed Firebase write.
+  for (const id of testerLog.pendingIds()) {
+    if (store.isUploaded(id)) {
+      try { await testerLog.upload(id) } catch { /* Retain for manual retry. */ }
+    }
+  }
 }
 
 function parameters(item: Item) {
@@ -428,6 +467,7 @@ async function finish(session: ActiveSession, feedbackMs: number) {
     let message = '已完成 10 題。'
     let saved = false
     try {
+      testerLog.enqueue(session.id, completed, session.testerId)
       store.enqueue(session.id, completed)
       if (!session.progress.completed.includes(completed.condition)) session.progress.completed.push(completed.condition)
       store.saveChild(completed.child_id, session.progress)
@@ -439,6 +479,12 @@ async function finish(session: ActiveSession, feedbackMs: number) {
       try {
         await store.upload(session.id)
         message = '資料已成功上傳至資料庫。'
+        try {
+          await testerLog.upload(session.id)
+          message += 'Google Sheet 施測登記成功。'
+        } catch {
+          message += '施測登記尚未完成，可從設定畫面補送。'
+        }
       } catch {
         message = '上傳失敗，可從正式版的施測設定重送。'
       }

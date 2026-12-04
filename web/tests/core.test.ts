@@ -5,7 +5,10 @@ import { test } from 'node:test'
 import { estimateAbility, information, probability, selectMostInformative } from '../src/adaptive/irt.ts'
 import { createLocalStore, type ChildProgress } from '../src/session/local.ts'
 import { adaptivePool, fixedPlan, nextCondition } from '../src/setup/plans.ts'
+import { setupView } from '../src/setup/view.ts'
 import type { CompletedSession, Item } from '../src/types/index.ts'
+import { asksAboutSize, matchesRule, matchesTarget } from '../src/game/targets.ts'
+import { shape } from '../src/game/graphics.ts'
 
 function memoryStorage() {
   const values = new Map<string, string>()
@@ -17,6 +20,73 @@ function memoryStorage() {
     removeItem: (key: string) => { values.delete(key) },
   }
 }
+
+test('size and compound size questions use only large/small with a unique answer', () => {
+  const { items }: { items: Item[] } = JSON.parse(readFileSync(
+    new URL('../../content/question_bank.json', import.meta.url), 'utf8'))
+  const questions = items.filter(asksAboutSize)
+  assert.ok(questions.length > 0)
+  for (const item of questions) {
+    assert.deepEqual([...new Set(item.options.map((option) => option.features.size))].sort(), ['large', 'small'], item.item_id)
+    const matching = item.options.filter((option) => matchesTarget(option.features, item))
+    assert.deepEqual(matching.map((option) => option.option_id), [item.correct_option_id], item.item_id)
+  }
+})
+
+test('AND/OR evaluate full branches and animal traits independently of appearance', () => {
+  const dog = { shape: 'dog', color: 'red', size: 'small' } as const
+  const duck = { shape: 'duck', color: 'blue', size: 'large' } as const
+  assert.equal(matchesRule(dog, { feature: 'legs', value: 4 }), true)
+  assert.equal(matchesRule(duck, { feature: 'legs', value: 4 }), false)
+  assert.equal(matchesRule(duck, { feature: 'wings', value: true }), true)
+  const rule = { any: [
+    { all: [{ feature: 'color', value: 'red' }, { feature: 'shape', value: 'dog' }] },
+    { all: [{ feature: 'color', value: 'blue' }, { feature: 'shape', value: 'duck' }] },
+  ] } as const
+  // Exercise the truth table, including cross-paired partial matches.
+  const mutableRule = JSON.parse(JSON.stringify(rule))
+  assert.equal(matchesRule(dog, mutableRule), true)
+  assert.equal(matchesRule(duck, mutableRule), true)
+  assert.equal(matchesRule({ ...dog, color: 'blue' }, mutableRule), false)
+  assert.equal(matchesRule({ ...duck, color: 'red' }, mutableRule), false)
+  assert.equal(matchesRule({ shape: 'square', color: 'red', size: 'small' }, { feature: 'legs', value: 0 }), false)
+})
+
+test('redesigned bank has unique answers, rendered animals and both OR branches represented', () => {
+  const { items }: { items: Item[] } = JSON.parse(readFileSync(
+    new URL('../../content/question_bank.json', import.meta.url), 'utf8'))
+  const branches = new Set<number>()
+  for (const item of items) {
+    assert.deepEqual(item.options.filter((option) => matchesTarget(option.features, item))
+      .map((option) => option.option_id), [item.correct_option_id], item.item_id)
+    for (const option of item.options) {
+      const svg = shape(option.features)
+      assert.doesNotMatch(svg, /undefined|NaN/)
+      assert.match(svg, /<(path|circle|rect|ellipse) /)
+    }
+    if (item.target_rule && 'any' in item.target_rule) {
+      const correct = item.options.find((option) => option.option_id === item.correct_option_id)!
+      const rules = item.target_rule.any
+      branches.add(rules.findIndex((rule) => matchesRule(correct.features, rule)))
+      for (const rule of rules) {
+        if (!('all' in rule)) continue
+        for (const term of rule.all) {
+          assert.ok(item.options.some((option) => !matchesTarget(option.features, item) &&
+            !matchesRule(option.features, term) && rule.all.filter((other) => other !== term)
+              .every((other) => matchesRule(option.features, other))), `${item.item_id}: missing OR near miss`)
+        }
+      }
+    }
+  }
+  assert.deepEqual([...branches].sort(), [0, 1])
+})
+
+test('production disables Round 2 while testing keeps it selectable', () => {
+  assert.match(setupView(false), /name="round" value="1" checked/)
+  assert.match(setupView(false), /name="round" value="2" disabled/)
+  assert.match(setupView(false), /目前僅開放 Round 1/)
+  assert.doesNotMatch(setupView(true), /name="round" value="2"[^>]*disabled/)
+})
 
 test('EAP matches the Python reference for 3-, 6- and 9-option items', () => {
   const observations = Array.from({ length: 10 }, (_, index) => ({

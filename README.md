@@ -22,7 +22,7 @@ Vite 同時支援根目錄與 `web/` 的環境設定：同一變數以 `web/` �
 
 ## 題庫與 TTS 交付
 
-已按[新版五階段文件](https://docs.google.com/document/d/1SnXQ9OV8Bh6aQJuCyTTKjp1ce5Ol0XSfsKldxdbqj1I/edit)改為單一特徵指令，保留 **60 題正式題＋1 題練習**。每階段 12 題：文件原有 10 題加 2 題選項位置變體。題庫版本為 `prototype-0.3.2`；題目、變體與正式施測排法仍須幼教系確認。
+已按[新版五階段文件](https://docs.google.com/document/d/1SnXQ9OV8Bh6aQJuCyTTKjp1ce5Ol0XSfsKldxdbqj1I/edit)改為單一特徵指令，保留 **60 題正式題＋1 題練習**。每階段 12 題：文件原有 10 題加 2 題選項位置變體。題庫版本為 `prototype-0.3.3`；題目、變體與正式施測排法仍須幼教系確認。
 
 - 題目文字與正解唯一來源：[content/question_bank.json](content/question_bank.json)，每題的 `prompt_text` 是完整朗讀稿。
 - 給 TTS 使用的不重複指令清單：[content/tts-scripts.tsv](content/tts-scripts.tsv)，只含 `prompt_text` 與 `audio_paths` 兩欄，可用試算表開啟。每種文字至少 10 個中文字（不計標點），只列一次；多個路徑以 `; ` 分隔，生成一次後複製到各路徑即可。
@@ -66,3 +66,13 @@ firebase deploy --only hosting,database
 
 Firebase 設定與規則整合自 `origin/backend`；`database.rules.json` 僅允許新增、拒絕讀取或改寫。條件 B 仍使用[模擬參數](models/item_params_mock_v1.json)，新版五階段的正式校準尚待研究資料。出題表可用 `node web/scripts/generate-plans.ts` 重建。
 
+### Vercel 部署
+
+- 匯入本 repo，Production Branch 設為 `main`、Framework Preset 選 Vite、Node.js 選 24.x。
+- Root Directory 設為 `web`，啟用 **Include source files outside of the Root Directory in the Build Step**，讓建置可使用 `content/` 與 `models/`。
+- Install Command：`npm ci`；Build Command：`npm run validate:audio && npm run build`；Output Directory：`dist`。
+- 依 `web/.env.example` 在 Vercel 填入六個 `VITE_FIREBASE_*`，類型選 Config，並設定 `VITE_USE_EMULATOR=false`。Production 使用正式 Firebase 專案設定；變數修改後須重新部署。
+- `web/vercel.json` 提供 SPA rewrite，支援直接開啟或重新整理 `/test`，靜態資源仍由 Vercel 直接提供。
+- Vercel 不會部署 Firebase Security Rules。從 repo 根目錄確認 `firebase use` 的目標後，另執行 `firebase deploy --only database`。
+
+部署後從首頁進入正式版，使用虛構施測資料完成十題，確認畫面顯示上傳成功，並在目標 Firebase Console 檢查 `/sessions` 的完整紀錄；測試版與 `/test` 不寫入資料庫。

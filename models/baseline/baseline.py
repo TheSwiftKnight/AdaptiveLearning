@@ -125,6 +125,7 @@ def main():
     ap.add_argument("--output", help="輸出 JSON 檔路徑（預設印到 stdout）")
     ap.add_argument("--threshold", type=float, default=0.5, help="P(答對) >= 此值 視為會答對")
     ap.add_argument("--params", help="JSON 檔，覆寫 DEFAULT_PARAMS")
+    ap.add_argument("--no-proba", action="store_true", help="輸出時不包含 p_correct")
     ap.add_argument("--eval", metavar="CSV", help="用作答資料 CSV 檢驗參數（選用）")
     ap.add_argument("--split_file", help="搭配 --eval，只評估 child_split.json 中的 test 幼兒")
     args = ap.parse_args()

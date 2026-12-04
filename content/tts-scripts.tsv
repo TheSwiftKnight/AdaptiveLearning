@@ -1,17 +1,39 @@
 ﻿prompt_text	audio_paths
 一起試試看，點一下圓形吧！	content/audio/practice.mp3
 一起來找找看，紅色的在哪裡呢？	content/audio/red.mp3
-一起來找找看，黃色的在哪裡呢？	content/audio/yellow.mp3
-一起來找找看，藍色的在哪裡呢？	content/audio/blue.mp3
 一起來找找看，雨傘在哪裡呢？	content/audio/umbrella.mp3
+一起來找找看，最大的在哪裡呢？	content/audio/large.mp3
+一起來找找看，黃色的在哪裡呢？	content/audio/yellow.mp3
 一起來找找看，圓形在哪裡呢？	content/audio/circle.mp3
+一起來找找看，最小的在哪裡呢？	content/audio/small.mp3
+一起來找找看，藍色的在哪裡呢？	content/audio/blue.mp3
 一起來找找看，三角形在哪裡呢？	content/audio/triangle.mp3
 一起來找找看，正方形在哪裡呢？	content/audio/square.mp3
-一起來找找看，最大的在哪裡呢？	content/audio/large.mp3
-一起來找找看，最小的在哪裡呢？	content/audio/small.mp3
-一起來找找看，水壺在哪裡呢？	content/audio/watering-can.mp3
-一起來找找看，星星在哪裡呢？	content/audio/star.mp3
 一起來找找看，綠色的在哪裡呢？	content/audio/green.mp3
-一起來找找看，魚在哪裡呢？	content/audio/fish.mp3
-一起來找找看，愛心在哪裡呢？	content/audio/heart.mp3
+一起來找找看，水壺在哪裡呢？	content/audio/watering-can.mp3
 一起來找找看，兔子在哪裡呢？	content/audio/rabbit.mp3
+一起來找找看，有四隻腳的動物在哪裡呢？	content/audio/v4-l3-09.mp3; content/audio/v4-l3-12.mp3
+一起來找找看，有兩隻腳的動物在哪裡呢？	content/audio/v4-l3-10.mp3
+一起來找找看，有翅膀的動物在哪裡呢？	content/audio/v4-l3-11.mp3
+一起來找找看，紅色而且是圓形的圖片在哪裡呢？	content/audio/v4-l4-01.mp3
+一起來找找看，藍色而且是正方形的圖片在哪裡呢？	content/audio/v4-l4-02.mp3
+一起來找找看，黃色而且是三角形的圖片在哪裡呢？	content/audio/v4-l4-03.mp3
+一起來找找看，綠色而且是星星的圖片在哪裡呢？	content/audio/v4-l4-04.mp3
+一起來找找看，紅色而且是愛心的圖片在哪裡呢？	content/audio/v4-l4-05.mp3
+一起來找找看，藍色而且是圓形的圖片在哪裡呢？	content/audio/v4-l4-06.mp3
+一起來找找看，紅色而且有四隻腳的動物在哪裡呢？	content/audio/v4-l4-07.mp3; content/audio/v4-l4-11.mp3
+一起來找找看，藍色而且有翅膀的動物在哪裡呢？	content/audio/v4-l4-08.mp3; content/audio/v4-l4-12.mp3
+一起來找找看，黃色而且有四隻腳的動物在哪裡呢？	content/audio/v4-l4-09.mp3
+一起來找找看，綠色而且有翅膀的動物在哪裡呢？	content/audio/v4-l4-10.mp3
+一起來找找看，紅色、大的圓形在哪裡呢？	content/audio/v4-l5-01.mp3
+一起來找找看，藍色、小的正方形在哪裡呢？	content/audio/v4-l5-02.mp3
+一起來找找看，黃色、大的三角形在哪裡呢？	content/audio/v4-l5-03.mp3
+一起來找找看，綠色、小的星星在哪裡呢？	content/audio/v4-l5-04.mp3
+一起來找找看，紅色、大的愛心在哪裡呢？	content/audio/v4-l5-05.mp3
+一起來找找看，藍色、小的圓形在哪裡呢？	content/audio/v4-l5-06.mp3
+一起找紅色的圓形，或是藍色的正方形，找到其中一種就點它。	content/audio/v4-l5-07.mp3
+一起找藍色的正方形，或是黃色的三角形，找到其中一種就點它。	content/audio/v4-l5-08.mp3
+一起找黃色的三角形，或是綠色的星星，找到其中一種就點它。	content/audio/v4-l5-09.mp3
+一起找綠色的星星，或是紅色的愛心，找到其中一種就點它。	content/audio/v4-l5-10.mp3
+一起找紅色的愛心，或是藍色的圓形，找到其中一種就點它。	content/audio/v4-l5-11.mp3
+一起找藍色的圓形，或是黃色的正方形，找到其中一種就點它。	content/audio/v4-l5-12.mp3
