@@ -39,6 +39,8 @@ Round 1 的正式比較固定使用以 `child_id` 分組的五折 GroupKFold。�
 
 Checkpoint A 核准共用訓練基礎設施。Checkpoint B 核准 Per-level Mean、Logistic Regression、Random Forest，預測幼兒首次回答候選題的答對機率。C 的兩版 XGBoost 和 D 的 Per-level IRT 與 EAP 仍待各自核准。
 
+`9e417f2` 將平台 Baseline 改為免訓練的 Rule-based Predictor，原 XGBoost Baseline（`1f18222`）作為歷史參考。平台預測器獨立於六種正式比較模型。兩版研究用 XGBoost 以 m2-v1 與 T4 投影決定 10／15 欄順序。Checkpoint C 維持按幼兒分組的 inner validation、early stopping 與全 outer train 重訓規劃。
+
 - `source_kind` 來自 T4，`split_mode` 來自 T5，`purpose` 由操作者明示，`budget` 來自設定檔。Engineering 接受通過既有驗證的三種來源與兩種 split、budget，也可執行已實作的模型子集。Research 要求當前且全部納入場次皆具資格的 real 資料、正式五折、full budget 和全六個模型已可用且全部獲選。
 - Master seed 設為 42，各折 seed 為 `(master_seed + fold_id) % 2**32`。模型共用同一組外折及各折 seed，每折每模型建立新狀態。兩版 XGBoost 將沿用同一 fold seed。
 - OOF 以 `(model_id, session_id, seq_num)` 唯一識別並核對固定的 fold、child、真值及機率。所有模型共享同一 input identity，題目 metadata 從 T4 join。

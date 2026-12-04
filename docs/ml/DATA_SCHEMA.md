@@ -249,7 +249,7 @@ SOURCE：`web/src/session/local.ts:73`、`web/src/session/tester-log.ts:5 Tester
 
 ## 15. Potential Static Features
 
-答前可知 age_month、seq_num、question_type、level、n_options；也可從版本化題庫取得盤面變化維度、目標屬性、anchor 標記等候選特徵。baseline.py 現用 10 欄，T4 使用相同順序並追加五個同場答前歷史欄。關卡、選項數、固定題序與 anchor 曝光有相依性，解讀模型時需檢查。child_id 僅用於分組，session_id 用於定位。是否納入額外盤面欄尚未定案。
+答前可知 age_month、seq_num、question_type、level、n_options。版本化題庫也提供盤面變化維度、目標屬性、anchor 標記等候選特徵。歷史 XGBoost Baseline（`1f18222`）曾使用十欄，正式 T4 的欄序以本文 m2-v1 契約及其投影為準，共十個靜態欄與五個同場答前歷史欄。關卡、選項數、固定題序與 anchor 曝光有相依性，解讀模型時需檢查。child_id 僅用於分組，session_id 用於定位。是否納入額外盤面欄尚未定案。
 
 ## 16. Potential Historical Features
 

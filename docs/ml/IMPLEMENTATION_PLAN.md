@@ -178,7 +178,7 @@ Per-level IRT 維持 p=c+(1-c)×sigmoid(theta-b_level)，c=1/n_options 依實際
 |任務與檔案（models/）|訓練、推論及配置|單測與驗收|
 |---|---|---|
 |T6.1 mean.py|各關 train 正確數 s、筆數 n；內點用實際 s/n。極端 0/1 採預先固定的 (s+0.5)/(n+1)；缺關用 train 全域平滑率。記錄每關數量與 fallback。|手算含缺關／全對／全錯；換 test 標籤預測不變。|
-|T6.2 xgb.py，static|沿用 binary:logistic、hist、depth=3、eta=.05、min_child_weight=5、row/column subsample=.8、lambda=2、單執行緒、傳入 seed。至多 500 trees，inner child validation logloss patience=30，兩 XGB 共用 inner IDs；inner 資料不足可預設固定 100 棵，雙方同政策。|與 baseline.build_features 固定欄序核對；類別缺席仍同寬。套件缺失明確失敗。記錄最佳輪數及全 outer train 重訓輪數。|
+|T6.2 xgb.py，static|沿用 binary:logistic、hist、depth=3、eta=.05、min_child_weight=5、row/column subsample=.8、lambda=2、單執行緒、傳入 seed。至多 500 trees，inner child validation logloss patience=30，兩 XGB 共用 inner IDs；inner 資料不足可預設固定 100 棵，雙方同政策。|依 [m2-v1 欄位契約](DATA_SCHEMA.md#t4-m2-v1-答前特徵)的固定預期欄序驗證 T4 static 投影共 10 欄，類別缺席仍同寬。套件缺失明確失敗。記錄最佳輪數及全 outer train 重訓輪數。|
 |T6.3 同 xgb.py，history|只切換 feature configuration，加入 T4 五個 prefix 欄；XGB 原生處理 NA。與 static 使用同 seed、停止規則、預算及 folds，分別記實際樹數。|共用 factory、inner/outer map、OOF 鍵與 target 全等；prefix mutation 測試通過。需要嚴格固定容量時另報兩者同輪數的敏感度分析。|
 |T6.4 sklearn_models.py，LR|固定 optimized 15 欄、逐折 median 補值與標準化，L2 Logistic（C=1、max_iter=1000）。|五折收斂，補值與標準化統計對照各折訓練資料重算，測試資料變動後參數一致。|
 |T6.5 sklearn_models.py，RF|固定 optimized 15 欄與逐折 median 補值，full 300 棵、smoke 12 棵，max_depth=4、min_samples_leaf=10、max_features=sqrt，使用 fold seed。|五折各 300 棵，重跑及重載機率一致，測試資料變動後各樹參數一致。|
@@ -248,6 +248,6 @@ fixture 執行 T1/T3/T4；smoke 先生成 JSON，再用共同 stages 執行六�
 
 ## 程式沿用與實作前待確認事項
 
-直接讀現有 bank、plans、mock JSON 格式與 fixture；沿用 baseline 的固定 one-hot 定義、XGB 有效設定與 sklearn 指標公式，將它們抽入能接收配置與 fold 的模組。以現有 TS probability/EAP 作 parity oracle。保留 baseline.py、舊產物、舊 fixture 和 web tests 作歷史對照。新版新增 local reader、validator、generator、共享 split、prefix builder、六模型 adapters、評估、匯出與 CLI。取代舊 CSV 布林強轉、推測 n_options、舊 30×30 generator、單次 split、缺套件替代模型、以列序比對、等寬單次評估等做法。
+直接讀現有 bank、plans、mock JSON 格式與 fixture。正式 one-hot 欄位與順序由 m2-v1 定義，兩版 XGBoost 使用 T4 的 static／optimized 投影（10／15 欄）。歷史 XGBoost Baseline（`1f18222`）的設定與 sklearn 指標公式可供規劃參考。自 `9e417f2` 起，`models/baseline/baseline.py` 是獨立的免訓練平台預測器。以現有 TS probability/EAP 作 parity oracle。舊 fixture 和 web tests 可供對照。研究 pipeline 規劃 local reader、validator、generator、共享 split、prefix builder、六模型 adapters、評估、匯出與 CLI，取代舊 CSV 布林強轉、推測 n_options、舊 30×30 generator、單次 split、缺套件替代模型、以列序比對、等寬單次評估等做法。
 
 本批 export 結構與研究範圍已完成驗收；跨裝置重複與後續個案覆核仍需研究團隊確認。建議先採共同完整場次以確保公平比較，但應報告排除偏差；敏感度分析可另行規劃。正式指標優先序、稀少關卡判讀、Logistic/RF 特徵集與 cold-start 母體待團隊確認。跨語言載入非 IRT 模型的環境 UNKNOWN，本階段交付可重現本機推論與 schema 給整合組員。每一 milestone 完成時依 [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) 更新測試與剩餘風險。

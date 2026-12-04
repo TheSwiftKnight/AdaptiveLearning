@@ -28,7 +28,7 @@ Git、兩份 fixture、題庫和 plans 已對照 TS types、結果畫面與上�
 ### T6 模型清單
 
 - [x] T6.1 Per-level Mean。分關機率、邊界平滑與缺關回退已通過驗收。
-- [ ] T6.2 Static XGBoost。有舊訓練器與儲存產物；須移入共同 fold 與嚴格前處理。
+- [ ] T6.2 Static XGBoost。依 m2-v1 的 10 欄 T4 投影及共用 fold 實作，歷史訓練器見 `1f18222`。
 - [ ] T6.3 Optimized XGBoost。尚缺加入歷史後的配對重訓。
 - [x] T6.4 Logistic Regression。各折訓練集補值、標準化、模型重載與五折收斂已驗收。
 - [x] T6.5 Random Forest。各折訓練集補值、固定樹數與 seed、模型重載已驗收。
@@ -289,7 +289,7 @@ Per-level Mean 使用 difficulty。Logistic Regression、Random Forest 與 Optim
 
 ## M3 · T6 Checkpoint B
 
-2026-12-04 完成三種基準，T6 為 In Progress，正式比較模型已實作 3 / 6。Checkpoint A 的使用者本機回歸歷史紀錄為 329 passed（42.95 秒），其本機 CLI 人工驗收與既有原始碼差異審查仍待確認。Checkpoint B 的 full-budget 合成工程驗收與 Local Model Training Acceptance 均為 PASS。整體 Local Manual Acceptance 仍為 Pending。C、D 及 T7–T10 待後續核准。 [本機操作](../../ml/README.md#37-t6-model-training-acceptance)
+2026-12-04 完成三種基準，T6 為 In Progress，正式比較模型已實作 3 / 6。Checkpoint A 的使用者本機回歸歷史紀錄為 329 passed（42.95 秒），其本機 CLI 人工驗收與既有原始碼差異審查仍待確認。Checkpoint B 的 full-budget 合成工程驗收、Local Model Training Acceptance 與 Local Manual Acceptance 均為 PASS。C、D 及 T7–T10 待後續核准。 [本機操作](../../ml/README.md#37-t6-model-training-acceptance)
 
 ### 使用者本機 Full-budget Training Report 驗收
 
@@ -300,7 +300,7 @@ Per-level Mean 使用 difficulty。Logistic Regression、Random Forest 與 Optim
 - Per-level Mean 五折共 25 個難度層級機率參數與 Codex 驗收結果一致。各層計數與機率計算正確，層級齊全，未使用 smoothing。
 - Logistic Regression 使用 15 個特徵，五折均收斂，依序迭代 17、21、19、18、11 次。Random Forest 使用相同的 15 個特徵，每折 300 棵樹，五折 seed 依序為 42–46，每棵樹深度皆為 4。兩模型均無訓練警告，同折的 imputer statistics 完全一致。
 
-**Checkpoint B Local Manual Acceptance：Pending。** 尚待使用者提供本機完整 pytest、CLI Protection Tests 與 Git Diff Review 的執行結果。
+**Checkpoint B Local Manual Acceptance：PASS。** 使用者已確認本機完整 pytest、CLI Protection Tests 與 Git Diff Review 通過。
 
 ### Codex 自動測試與工程驗收輸入
 
@@ -363,3 +363,10 @@ scale   10.123468,1.476298,2.528117,2.872281,.463873,.337674,.328683,1,.223391,.
 - 每模型 5 組 manifest 和模型、1,400 筆 OOF，共 15 組、4,200 筆。逐筆核對兩次訓練的 T4/T5 鍵、標籤、幼兒及折 ID。遺漏、重複、未知鍵與非法機率均為 0。兩次執行各獨立驗證 35 個檔案原始 SHA-256，首次執行的 15 個模型均重新載入並逐筆預測。
 - 重載與反轉 CLI 模型順序重跑，三模型最大絕對機率差均為 0。語意 run 指紋均為 `f6258c046a3317edcaf7286d3384ef6c6192af858db8fa1eef4ad71802a6a2d6`。本機兩次執行的 10 個 joblib SHA-256 亦相同。
 - 報告九項 integrity 皆為 true，狀態為 `engineering / full / synthetic / formal`，`test_only=false`、`comparison_complete=false`、`formal_research_eligible=false`。未實作模型、預設全選、既有輸出、兩個輸入子目錄及合成資料 research 均以代碼 2 拒絕。
+
+## Pre-Checkpoint C · 上游整合回歸
+
+- `feat/ml-model-training` 的整合點 `ca51273` 包含上游 Baseline 更新 `9e417f2`、Checkpoint A `0a48dea` 與 B `82a663e`。
+- 使用者在整合後回報 378 passed、1 failed。舊測試用 AST 讀取歷史 XGBoost Baseline（`1f18222`）的 `NUM_FEATURES` 與 `SKILLS`。上游改用免訓練規則式預測器後移除 `NUM_FEATURES`，測試組裝預期欄序時出現 `KeyError`。這是測試依賴相容性問題，T4 自身使用 m2-v1。
+- `test_schema_and_feature_order` 改以固定的 m2-v1 預期值驗證 static 10 欄及 optimized 15 欄，保留投影值、欄位分組、缺值欄位、指紋穩定性及無效投影檢查。
+- 修正後 feature tests 48 passed，完整 ML suite 379 passed、0 failed、0 skipped。Checkpoint C 工程就緒（GO），實作須等使用者核准。
