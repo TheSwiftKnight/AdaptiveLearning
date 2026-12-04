@@ -275,6 +275,14 @@ Fold 0、1、2、3、4 各有 train 112 人／1,120 列、test 28 人／280 列�
 | M2.1 Compatibility Verification | Completed |
 | T6 Readiness | GO |
 
-T1–T5 已完成。T6–T10 的實作狀態仍為 Pending。
+M2.1 驗收時，T1–T5 已完成，T6–T10 仍為 Pending。
 
 Per-level Mean 使用 difficulty。Logistic Regression、Random Forest 與 Optimized XGBoost 共用相同的 15 欄 optimized 輸入契約。Static XGBoost 使用 10 欄 static，兩版 XGBoost 用於比較加入歷史特徵前後的表現。Per-level IRT 使用 difficulty、n_options 與作答歷史。
+
+## M3 · T6 Checkpoint A
+
+共用訓練基礎設施已實作，等待使用者確認。T6 進行中，B–D 和 T7–T10 為 Pending。正式 registry 記錄六個模型及輸入契約，正式模型實作數為 0。工程驗收涵蓋設定、資格防護、相同 outer folds、train/predict 隔離、OOF、語意指紋、模型重載及失敗與並行發布。 [操作與驗收](../../ml/README.md#37-t6-checkpoint-a-驗收)
+
+原本 140 人合成資料的 `features/features.jsonl` 讀取回傳 `PermissionError: [Errno 13] Permission denied`。驗收以獨立暫存目錄、題庫 `prototype-0.4.2` 與 seed 42 重建。140 人、140 場、1,400 筆（791 對、609 錯），正式合格場數為 0。資料集與 split 指紋和 M2.1 表中的值一致。兩個替身使用五折，每折 112／28 人及 1,120／280 筆 train/test，兩模型各產出 1,400 筆 OOF，完整覆蓋同一組 T5 鍵並通過重載。這次驗收屬於 engineering run。
+
+2026-12-04 於 Windows x64、Python 3.13.2、NumPy 2.1.3、scikit-learn 1.8.0、pytest 8.2.2 執行完整 ML suite。既有 231 項、新增 98 項，合計 329 passed、0 failed、0 skipped，耗時 49.29 秒。公開 CLI 另驗證 help、正式模型尚未實作及輸入／輸出目錄防護。

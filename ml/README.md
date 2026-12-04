@@ -1,101 +1,123 @@
 # Adaptive Learning — ML Pipeline
 
+這個 Python 套件將 Round 1 的 Firebase 作答匯出轉為模型可用的資料。你可以先用合成資料練習從匯入到交叉驗證分組的完整流程，再依研究團隊確認的資料來源處理正式匯出。
+
 ## 1. Development Status
 
 | Task ID | Task Name | Description | Status |
 |---|---|---|---|
-| T1 | Data Ingestion | 匯入 Firebase JSON，轉換為逐題原始資料。 | 已完成 |
-| T2 | Synthetic Data Generation | 依目前題庫與出題計畫生成合成測試資料。 | 已完成 |
-| T3 | Data Validation & Cleaning | 驗證資料版本、欄位與正誤標籤，隔離不合法資料。 | 已完成 |
-| T4 | Feature Engineering | 建立 m2-v1 答前特徵與 10／15 欄 Feature Sets。 | 已完成 |
-| T5 | GroupKFold Splitting | 依 Child ID 建立共用的 5-fold 資料切分。 | 已完成 |
-| T6 | Model Training | 訓練基準模型、分類模型與 IRT 模型。 | Pending |
-| T7 | Model Evaluation | 比較模型預測表現、機率校準及 Cold-start 表現。 | Pending |
-| T8 | Model Export | 以完整正式資料重新訓練選定模型並輸出版本化模型。 | Pending |
-| T9 | Inference Interface | 提供幼兒資料、作答歷史與候選題目的答對機率預測介面。 | Pending |
-| T10 | CLI & Pipeline Integration | 整合完整 ML Pipeline、執行指令及操作文件。 | Pending |
+| T1 | Data Ingestion | 將 Firebase JSON 匯出轉為一列一筆的作答資料，並記錄匯入來源。 | 已完成 |
+| T2 | Synthetic Data Generation | 依題庫與出題計畫模擬幼兒作答，供開發與功能驗證。 | 已完成 |
+| T3 | Data Validation & Cleaning | 核對題庫版本、作答欄位與正誤，將異常場次隔離。 | 已完成 |
+| T4 | Feature Engineering | 根據幼兒資訊、題目特徵及先前作答紀錄建立模型輸入特徵，避免使用作答當下還不知道的資訊。 | 已完成 |
+| T5 | GroupKFold Splitting | 依幼兒 ID 建立六種模型共用的五折交叉驗證分組，同一位幼兒的資料在每折都只會落在訓練集或測試集其中一側。 | 已完成 |
+| T6 | Model Training | 建立共用訓練流程，並分階段實作六種模型來預測幼兒答對題目的機率。 | In Progress |
+| T7 | Model Evaluation | 比較模型的預測表現、預測機率與實際答對率是否一致，以及作答歷史有限時的表現。 | Pending |
+| T8 | Model Export | 用完整正式資料重新訓練選定模型，保存模型與版本資訊。 | Pending |
+| T9 | Inference Interface | 根據幼兒資訊、先前作答與候選題目，提供逐題答對機率。 | Pending |
+| T10 | CLI & Pipeline Integration | 串接資料處理、訓練和評估指令，提供完整操作指南。 | Pending |
+
+T6 分為四個 Checkpoint。目前只有 A 已實作，六種正式模型都還無法透過 CLI 訓練。
+
+| Checkpoint | 內容 | 狀態 |
+|---|---|---|
+| A | 共用訓練框架，負責讀取分折、產生測試集預測、保存並重新載入模型。 | 已實作 |
+| B | Per-level Mean、Logistic Regression、Random Forest | Pending |
+| C | Static XGBoost、Optimized XGBoost | Pending |
+| D | Per-level IRT | Pending |
 
 ## 2. File Structure
 
 ```text
 ml/
-├── pyproject.toml                   # Package、CLI 入口與 pytest 設定
-├── README.md                        # 進度、結構與操作
+├── pyproject.toml                    # Python 套件依賴、CLI 入口及測試設定
+├── README.md                         # 開發進度、程式架構與操作指南
+├── configs/
+│   ├── training_full.json            # 完整規模的模型訓練設定
+│   └── training_smoke.json           # 小規模的快速訓練驗證設定
 ├── src/adaptive_ml/
-│   ├── __init__.py                  # Package 初始化
-│   ├── cli.py                       # T1–T5 指令與產物發布
+│   ├── __init__.py
+│   ├── cli.py                        # 解析命令列參數並執行各階段程式
 │   ├── data/
-│   │   ├── __init__.py              # 資料處理套件
-│   │   ├── ingest.py                # T1 原始 JSON 匯入及指紋
-│   │   ├── metadata.py              # 當前題庫與出題表的路徑
-│   │   ├── split.py                 # T5 共用外層切分、診斷與載入
-│   │   ├── synthetic.py             # T2 合成資料生成
-│   │   └── validate.py              # T3 資料驗證及整場隔離
-│   └── features/
-│       ├── __init__.py              # T4 公開 API
-│       ├── artifacts.py             # T5 核對並讀取已發布的 T4 產物
-│       ├── build.py                 # T4 共用特徵計算與歷史前綴
-│       ├── dataset.py               # T4 產物對帳、版本防護及資料集
-│       └── schema.py                # T4 欄位定義與有序 Feature Sets
+│   │   ├── __init__.py
+│   │   ├── ingest.py                 # 將 Firebase JSON 轉為逐題作答資料並記錄來源
+│   │   ├── metadata.py               # 定位目前使用的題庫與出題計畫
+│   │   ├── split.py                  # 依幼兒分組，建立及讀取交叉驗證切分結果
+│   │   ├── synthetic.py              # 生成虛構幼兒的作答紀錄和異常範例
+│   │   └── validate.py               # 核對作答欄位、題目與正誤，隔離異常場次
+│   ├── features/
+│   │   ├── __init__.py
+│   │   ├── artifacts.py              # 讀取特徵資料集並驗證欄位、筆數和版本
+│   │   ├── build.py                  # 根據幼兒、題目與先前作答計算特徵
+│   │   ├── dataset.py                # 將符合條件的作答轉成逐題特徵和正誤標籤
+│   │   └── schema.py                 # 定義特徵名稱、型別、順序及特徵集合
+│   └── models/
+│       ├── __init__.py
+│       ├── artifacts.py              # 保存訓練結果、核對檔案完整性並重載模型
+│       ├── config.py                 # 讀取訓練設定並檢查資料是否符合用途
+│       ├── inputs.py                 # 建立特徵矩陣與標籤，檢查預測機率
+│       ├── registry.py               # 記錄各模型使用的輸入格式與可用狀態
+│       └── train.py                  # 依交叉驗證分組訓練模型並保存測試集預測
 └── tests/
-    ├── conftest.py                  # 共用測試設定與 fixtures
-    ├── test_cli.py                   # T1–T3 CLI 回歸
-    ├── test_current_metadata.py      # T1–T3 當前 metadata 相容性
-    ├── test_feature_dataset.py      # T4 資料集、版本、CLI 與離線對照
-    ├── test_features.py             # T4 schema、特徵計算與歷史隔離
-    ├── test_ingest.py                # T1 匯入契約
-    ├── test_policy_compatibility.py  # T3 政策相容性
-    ├── test_split.py                 # T5 切分、完整性、重現性及 CLI
-    ├── test_synthetic.py             # T2 合成資料契約
-    ├── test_validate.py              # T3 驗證規則
-    └── fixtures/metadata/            # 回歸測試專用的固定 metadata
-        └── prototype-0.3.3/          # 此版本的題庫、出題表與快照說明
+    ├── conftest.py                   # 提供共用題庫、出題計畫與作答測試資料
+    ├── test_cli.py                   # 測試生成、匯入及驗證指令如何傳遞和檢查資料
+    ├── test_current_metadata.py      # 測試預設題庫與出題計畫的定位、版本及題型檢查
+    ├── test_feature_dataset.py       # 測試特徵資料集建立、場次資格和輸入版本檢查
+    ├── test_features.py              # 測試特徵計算與是否誤用當題或後續作答
+    ├── test_ingest.py                # 測試不同 Firebase JSON 格式的匯入
+    ├── test_policy_compatibility.py  # 測試各版驗證規則如何處理舊資料與異常場次
+    ├── test_split.py                 # 測試依幼兒切分、折間覆蓋及重跑結果
+    ├── test_synthetic.py             # 測試合成資料及異常案例的生成
+    ├── test_training.py              # 測試共用訓練流程及每筆作答是否都有測試集預測
+    ├── test_training_artifacts.py    # 測試模型保存、重載及檔案完整性
+    ├── test_training_cli.py          # 測試訓練指令、錯誤處理及輸出目錄保護
+    ├── test_training_config.py       # 測試訓練設定及研究資料資格檢查
+    ├── test_validate.py              # 測試欄位與作答驗證、異常場次隔離
+    ├── training_support.py           # 提供測試專用模型及資料建立函式
+    └── fixtures/metadata/            # 保存歷史題庫與出題計畫，供回歸測試使用
 ```
 
 ## 3. Usage & Acceptance
 
-以下指令使用 Windows PowerShell，從 Repository Root 執行。
+所有指令都從儲存庫根目錄用 Windows PowerShell 執行。請先完成 3.1。驗收 3.6 和 3.7 時，請沿用執行 3.3 的 PowerShell 工作階段，讓 `$run` 指向同一批合成資料。
 
 ### 3.1 Environment Setup
 
-環境需求為 Python 3.11+ 與 pip。兩種安裝方式擇一即可，`[dev]` 額外安裝測試依賴。T5 新增 `scikit-learn==1.8.0`，既有使用者請重新執行安裝指令。
+需要 Python 3.11+ 和 pip。執行下列其中一種安裝方式即可。安裝完成後，`adaptive-ml --help` 應列出可用的子指令。
+
+一般使用安裝 CLI 及執行所需的依賴。
 
 ```powershell
 python -m pip install -e ./ml
-
-# 開發及測試安裝
-python -m pip install -e "./ml[dev]"
-
 ```
+
+開發與測試另安裝 pytest。
+
+```powershell
+python -m pip install -e "./ml[dev]"
+```
+
+NumPy（`>=2.1.3,<3`）負責建立和處理訓練用的數值陣列。scikit-learn 固定為 `1.8.0`，用於 GroupKFold，也就是依幼兒分組的交叉驗證切分。
 
 ### 3.2 CLI Reference
 
-| 指令格式（中括號表示選填） | 用途及參數 |
-|---|---|
-| `adaptive-ml generate --children N --seed SEED --out DIR [--bank BANK] [--plans PLANS] [--app-version VERSION] [--anomaly NAME \| --all-anomalies]` | 指定人數與種子生成 Round 1 合成資料。App 版本預設為 `0.1.0`。可重複指定異常案例或產生全部案例，案例名稱見 `generate --help`。 |
-| `adaptive-ml ingest --input FILE --source-kind KIND --out DIR [--format FORMAT] [--session-id ID] [--manifest FILE]` | 攤平 Firebase JSON 並記錄來源。`--input` 可重複。單一輸入可指定場次 ID 或附 manifest。格式可選 `auto`（預設）、`root`、`sessions`、`single`。 |
-| `adaptive-ml validate --input RAW_DIR --out DIR [--bank BANK] [--plans PLANS \| --no-plans] [--long-rt-seconds SECONDS]` | 驗證 ingest 產物並輸出品質報告。可重複指定 bank 或 plans。長反應時間警示門檻預設為 60 秒。 |
-| `adaptive-ml features --input CLEAN_DIR --source-kind KIND --out DIR` | 讀取 validate 產物，為符合資格的 Round 1 作答建立逐題答前特徵。 |
-| `adaptive-ml split --input FEATURES_DIR --out DIR [--mode {formal,smoke}] [--n-splits N]` | 讀取並核對 T4 產物，預設使用 `formal` 五折，以 `child_id` 分組。`smoke` 可請求 2–5 折，依幼兒數縮減並在報告記錄。 |
+安裝完成後可用 `adaptive-ml <指令> --help` 查詢完整參數。後續兩節提供可直接執行的命令。每個指令都需要 `--out` 指定新的輸出目錄。
 
-- `--source-kind`：`fixture`、`synthetic` 或 `real`。
-- `generate`、`validate` 預設使用 `content/question_bank.json` 與 `web/src/setup/question-plans.json`，自動取得題庫版本。
-- `--bank`、`--plans` 可覆寫預設路徑，兩份 metadata 的版本必須相符；`validate --no-plans` 可略過出題表比對。覆寫模式不作為一般正式研究流程。
-- 所有 `--out` 皆須指定尚未存在的目錄。
+| 指令 | 用途 | 輸入與重點參數 | 輸出 |
+|---|---|---|---|
+| `generate` | 建立 Round 1 合成測試資料。 | 題庫及出題計畫。以 `--children` 指定人數、`--seed` 固定隨機種子。用 `--anomaly` 或 `--all-anomalies` 生成異常案例。 | `round1.json` 和記錄生成設定的 `round1.manifest.json`。 |
+| `ingest` | 讀入 Firebase JSON 並攤平成逐題作答。 | `--input` 可指定多個檔案，各檔重複寫一次參數。必須標示 `--source-kind`。`--format` 預設為 `auto`，也可指定 `root`、`sessions` 或 `single`。 | 逐題作答 `raw_responses.jsonl`、場次索引與匯入摘要。 |
+| `validate` | 檢查欄位、題目、正誤及場次資格。 | `--input` 指向匯入目錄。`--long-rt-seconds` 可調整長反應時間的警示門檻，預設 60 秒。 | 通過驗證的作答 `cleaned.jsonl`、場次與異常記錄，以及 `quality_report.json`。 |
+| `features` | 為合格的 Round 1 作答建立模型輸入，歷史特徵只使用該題之前的作答。 | `--input` 指向驗證目錄，`--source-kind` 必須與匯入時一致。 | `features.jsonl`、特徵欄位定義及統計報告。 |
+| `split` | 依幼兒劃分各折的訓練集和測試集。 | `--input` 指向特徵目錄。`--mode formal` 為預設，固定五折且至少要有五位幼兒。`--mode smoke` 供小樣本試跑，可用 `--n-splits` 指定 2–5 折，幼兒數不足時會縮減折數，至少需要兩位幼兒。 | 幼兒及作答的測試折對照表，以及 `split_report.json`。 |
+| `train` | 沿用已建立的分組做交叉驗證訓練。 | `--input` 和 `--folds` 須指向同一次特徵資料集及其分折，並提供 `--config` 和 `--purpose engineering` 或 `--purpose research`。可用 `--models` 選擇設定中的模型。 | 框架在測試中可保存各折模型、測試集預測和訓練報告。目前正式模型有 0 / 6 種可用，公開 CLI 尚無法成功訓練。 |
 
-完整參數：
-
-```powershell
-adaptive-ml generate --help
-adaptive-ml ingest --help
-adaptive-ml validate --help
-adaptive-ml features --help
-adaptive-ml split --help
-```
+- `--source-kind` 可用 `synthetic`（合成資料）、`real`（實際匯出）或 `fixture`（固定測試樣本）。`ingest` 的 `--manifest` 和 `--session-id` 只可搭配單一輸入。
+- `generate` 與 `validate` 預設使用 `content/question_bank.json` 和 `web/src/setup/question-plans.json`。工程測試可用 `--bank`、`--plans` 各指定一份檔案，兩者的題庫版本須一致。`validate --no-plans` 可略過出題計畫比對。
 
 ### 3.3 Synthetic Data Pipeline
 
-以 Generate → Ingest → Validate → Features → Split 處理 140 位虛構幼兒的測試資料。
+安裝 CLI 後，執行以下流程即可依目前題庫與出題計畫，模擬 140 位幼兒各回答 10 題，共 1,400 筆作答。固定 seed 42 讓相同版本的程式、題庫與出題計畫能重建可比較的資料。合成資料僅供開發與功能驗證，正式研究使用 3.4 的授權匯出資料。
 
 ```powershell
 $run = "data/processed/synthetic/run-" + [guid]::NewGuid().ToString("N")
@@ -118,135 +140,255 @@ adaptive-ml split --input "$run/features" --out "$run/folds"
 if ($LASTEXITCODE -ne 0) { throw "split failed" }
 ```
 
-合成資料僅供工程測試，不納入正式研究。
+成功時，`$run` 下會有五個目錄。每一階段把輸出交給下一階段，最後產生五折的分組結果。筆數和分組可依 3.6 核對。
+
+| 目錄 | 內容與下一步 |
+|---|---|
+| `generated/` | 原始合成 JSON 及其 manifest，供匯入。 |
+| `raw/` | 匯入後的逐題作答、場次索引和摘要，供驗證。 |
+| `clean/` | 通過驗證的作答、場次紀錄和品質報告，供建立特徵。 |
+| `features/` | 逐題模型輸入特徵和正誤標籤，供交叉驗證分組。 |
+| `folds/` | 幼兒與作答的測試折對照表。後續訓練會和 `features/` 一併讀取。 |
 
 ### 3.4 Real Data Pipeline
 
-以 Ingest → Validate → Features → Split 處理經研究團隊確認、授權的 `data/raw/round1.json`。
+先取得研究團隊授權的 Round 1 Firebase JSON 匯出，由團隊確認資料來源、研究資格，以及本次應使用的正式題庫與出題計畫。下列範例以完整資料庫匯出 `data/raw/round1.json` 為輸入，直接從 `ingest` 開始。單場匯出請改用 `--format single` 並提供可信的 `--session-id`。
 
 ```powershell
-$run = "data/processed/real/run-" + [guid]::NewGuid().ToString("N")
+$realRun = "data/processed/real/run-" + [guid]::NewGuid().ToString("N")
 
 adaptive-ml ingest --source-kind real --format root `
-    --input data/raw/round1.json --out "$run/raw"
+    --input data/raw/round1.json --out "$realRun/raw"
 if ($LASTEXITCODE -ne 0) { throw "ingest failed" }
 
-adaptive-ml validate --input "$run/raw" --out "$run/clean"
+adaptive-ml validate --input "$realRun/raw" --out "$realRun/clean"
 if ($LASTEXITCODE -ne 0) { throw "validate failed" }
 
-adaptive-ml features --input "$run/clean" --source-kind real --out "$run/features"
+adaptive-ml features --input "$realRun/clean" --source-kind real --out "$realRun/features"
 if ($LASTEXITCODE -ne 0) { throw "features failed" }
 
-adaptive-ml split --input "$run/features" --out "$run/folds" --mode formal
+adaptive-ml split --input "$realRun/features" --out "$realRun/folds" --mode formal
 if ($LASTEXITCODE -ne 0) { throw "split failed" }
 ```
 
-正式流程只接受當前題庫及出題表，特徵僅使用 `eligible_formal_round1` 的場次。單場匯出須提供可信的 `--session-id`。禁止將 `data/raw/` 與 `data/processed/` 的研究資料提交至 Git。
-
-各階段產物依序寫入 `data/processed/real/run-<GUID>/` 下的 `raw/`、`clean/`、`features/` 與 `folds/`。
+成功時，`$realRun` 下會依序產生 `raw/`、`clean/`、`features/` 和 `folds/`。先查看 `clean/quality_report.json` 的拒絕、待確認及資格統計，再核對特徵報告與切分報告。只有標記 `eligible_formal_round1` 且與目前題庫及出題計畫相符的場次會納入正式特徵。筆數以實際資料為準。`data/raw/` 和 `data/processed/` 內的正式研究資料不得提交至 Git。
 
 ### 3.5 Automated Tests
 
-M2.1 ML 回歸測試結果為 **231 passed**。
+依 3.1 安裝開發與測試依賴後，執行完整回歸測試。這些測試驗證匯入、清理、特徵計算、資料切分、訓練框架、模型檔案及 CLI 行為。Accuracy 等預測表現指標由後續 T7 評估。
 
 ```powershell
 python -m pytest -q ml -p no:cacheprovider
 ```
 
-若 Windows 出現 pytest 暫存目錄或 cache 權限錯誤，可改用：
+目前預期結果為 `329 passed`。既有執行紀錄為 Codex 49.29 秒、使用者本機 42.95 秒。
+
+若 Windows 的預設暫存位置出現權限錯誤，可改用下列命令。指定 `--basetemp` 時，須先用 `New-Item` 建立它的父目錄，否則測試可能在準備階段就失敗。
 
 ```powershell
-$testDir = Join-Path $env:TEMP ("adaptive-ml-test-" + [guid]::NewGuid().ToString("N"))
-python -m pytest -q ml --basetemp "$testDir" -p no:cacheprovider
+$testDir = Join-Path (Get-Location) (".ml-test-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $testDir -Force | Out-Null
+
+python -m pytest ml -q `
+    -p no:cacheprovider `
+    --basetemp "$testDir/all"
 ```
 
-### 3.6 Manual Acceptance
+<a id="36-manual-acceptance"></a>
 
-完成 3.3 後，可沿用該次的 `$run` 檢查各階段產物。若已完成人工驗收的 T4 資料位於 `manual_test_t4_140`，可直接跑 T5。
+### 3.6 T1–T5 Manual Acceptance
 
-| 階段 | 主要輸出（相對於 `$run`） |
-|---|---|
-| Generate | `generated/round1.json` 為合成輸入，`generated/round1.manifest.json` 記錄生成參數與版本。 |
-| Ingest | `raw/raw_responses.jsonl` 為逐題資料，`raw/session_index.jsonl` 為場次索引，`raw/ingestion_summary.json` 彙整匯入結果。 |
-| Validate | `clean/cleaned.jsonl` 與 `clean/sessions.jsonl` 提供作答與場次資料，`clean/quality_report.json` 彙整品質及資格統計。 |
-| Features | `features/features.jsonl` 為逐題特徵，`features/feature_schema.json` 定義欄位與特徵集，`features/feature_report.json` 彙整列數與標籤。 |
-| Split | `folds/child_folds.jsonl` 與 `folds/response_folds.jsonl` 為共用對照，`folds/split_report.json` 保存折數、互斥檢查、分布及指紋。 |
+先完成 3.3，在同一個 PowerShell 工作階段沿用該次的 `$run`。下列固定數值與 Fingerprint 只適用於 `prototype-0.4.2`、140 位合成幼兒、seed 42 的驗收批次。
+
+#### Generate & Ingest
+
+確認生成資料使用正確的題庫版本、種子和人數，並成功匯入 140 場、1,400 筆作答。`responses_skipped` 應為 0，`input_failed` 應為 `False`。
 
 ```powershell
-Get-Content "$run/generated/round1.manifest.json" -Raw
-Get-Content "$run/raw/ingestion_summary.json" -Raw
-Get-Content "$run/clean/quality_report.json" -Raw
-Get-Content "$run/features/feature_report.json" -Raw
+$manifest = Get-Content "$run/generated/round1.manifest.json" -Raw | ConvertFrom-Json
+$manifest | Format-List bank_version, seed, n_children
+
+$ingestion = Get-Content "$run/raw/ingestion_summary.json" -Raw | ConvertFrom-Json
+$ingestion | Format-List sessions_read, responses_read, responses_skipped, input_failed
+```
+
+#### Validate
+
+確認題庫版本、題目資訊、正誤欄位與場次通過檢查。預期為 140 位有效幼兒、140 場有效場次、1,400 筆有效作答（791 對、609 錯）。拒絕、待確認及具正式研究資格的場次皆為 0。
+
+```powershell
+$quality = Get-Content "$run/clean/quality_report.json" -Raw | ConvertFrom-Json
+$quality.bank_fingerprints | Format-List
+$quality.children | Format-List valid
+$quality.sessions | Format-List valid, rejected, pending
+$quality.responses | Format-List valid, correct, incorrect
+$quality.formal_round1_eligible_sessions
+```
+
+#### Features
+
+確認每筆作答都有特徵，共 1,400 列。Static 有 10 個特徵，Optimized 加上 5 個歷史特徵後共有 15 個。`history_count` 表示該題之前已作答的題數，0–9 應各有 140 筆。每位幼兒第一題的 `history_count` 是 0，且四個歷史彙總欄位都應為 `null`，因此各欄有 140 筆 `null`。
+
+```powershell
+$featureReport = Get-Content "$run/features/feature_report.json" -Raw | ConvertFrom-Json
 $schema = Get-Content "$run/features/feature_schema.json" -Raw | ConvertFrom-Json
-$schema | Select-Object static_feature_count, historical_feature_count
-$schema.feature_sets.optimized.feature_count
+$featureReport.feature_row_count
+$featureReport.feature_set_dimensions | Format-List
+$schema.historical_feature_count
+$featureReport.history_count_distribution | Format-List
+$featureReport.missing_feature_counts | Format-List
+
 $rows = @(Get-Content "$run/features/features.jsonl" | ForEach-Object { $_ | ConvertFrom-Json })
-$rows.Count
-$rows | ForEach-Object { $_.features } | Group-Object history_count | Select-Object Name, Count
-foreach ($field in $schema.nullable_fields) {
-    [pscustomobject]@{ Field = $field; NullCount = @($rows | Where-Object { $null -eq $_.features.$field }).Count }
+$firstRows = @($rows | Where-Object { $_.seq_num -eq 1 })
+$firstRows.Count
+$firstRows | ForEach-Object { $_.features } | Group-Object history_count | Format-Table Name, Count
+$firstQuestionNullCounts = foreach ($field in $schema.nullable_fields) {
+    [pscustomobject]@{
+        Field = $field
+        FirstQuestionNullCount = @($firstRows | Where-Object { $null -eq $_.features.$field }).Count
+    }
+}
+$firstQuestionNullCounts | Format-Table -AutoSize
+```
+
+#### Split
+
+讀取 3.3 產生的切分報告。預期有 140 筆幼兒對照、1,400 筆作答對照和五折。每折訓練集為 112 位幼兒、1,120 筆作答，測試集為 28 位幼兒、280 筆作答。每折的幼兒與作答重疊數都應為 0，`integrity_checks` 全為 `true`，包含每筆作答恰好被分到一個測試折。
+
+```powershell
+$splitReport = Get-Content "$run/folds/split_report.json" -Raw | ConvertFrom-Json
+$splitReport.dataset_summary | Format-List
+$splitReport.split_configuration.actual_n_splits
+$splitReport.folds | Format-Table fold_id, train_child_count, test_child_count, `
+    train_response_count, test_response_count, child_overlap_count, response_overlap_count
+$splitReport.integrity_checks | Format-List
+```
+
+#### Fingerprints
+
+Fingerprint 是根據資料內容計算的雜湊值，用來確認重新生成的特徵資料與分組結果是否和先前驗收一致。讀取本次的兩個指紋並核對下表。
+
+```powershell
+(Get-Content "$run/features/feature_report.json" -Raw | ConvertFrom-Json).feature_dataset_fingerprint
+(Get-Content "$run/folds/split_report.json" -Raw | ConvertFrom-Json).fingerprints.split_fingerprint
+```
+
+| 驗收項目 | 預期 Fingerprint |
+|---|---|
+| Feature Dataset | `67949c3f5917fe7a0f2bea25f3bbad23280c04b5ac97ec8b65d88b676a442616` |
+| Split | `3a6942dece4d2e880e37ecacc294a1747781bf23bab9d8f193f324023349bb14` |
+
+歷次驗收指紋見 [Development Progress](../docs/ml/DEVELOPMENT_PROGRESS.md#指紋與產物版本)。
+
+#### Optional Reproducibility Check
+
+若要單獨確認 T5 切分可重現，可用同一份特徵重跑至新目錄。三個指紋（幼兒分組、作答分組、整份切分）應分別一致，因此 `Compare-Object` 預期沒有輸出。
+
+```powershell
+$repeatFolds = "$run/folds-recheck-" + [guid]::NewGuid().ToString("N")
+adaptive-ml split --input "$run/features" --out "$repeatFolds"
+if ($LASTEXITCODE -ne 0) { throw "split failed" }
+
+$originalFolds = Get-Content "$run/folds/split_report.json" -Raw | ConvertFrom-Json
+$repeatedFolds = Get-Content "$repeatFolds/split_report.json" -Raw | ConvertFrom-Json
+Compare-Object $originalFolds.fingerprints.PSObject.Properties $repeatedFolds.fingerprints.PSObject.Properties -Property Name, Value
+```
+
+<a id="37-t6-checkpoint-a-驗收"></a>
+
+### 3.7 T6 Model Training Acceptance
+
+Checkpoint A 已完成共用訓練框架，六種正式模型仍待實作。本階段以測試專用模型驗證五折交叉驗證、模型保存與重載，以及 OOF Prediction（Out-of-Fold Prediction）。每筆 OOF 預測由該筆作答所在測試折的模型產生，該模型訓練時未使用這位幼兒的資料。
+
+#### Automated Tests
+
+測試會核對框架能否讀取 T4 特徵和 T5 分組、沿用五折且隔離訓練與測試資料、為每筆作答產生 OOF 預測、保存並重載出預測一致的模型，以及在訓練失敗時避免留下不完整的輸出目錄。
+
+3.5 的完整測試已包含全部 98 項 Checkpoint A 測試。若要單獨驗證共用訓練框架，可在完成 3.1 的開發安裝後執行下列指令，預期為 `98 passed`。
+
+```powershell
+$checkpointTestDir = Join-Path (Get-Location) (".ml-test-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $checkpointTestDir -Force | Out-Null
+
+python -m pytest -q -p no:cacheprovider --basetemp "$checkpointTestDir/checkpoint-a" `
+    ml/tests/test_training.py ml/tests/test_training_config.py `
+    ml/tests/test_training_artifacts.py ml/tests/test_training_cli.py
+```
+
+#### CLI Protection Tests
+
+先完成 3.3，沿用 `$run` 下相互對應的 `features/` 和 `folds/`。執行下列共用設定一次，再依序執行三個測試。每次呼叫都應回傳結束代碼 2。請一併核對實際錯誤訊息與輸出目錄狀態，才能確認程式是基於預期原因拒絕操作。
+
+```powershell
+$t6Scratch = Join-Path (Get-Location) (".t6-check-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $t6Scratch -Force | Out-Null
+$t6Args = @(
+    "--input", "$run/features", "--folds", "$run/folds",
+    "--config", "ml/configs/training_full.json",
+    "--purpose", "engineering", "--models", "random_forest"
+)
+```
+
+##### Test 1 — Model Availability
+
+確認尚未實作的模型無法執行。預期訊息包含 `Requested models not implemented: random_forest`，並依序顯示結束代碼 `2` 和路徑不存在（`False`）。
+
+```powershell
+$newOutput = Join-Path $t6Scratch "new-run"
+adaptive-ml train @t6Args --out "$newOutput"
+$LASTEXITCODE
+Test-Path -LiteralPath $newOutput
+```
+
+##### Test 2 — Input Directory Protection
+
+確認特徵和分折輸入目錄都不能容納訓練輸出。兩次呼叫都應顯示 `Output directory must be outside the feature and fold directories`、結束代碼 `2` 和路徑不存在（`False`）。
+
+```powershell
+$outputName = "t6-forbidden-" + [guid]::NewGuid().ToString("N")
+foreach ($inputDir in @("$run/features", "$run/folds")) {
+    $forbiddenOutput = Join-Path $inputDir $outputName
+    adaptive-ml train @t6Args --out "$forbiddenOutput"
+    $LASTEXITCODE
+    Test-Path -LiteralPath $forbiddenOutput
 }
 ```
 
-下表為最近一次固定 Synthetic Acceptance Dataset（140 人、seed 42、題庫 `prototype-0.4.2`）的驗收基準。其他資料集的筆數、標籤與歷史分布依實際輸入而異。
+##### Test 3 — Existing Output Protection
 
-| 驗收項目 | 預期結果 |
-|---|---|
-| Valid Children | 140 |
-| Valid Sessions | 140 |
-| Valid Responses | 1,400 |
-| Correct Responses | 791 |
-| Incorrect Responses | 609 |
-| Feature Rows | 1,400 |
-| Static Features | 10 |
-| Historical Features | 5 |
-| Optimized Features | 15 |
-| `history_count` | 0–9 各 140 筆 |
-| 四個 Historical Aggregate Features | 各 140 筆 null |
-| Rejected Sessions | 0 |
-| Pending Sessions | 0 |
-| Formal Eligible Sessions | 0 |
-
-沿用已驗收的 T4 目錄，只執行 T5。如果 `folds` 已存在，改用新的輸出目錄。
+確認程式會拒絕用既有目錄當輸出位置。先在測試暫存區建立空目錄。預期訊息包含 `Output directory already exists`，接著應顯示結束代碼 `2`、目錄仍存在（`True`）且內容數量為 `0`。
 
 ```powershell
-$run = "data/processed/synthetic/manual_test_t4_140"
-$out = "$run/folds"
-if (Test-Path $out) { $out = "$run/folds-" + [guid]::NewGuid().ToString("N") }
-adaptive-ml split --input "$run/features" --out "$out"
-if ($LASTEXITCODE -ne 0) { throw "split failed" }
+$existingOutput = Join-Path $t6Scratch "existing"
+New-Item -ItemType Directory -Path $existingOutput | Out-Null
 
-Get-ChildItem "$out"
-$report = Get-Content "$out/split_report.json" -Raw | ConvertFrom-Json
-$report.dataset_summary
-$report.split_configuration.actual_n_splits
-$report.folds | Format-Table fold_id, train_child_count, test_child_count, train_response_count, test_response_count, child_overlap_count, response_overlap_count
-$report.integrity_checks
-$report.fingerprints
+adaptive-ml train @t6Args --out "$existingOutput"
+$LASTEXITCODE
+Test-Path -LiteralPath $existingOutput -PathType Container
+@(Get-ChildItem -LiteralPath $existingOutput -Force).Count
 ```
 
-預期 140 筆 child assignments、1,400 筆 response assignments、五折。每折 train 112 人／1,120 列，test 28 人／280 列，兩種 overlap 都為 0，完整性檢查皆為 true。對同一份 T4 資料在新目錄重跑可比對三個 fingerprints。
-
-本次自動驗收的 Feature Dataset 指紋為 `67949c3f5917fe7a0f2bea25f3bbad23280c04b5ac97ec8b65d88b676a442616`，對應的 Split 指紋為 `3a6942dece4d2e880e37ecacc294a1747781bf23bab9d8f193f324023349bb14`。新版資料應使用綁定該資料集的切分產物。完整指紋見 [M2.1 驗收紀錄](../docs/ml/DEVELOPMENT_PROGRESS.md#milestone-21)。
+目前使用者本機的完整回歸測試已通過。Checkpoint A 的本機 CLI 人工驗收與既有原始碼差異審查仍待完成。
 
 ## 4. Version Information
 
 | Item | Value |
 |---|---|
-| Current Milestone | M2.1 |
+| Current Milestone | M3 |
+| Current Task | T6 Checkpoint A |
 | Completed Tasks | T1–T5 |
-| Latest Automatically Accepted Bank Version | prototype-0.4.2 |
-| Validation Policy Version | m1-v2 |
-| Feature Schema Version | m2-v1 |
-| Static Feature Count | 10 |
-| Optimized Feature Count | 15 |
-| Split Protocol | 正式五折 GroupKFold，另支援 2–5 折 smoke |
+| Current Accepted Bank Version | `prototype-0.4.2` |
+| Validation Policy | `m1-v2` |
+| Feature Schema | `m2-v1` |
+| Training Config Version | `t6-config-v1` |
+| Training Artifact Version | `t6-artifacts-v1` |
+| Static / Optimized Feature Count | 10 / 15 |
+| Split Protocol | 五折 GroupKFold |
 | Grouping Key | `child_id` |
-| scikit-learn Version | 1.8.0 |
-| M2.1 Local Manual Acceptance | PASS |
-| M2.1 Compatibility Verification | Completed |
-| T6 Readiness | GO |
-| ML Automated Tests | 231 passed |
+| Implemented Formal Models | 0 / 6 |
+| Codex Automated Tests | 329 passed |
+| Local Automated Tests | 329 passed |
+| Checkpoint A CLI Manual Acceptance | Pending |
 | Last Updated | 2026-12-04 |
 
-詳細規格與歷次驗收見 [Implementation Plan](../docs/ml/IMPLEMENTATION_PLAN.md)、[Data Schema](../docs/ml/DATA_SCHEMA.md)、[Validation Policy](../docs/ml/VALIDATION_POLICY.md) 與 [Development Progress](../docs/ml/DEVELOPMENT_PROGRESS.md)。
+後續 Checkpoint 更新時，請以檔案的實際用途和當前可執行的操作為準，同步更新測試基準和資料路徑。每個驗收步驟先交代目的，再列指令和預期結果。完整測試已涵蓋的子集可保留為選用指令。詳細規格與歷次開發驗收紀錄請見 [Implementation Plan](../docs/ml/IMPLEMENTATION_PLAN.md)、[Data Schema](../docs/ml/DATA_SCHEMA.md)、[Validation Policy](../docs/ml/VALIDATION_POLICY.md) 與 [Development Progress](../docs/ml/DEVELOPMENT_PROGRESS.md)。

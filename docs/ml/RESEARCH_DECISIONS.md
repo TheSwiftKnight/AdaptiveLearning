@@ -35,6 +35,15 @@ Round 1 的正式比較固定使用以 `child_id` 分組的五折 GroupKFold。�
 |T2 synthetic|依題庫和 plans 產生多位虛構幼兒的本機 JSON，保存 seed 與生成設定。|跑相同 parsing、驗證、fold、訓練、評估及測試匯出流程。效能數字僅作工程檢查。|
 |正式資料|研究團隊於蒐集與交付時確認受測資格，操作者確認 real 來源與使用範圍。正式模型只用當前題庫有效 R1 資料。禁止跨版本合併訓練、難度校準及沿用舊參數。|正式 R1 使用 eligible_formal_round1；fixture／synthetic 僅供工程測試。答對率、RT 或裝置資訊不作為任意排除依據。正式比較另評估錯答群組數及收案完整性。詳見 [驗收紀錄](DEVELOPMENT_PROGRESS.md#m11-最終驗收)。|
 
+## T6 Checkpoint 核准範圍
+
+Checkpoint A 核准共用訓練基礎設施。B 規劃 Per-level Mean、Logistic Regression、Random Forest。C 規劃兩版 XGBoost。D 規劃 Per-level IRT 與 EAP。B–D 的模型參數、前處理、數值行為及模型專用驗證依相應 Checkpoint 審查。
+
+- `source_kind` 來自 T4，`split_mode` 來自 T5，`purpose` 由操作者明示，`budget` 來自設定檔。Engineering 接受通過既有驗證的三種來源與兩種 split、budget，也可執行已實作的模型子集。Research 要求當前且全部納入場次皆具資格的 real 資料、正式五折、full budget 和全六個模型已可用且全部獲選。
+- Master seed 設為 42，各折 seed 為 `(master_seed + fold_id) % 2**32`。模型共用同一組外折及各折 seed，每折每模型建立新狀態。兩版 XGBoost 將沿用同一 fold seed。
+- OOF 以 `(model_id, session_id, seq_num)` 唯一識別並核對固定的 fold、child、真值及機率。所有模型共享同一 input identity，題目 metadata 從 T4 join。
+- 各折模型綁定 T4 dataset、T5 split、設定及 seed，產物原檔另存 SHA-256。整批產物通過覆蓋、對齊和重載檢查後才原子發布。任一必要折模型失敗中止整次執行。 [T6 產物契約](DATA_SCHEMA.md#t6-訓練產物)
+
 ## 分工及與 SPEC 的差異
 
 |原文件或既有系統|本次採用的範圍|

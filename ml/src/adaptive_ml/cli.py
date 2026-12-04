@@ -136,7 +136,16 @@ def _split(args, out):
             "split_fingerprint": result.report["fingerprints"]["split_fingerprint"]}, False
 
 
-def main(argv=None):
+def _train(args, *, test_registry):
+    from .models.config import load_training_config
+    from .models.train import run_training
+
+    config = load_training_config(args.config, purpose=args.purpose, models=args.models,
+                                  _test_registry=test_registry)
+    return run_training(args.input, args.folds, config, args.out, _test_registry=test_registry)
+
+
+def main(argv=None, *, _test_registry=None):
     parser = argparse.ArgumentParser(prog="adaptive-ml")
     commands = parser.add_subparsers(dest="command", required=True)
     reader = commands.add_parser("ingest", help="Flatten local JSON and preserve source provenance")
@@ -179,9 +188,23 @@ def main(argv=None):
                        help="Formal five-fold protocol or small-sample smoke test (default: formal)")
     split.add_argument("--n-splits", type=int, default=5, help="Requested fold count (default: 5)")
 
-    for command in (reader, generator, validator, features, split):
+    train = commands.add_parser("train", help="Train models on verified shared outer folds")
+    train.add_argument("--input", type=Path, required=True, help="Output directory from features")
+    train.add_argument("--folds", type=Path, required=True, help="Output directory from split")
+    train.add_argument("--config", type=Path, required=True)
+    train.add_argument("--purpose", choices=("engineering", "research"), required=True)
+    train.add_argument("--models", nargs="+", metavar="MODEL_ID")
+
+    for command in (reader, generator, validator, features, split, train):
         command.add_argument("--out", type=Path, required=True, help="New output directory")
     args = parser.parse_args(argv)
+    if args.command == "train":
+        try:
+            result = _train(args, test_registry=_test_registry)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            parser.exit(2, f"adaptive-ml: {error}\n")
+        print(json.dumps(result, sort_keys=True))
+        return 0
     out = args.out.resolve()
     try:
         if out.exists():

@@ -1,0 +1,132 @@
+import json
+from dataclasses import replace
+from types import SimpleNamespace
+
+import pytest
+
+from adaptive_ml.data.split import load_splits
+from adaptive_ml.models.config import (CONFIG_VERSION, SEED_POLICY, TrainingConfig,
+                                       load_training_config, validate_eligibility)
+from adaptive_ml.models.registry import REGISTRY
+from adaptive_ml.models.train import run_training
+from conftest import ROOT
+from training_support import MODEL_IDS, REGISTRY as TEST_REGISTRY, pipeline, training_inputs
+
+
+FULL = ROOT / "ml/configs/training_full.json"
+SMOKE = FULL.with_name("training_smoke.json")
+
+
+def test_checked_in_configs_and_stable_fingerprint(tmp_path):
+    full = load_training_config(FULL, purpose="engineering")
+    smoke = load_training_config(SMOKE, purpose="engineering")
+    assert full.budget == "full" and smoke.budget == "smoke"
+    assert full.master_seed == smoke.master_seed == 42
+    assert full.models == smoke.models == tuple(sorted(REGISTRY))
+    assert full.document()["schema_version"] == CONFIG_VERSION
+    assert full.document()["seed_policy"] == SEED_POLICY
+    copied = tmp_path / "other-name.json"
+    doc = json.loads(FULL.read_bytes())
+    doc["models"].reverse()
+    copied.write_text(json.dumps(doc, indent=4))
+    assert full.fingerprint == load_training_config(copied, purpose="engineering").fingerprint
+    assert full.fingerprint != load_training_config(copied, purpose="research").fingerprint
+    assert full.fingerprint != smoke.fingerprint
+    assert replace(full, master_seed=2**32 - 1).fold_seed(1) == 0
+
+
+@pytest.mark.parametrize(("change", "message"), [
+    ({"extra": 0}, "unknown or missing keys"),
+    ({"feature_set": "static"}, "unknown or missing keys"),
+    ({"schema_version": "2"}, "configuration schema"),
+    ({"budget": "fast"}, "budget"),
+    ({"master_seed": -1}, "uint32"),
+    ({"master_seed": 2**32}, "uint32"),
+    ({"master_seed": True}, "uint32"),
+    ({"master_seed": 2.5}, "uint32"),
+    ({"seed_policy": "time"}, "seed policy"),
+    ({"policies": {"missing_values": "zero"}}, "training policies"),
+    ({"models": ["random_forest", "random_forest"]}, "Duplicate model ID"),
+    ({"models": ["random"]}, "Unknown model ID"),
+    ({"models": []}, "nonempty list"),
+    ({"models": [{}]}, "nonempty list"),
+])
+def test_config_rejects_invalid_values(tmp_path, change, message):
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({**json.loads(FULL.read_bytes()), **change}))
+    with pytest.raises(ValueError, match=message):
+        load_training_config(path, purpose="engineering")
+
+
+def test_duplicate_json_key(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text('{"budget":"full","budget":"smoke"}')
+    with pytest.raises(ValueError, match="Duplicate configuration key"):
+        load_training_config(path, purpose="engineering")
+
+
+def test_subset_and_purpose(tmp_path):
+    with pytest.raises(ValueError, match="Invalid training purpose"):
+        load_training_config(FULL, purpose="experimental")
+    with pytest.raises(ValueError, match="full budget and all six"):
+        load_training_config(SMOKE, purpose="research")
+    with pytest.raises(ValueError, match="full budget and all six"):
+        load_training_config(FULL, purpose="research", models=["per_level_irt"])
+    config = load_training_config(FULL, purpose="engineering", models=["per_level_irt"])
+    assert config.models == ("per_level_irt",)
+    path = tmp_path / "partial.json"
+    path.write_text(json.dumps({**json.loads(FULL.read_bytes()), "models": ["per_level_irt"]}))
+    with pytest.raises(ValueError, match="subset"):
+        load_training_config(path, purpose="engineering", models=["random_forest"])
+    with pytest.raises(ValueError, match="production model registry"):
+        run_training("features", "folds", TrainingConfig("research", "full", 42, MODEL_IDS),
+                     tmp_path / "out", _test_registry=TEST_REGISTRY)
+
+
+@pytest.mark.parametrize("source,mode", [("synthetic", "formal"), ("real", "smoke"), ("fixture", "smoke")])
+def test_engineering_allowed_and_research_rejected(tmp_path, source, mode):
+    split = load_splits(*pipeline(tmp_path, source=source, mode=mode))
+    engineering = load_training_config(SMOKE, purpose="engineering")
+    validate_eligibility(engineering, split)
+    with pytest.raises(ValueError, match="eligible current real data"):
+        validate_eligibility(replace(engineering, purpose="research", budget="full"), split)
+
+
+@pytest.mark.parametrize("changes", [
+    {"metadata_mode": "override"}, {"formal_research_eligible": False},
+    {"formal_round1_eligible_sessions": 0}, {"formal_round1_eligible_sessions": 1},
+])
+def test_research_requires_validated_eligible_session_counts(changes):
+    inputs = {"source_kind": "real", "metadata_mode": "current", "formal_research_eligible": True,
+              "formal_round1_eligible_sessions": 2, **changes}
+    split = SimpleNamespace(report={"input_provenance": inputs, "dataset_summary": {"session_count": 2},
+                                    "split_configuration": {"split_mode": "formal", "actual_n_splits": 5}})
+    with pytest.raises(ValueError, match="eligible current real"):
+        validate_eligibility(load_training_config(FULL, purpose="research"), split)
+
+
+def test_research_passes_current_data_gate_then_checks_availability(tmp_path):
+    # The real-source artifacts are built from mock data through the existing T4 guard.
+    inputs = pipeline(tmp_path, source="real")
+    config = load_training_config(FULL, purpose="research")
+    run = tmp_path / "research"
+    with pytest.raises(ValueError, match="not implemented.*per_level_irt"):
+        run_training(*inputs, config, run)
+    assert not run.exists()
+
+
+def test_known_model_availability(tmp_path, training_inputs):
+    config = load_training_config(FULL, purpose="engineering", models=["random_forest"])
+    assert all(not model.implemented for model in REGISTRY.values())
+    with pytest.raises(ValueError, match="not implemented: random_forest"):
+        run_training(*training_inputs, config, tmp_path / "out")
+    assert not list(tmp_path.iterdir())
+
+
+def test_missing_model_dependency_is_actionable(tmp_path, training_inputs):
+    model = "test_static"
+    registry = {model: replace(TEST_REGISTRY[model], dependencies=("t6-test-missing-dependency",))}
+    with pytest.raises(ValueError, match="test_static: required package 't6-test-missing-dependency' is unavailable"):
+        run_training(*training_inputs, TrainingConfig("engineering", "smoke", 42, (model,)),
+                     tmp_path / "out", _test_registry=registry)
+    assert not list(tmp_path.iterdir())

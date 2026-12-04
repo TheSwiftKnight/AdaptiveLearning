@@ -164,7 +164,14 @@ Per-level IRT 維持 p=c+(1-c)×sigmoid(theta-b_level)，c=1/n_options 依實際
 
 ### T6　同一批 held-out 幼兒的六種機率預測
 
-`models/train.py` 規劃透過 `load_splits` 取得以 T4 指紋綁定的 T5 train/test membership，再依 model_name/config 呼叫各模組的 fit 與機率推論。Mean／IRT 可取各自需要的欄位。每 fold 保存 estimator、前處理、train/inner validation 分組指紋、設定、seed、版本、診斷、逐題 OOF。每個 held-out 場次從空歷史開始，先預測當題，再揭示觀察值。不同模型共用資料母體與 score keys。模型收到 outer train 以外的資料只能做 transform/predict。
+| Checkpoint | 範圍 | 狀態 |
+|---|---|---|
+| A | 共用設定與資格政策、T4/T5 載入、輸入轉換、registry、runner、OOF、產物與 CLI | 已實作，待使用者確認 |
+| B | Per-level Mean、Logistic Regression、Random Forest，含其 train-only 前處理與驗收 | Pending |
+| C | Static／Optimized XGBoost，含共用的 inner 策略與原生模型格式 | Pending |
+| D | Per-level IRT，含校準、EAP、場內序列推論及 parity | Pending |
+
+`models/train.py` 透過 `load_splits` 一次核對和讀取 T4/T5，逐折為每個模型建立新狀態。Tabular fit 取得 train 特徵、標籤與分組。Predict 只取得 held-out 的答前矩陣，由 runner 另行核對真值與 OOF 鍵。結構化模型可透過 registry 指定輸入投影，D 階段將在共用 fold prediction 邊界接入場內先預測、再更新歷史的流程。模型以各自的 codec 儲存與重載。完整產物與測試見 [T6 資料契約](DATA_SCHEMA.md#t6-訓練產物)及 [Checkpoint A 驗收](../../ml/README.md#37-t6-checkpoint-a-驗收)。
 
 建議先固定超參數，降低約 140 個獨立幼兒單位上的選擇變異。若需 early stopping／調參，只在 outer train 內依 child_id 做相同 inner 分割；imputer/scaler 等僅以 inner train fit。確定參數／迭代數後用全 outer train 重訓。不可以 outer test 選 threshold、超參數、停止輪次或校準器。各模型的 OOF 成績用於團隊比較；選中模型的 OOF 成績仍受選模影響。
 
@@ -177,7 +184,7 @@ Per-level IRT 維持 p=c+(1-c)×sigmoid(theta-b_level)，c=1/n_options 依實際
 |T6.5 forest.py|建議與 Logistic 相同資訊，固定 one-hot 與 train-only 補值；300 棵、max_depth=4、min_samples_leaf=10、max_features=sqrt、seed 固定。限制小葉節點，避免逐題記憶幼兒。|驗參數及獨立 fold estimator，類別／欄位順序、種子重現、held-out 機率合法。|
 |T6.6 irt.py、cat/eap.py|依下節估五個 b，每場單獨用 EAP 更新；以 P(θ_EAP,b,n) 預測，與 TS 同式。|參數輸出五鍵、prior 與 prefix 測例、已知模擬方向及不收斂診斷；Python／TS parity。|
 
-一般分類模型 outer train 單類時標為 fit_failed 並保留應預測鍵與原因；正式完整六模型比較停止，避免只在成功列上計分。若 inner validation 無法合理早停，記錄預定固定樹數方案。正常 synthetic smoke 須六模型皆成功，所有 OOF 機率有限且在 [0,1]；故障測例單獨驗錯。修改 held-out outcomes 不得改變已 fit 參數；它僅能影響該場後續答前預測。
+上表是後續模型訓練提案。指定模型的任一折失敗會中止整次執行，錯誤指出模型、折次及原因，暫存產物會清理。Checkpoint A 用測試替身驗證 OOF 機率範圍與 fit 隔離。正式模型完成後，再用 synthetic smoke 驗收全部六個模型，以及各模型的單類、缺關和提前停止政策。
 
 #### Per-level IRT 校準
 
@@ -193,7 +200,7 @@ EAP 在相同 161 點以 log prior 加 prefix log likelihood 正規化，回 pos
 
 ### T7　評估與配對比較
 
-- **輸入／介面／檔案**：T6 OOF、fold 模型與 T3/T4 歷史（重算 prefix 情境）、T5 map。於 `evaluation/{metrics,cold_start,report}.py` 實作 `evaluate(predictions, truth, folds, config)`。長表必含 child_id、session_id、seq_num、question_id、question_difficulty、fold_id、model_name、y_true、p_predicted，附 run/source、scenario、k。每模型每情境對照預期鍵集合，檢查唯一性、fold、真值與有限機率；有缺列或衝突先報差異，停止比較。
+- **輸入／介面／檔案**：T6 OOF、fold 模型與 T3/T4 歷史（重算 prefix 情境）、T5 map。於 `evaluation/{metrics,cold_start,report}.py` 實作 `evaluate(predictions, truth, folds, config)`。以 `(session_id, seq_num)` 將 T6 OOF 和 T4 題目 metadata 合併，再加上 run/source、scenario 及 k。每模型每情境對照預期鍵集合，檢查唯一性、fold、真值與有限機率；有缺列或衝突先報差異，停止比較。
 - **指標**：一般逐題（持續更新）OOF 為主。輸出 pooled、per-fold、per-level 的 ROC-AUC、Log Loss、Brier、ECE、calibration intercept/slope 及 accuracy（threshold .5）。Log Loss 與 logit 計算採固定 epsilon=1e−6，保留原始 p 作其他指標。校準擬合 logit(E[y])=α+β logit(p)，理想值 0/1；單類無 AUC、常數預測／完全分離／不收斂無可識別斜率時用 NA 與原因。此回歸僅作診斷。
 - **校準圖**：全體至多 10 個等頻 bins，每關至多 5 個；同 p 不拆，重複邊界合併，常數機率採一箱。展示各箱 n、平均 p、實際比例、95% 區間、對角線與機率直方圖；ECE 為箱內絕對差依 n 加權。同時輸出逐模型圖與比較圖。
 - **不確定性**：列有效 fold 數、fold 平均 ± SD。建議固定 seed、按 child 整群有放回抽樣 1000 次，同次抽樣對所有模型共用，報 pooled metrics 與 Optimized 減 Static 的 paired Δ、percentile 95% CI，以及無法計算的次數。每次保留被重抽孩子的全部列及重數，圖的區間可固定原箱邊界按相同群集重抽。此區間條件於既有 OOF fits，未包含完整重訓／選模不確定性。
@@ -235,7 +242,7 @@ fixture 執行 T1/T3/T4；smoke 先生成 JSON，再用共同 stages 執行六�
 |---|---|
 |M1 · T1 → T2 → T3|以實測 fixture 起步，T2 可獨立開發。10 筆 oracle、root/subtree/array 結構測例及多幼兒生成資料通過；跨格式得到相同 cleaned 核心列，異常有可對帳品質報告。|
 |M2 · T4、T5|T4 通過答前、冷啟動、混場與 offline/online 特徵測試後，T5 對已驗證的 T4 產物建立所有模型共用的幼兒互斥 folds。|
-|M3 · T6.1 → T6.2/3 → T6.4/5 → T6.6|六模型讀取 T5 共用 folds，在正常 synthetic data 上對同鍵各預測一次。驗收 fit 範圍、EAP parity、校準與例外。|
+|M3 · T6 Checkpoint A → B → C → D|A 以測試替身驗收共用基礎設施。B–D 依序驗收正式模型的 fit 範圍、同鍵 OOF、EAP parity、校準與例外。|
 |M4 · T7 → T8 → T9|六模型對齊，比較報表、校準圖與 k 報告可重建；各類 bundle 可重載，由共同 predictor 得到一致機率。|
 |M5 · T10|整合 M1–4；單指令 smoke 與分段執行均通過，含單元／整合／E2E 測試與 README；將本機 real JSON 代入同一路徑。首份實收資料仍須獨立核對。|
 

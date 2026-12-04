@@ -22,6 +22,22 @@ T3 report 保存 `bank_fingerprints` 與 `plan_fingerprints`，以版本為鍵�
 
 `scikit-learn==1.8.0` 鎖定重現所使用的 splitter 版本，符合 Python 3.11+，支援明示 `shuffle=False` 和 `random_state=None`。已在 Python 3.13.2 驗證。後續若升級 scikit-learn，應檢查 assignment 差異並保留實際版本與新切分指紋。 [PyPI 套件資料](https://pypi.org/project/scikit-learn/1.8.0/) · [GroupKFold API](https://scikit-learn.org/1.8/modules/generated/sklearn.model_selection.GroupKFold.html)
 
+## T6 設定與訓練產物版本
+
+配置檔 `training_full.json` 與 `training_smoke.json` 使用 `t6-config-v1`。配置含固定的模型清單、uint32 master seed、seed policy、budget，以及保留 NaN、機率範圍和整次失敗三項共用政策。未知欄位遭拒，模型 feature set 由 registry 決定。新增必要欄位或改變既有語意時升 schema 版本並明示相容性。B–D 的模型參數及其有效值驗證依各自 Checkpoint 加入。
+
+| 指紋 | 內容 |
+|---|---|
+| Configuration | 解析後的實際設定，含 purpose 和依 ID 排序的已請求模型。 |
+| Model training identity | Dataset、split、模型、折 ID、輸入契約、配置、實作版本、相關套件版本、codec 格式與 fold seed。 |
+| OOF | 依 model ID、session ID、數字題序排序的完整預測列。 |
+| Run semantic | 設定與資料指紋、各模型逐折 identity、OOF 指紋與測試用途標記。 |
+| Raw SHA-256 | 實際讀取的 T4/T5 bytes、實際輸出的設定、報告、OOF、折 manifest 及模型 bytes。Run manifest 保存輸出檔案的雜湊。 |
+
+語意指紋沿用 UTF-8 canonical JSON，排序 object keys，使用固定分隔符號，拒絕 NaN。時間、絕對目錄和暫存路徑不影響語意指紋。原檔 SHA-256 用於完整性檢查。Checkpoint A 的重載測試在同一環境逐筆驗證替身的機率一致，跨平台位元重現性須另行驗證。
+
+`t6-artifacts-v1` 的重載要求可信的 dataset 與 split 指紋、registry 對應格式、run 目錄內的合法相對路徑，以及相同的必要套件版本。Hash 驗證僅檢查內容與記錄是否一致，無法證明不可信模型檔安全。後續 joblib／pickle 只允許可信本機 pipeline 產物。
+
 ## 更新時要改哪些地方
 
 | 變動 | m1-v2 的邊界 | 交付方式 |

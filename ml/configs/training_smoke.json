@@ -1,0 +1,19 @@
+{
+  "schema_version": "t6-config-v1",
+  "budget": "smoke",
+  "master_seed": 42,
+  "seed_policy": "master_plus_fold_uint32",
+  "models": [
+    "per_level_mean",
+    "logistic_regression",
+    "random_forest",
+    "xgboost_static",
+    "xgboost_optimized",
+    "per_level_irt"
+  ],
+  "policies": {
+    "missing_values": "preserve_nan",
+    "probabilities": "finite_unit_interval",
+    "failure": "abort_run"
+  }
+}

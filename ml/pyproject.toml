@@ -7,7 +7,7 @@ name = "adaptive-ml"
 version = "0.1.0"
 description = "Local Round 1 assessment data infrastructure"
 requires-python = ">=3.11"
-dependencies = ["scikit-learn==1.8.0"]
+dependencies = ["numpy>=2.1.3,<3", "scikit-learn==1.8.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

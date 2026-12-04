@@ -315,3 +315,35 @@ train_records, test_records, train_children, test_children = split.get_fold(0)
 ```
 
 `build_splits(input_dir, *, mode="formal", n_splits=5, current_metadata=None)` 在記憶體產生 `SplitResult`。`load_splits(input_dir, folds_dir, *, current_metadata=None)` 回傳相同介面的結果，核對對照鍵、各折互斥、完整 out-of-fold 覆蓋與語意指紋。`load_feature_dataset(input_dir, *, current_metadata=None)` 也可單獨核對並讀入 T4 產物。Python API 的 `current_metadata` 可由呼叫端提供可信的 `(bank_path, plans_path)`，預設使用 repo 文件。六個模型由 `load_splits` 共用 outer folds，需 fit 的前處理、調參及校準皆限制在該折 training data。
+
+## T6 訓練產物
+
+| 路徑 | `t6-artifacts-v1` 契約 |
+|---|---|
+| `training_config.json` | 解析後的 `t6-config-v1`，含明示 purpose、已選模型的固定排序、budget、master seed、seed policy 與共用政策。 |
+| `training_report.json` | `run` 保存用途、預算、請求和完成模型、折數、完成狀態、config 指紋及比較資格。 `inputs` 保存來源、資料資格、場數、T4/T5 身分及原檔雜湊。 `environment` 保存實測 Python、套件、OS、CPU、Git revision 及 thread 環境變數。 `models` 保存欄位、設定、警示、路徑及筆數。 `folds` 保存各折計數、標籤分布、seed、耗時及 fit 診斷。 `integrity` 保存 OOF、隔離、跨模型對齊及重載檢查。 |
+| `manifest.json` | 記錄 `test_only`、資料集與 split 指紋、設定指紋、各模型逐折 identity、各 OOF 語意指紋、run 語意指紋和產物 SHA-256。 |
+| `<model_id>/fold_<fold_id>/fold_manifest.json` | 保存 schema version、模型和折 ID、資料集和 split 綁定、訓練 identity、輸入契約及 feature set、固定欄序和欄數、seed、train/test 幼兒與作答數、設定、實作版本及所需套件版本、codec 格式、run-relative 路徑、模型原檔 SHA-256 及診斷。結構化輸入可使用 `null` 欄序與欄數。 |
+| `<model_id>/fold_<fold_id>/<model-artifact>` | 由該模型的 codec 負責。Checkpoint A 的注入測試使用 `test_model.json`，格式 `test-probability-json-v1`。 |
+| `<model_id>/oof_predictions.jsonl` | 每個 model 各一份，逐題保存 `model_id`、`fold_id`、`session_id`、`seq_num`、`child_id`、`y_true`、`p_predicted`。 |
+
+OOF 例（測試替身）如下。
+
+```json
+{"model_id":"test_static","fold_id":0,"session_id":"example-session","seq_num":4,"child_id":"EXMPLE","y_true":1,"p_predicted":0.72}
+```
+
+Run-level 鍵為 `(model_id, session_id, seq_num)`。每個請求模型的 `(session_id, seq_num)` 必須完整匹配 T5 的 test assignment，並與 T4 的 child、標籤一致。T7 可用這組鍵連接題型、關卡及其他 T4 欄位。`y_true` 為整數 0 或 1，`p_predicted` 為有限數字且可等於 0 或 1。未來模型可在 `diagnostics` 物件提供明確定義的欄位，例如作答前的 `theta_before` 與 `se_before`。報告保存彙總人數，逐筆 OOF 留在受控資料目錄。
+
+T6 報告的 `input_artifact_raw_sha256` 保留本次載入的 T4 三檔及 T5 三檔原始 SHA-256。`t5_build_time_feature_raw_sha256` 保留 T5 建立當時的 T4 三檔 SHA-256。透過語意驗證的換行或列序變更可讓這兩組 T4 雜湊不同。
+
+```python
+from adaptive_ml.models.artifacts import load_fold_model
+from adaptive_ml.models.config import load_training_config
+from adaptive_ml.models.inputs import project_matrix, positive_class_probabilities
+from adaptive_ml.models.train import run_training
+```
+
+- `load_training_config(path, *, purpose, models=None)` 回傳 `TrainingConfig`，其中 `models` 可指定設定檔中的非重複子集。`project_matrix(records, feature_set)` 依 T4 欄序產生 NumPy float64 並保留缺值為 NaN。`positive_class_probabilities(classes, matrix, expected_rows)` 核對正類索引、形狀、筆數及範圍。
+- `run_training(features_dir, folds_dir, config, out)` 驗證共享輸入並發布一個新的目錄，回傳 run 摘要。Registry 的 factory 取得已解析設定與 fold seed。Fit 收到 `TrainingInputs(values, targets, groups)`，可回傳 JSON 診斷及 `warnings` 字串陣列。Predict 收到已投影的答前資料。Runner 完成推論後才由同一批 test rows 配對標籤。
+- `load_fold_model(run_dir, model_id, fold_id, *, expected_dataset, expected_split)` 使用可信的 dataset/split 指紋、registry codec、版本、路徑與 SHA-256 驗證折模型，呼叫端需確認本機模型來源可信。發布前以重載模型重算 held-out 預測並與 OOF 逐筆比對。
