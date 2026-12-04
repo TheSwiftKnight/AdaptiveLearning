@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
-from ..data.ingest import fingerprint
+from ..data.ingest import canonical, fingerprint
 from .registry import REGISTRY, model_specs
 
 
-CONFIG_VERSION = "t6-config-v1"
+CONFIG_VERSION = "t6-config-v2"
 SEED_POLICY = "master_plus_fold_uint32"
 UINT32 = 2**32
 POLICIES = MappingProxyType({
@@ -17,6 +17,31 @@ POLICIES = MappingProxyType({
     "probabilities": "finite_unit_interval",
     "failure": "abort_run",
 })
+RELOAD_ATOL = 1e-12
+MEAN_SMOOTHING = "jeffreys_at_boundaries"
+MEAN_FALLBACK = "jeffreys_global_training_mean"
+
+
+def baseline_settings(budget):
+    """Return the approved settings shared by the profiles and programmatic runs."""
+    imputer = {"strategy": "median", "keep_empty_features": True, "add_indicator": False}
+    return {
+        "per_level_mean": {"smoothing_policy": MEAN_SMOOTHING, "missing_level_policy": MEAN_FALLBACK},
+        "logistic_regression": {
+            "imputer": dict(imputer), "scaler": {"with_mean": True, "with_std": True},
+            "estimator": {"C": 1.0, "l1_ratio": 0.0, "solver": "lbfgs", "fit_intercept": True,
+                          "max_iter": 1000, "tol": 1e-4, "class_weight": None},
+            "single_class_policy": "reject",
+            "convergence_policy": "warn" if budget == "smoke" else "fail",
+        },
+        "random_forest": {
+            "imputer": dict(imputer),
+            "estimator": {"n_estimators": 12 if budget == "smoke" else 300,
+                          "max_depth": 4, "min_samples_leaf": 10, "max_features": "sqrt",
+                          "bootstrap": True, "criterion": "gini", "class_weight": None, "n_jobs": 1},
+            "single_class_policy": "reject",
+        },
+    }
 
 
 def _unique_object(pairs):
@@ -52,6 +77,8 @@ class TrainingConfig:
             "seed_policy": SEED_POLICY,
             "models": sorted(self.models),
             "policies": dict(POLICIES),
+            "model_settings": baseline_settings(self.budget),
+            "reload_atol": RELOAD_ATOL,
         }
 
     @property
@@ -75,13 +102,18 @@ def validate_config(config, specs, *, test_run):
             raise ValueError("Research requires the production model registry")
         if config.budget != "full" or set(selected) != REGISTRY.keys():
             raise ValueError("Research requires full budget and all six formal models")
+        if config.master_seed != 42:
+            raise ValueError("Research requires the approved master seed 42")
 
 
 def load_training_config(path, *, purpose, models=None, _test_registry=None):
     """Load a versioned configuration and resolve an optional requested-model subset."""
     specs = model_specs(_test_registry)
     document = json.loads(Path(path).read_bytes(), object_pairs_hook=_unique_object)
-    keys = {"schema_version", "budget", "master_seed", "seed_policy", "models", "policies"}
+    keys = {"schema_version", "budget", "master_seed", "seed_policy", "models", "policies",
+            "model_settings", "reload_atol"}
+    if type(document) is dict and document.get("schema_version") == "t6-config-v1":
+        raise ValueError("Legacy training configuration schema t6-config-v1; use a checked-in t6-config-v2 profile")
     if type(document) is not dict or document.keys() != keys:
         raise ValueError("Training configuration has unknown or missing keys")
     if document["schema_version"] != CONFIG_VERSION:
@@ -96,6 +128,12 @@ def load_training_config(path, *, purpose, models=None, _test_registry=None):
         raise ValueError("Requested models must be a subset of the configured models")
     config = TrainingConfig(purpose, document["budget"], document["master_seed"], selected)
     validate_config(config, specs, test_run=_test_registry is not None)
+    # Canonical JSON compares types as well as values (for example true versus 1).
+    approved = config.document()
+    if canonical(document["model_settings"]) != canonical(approved["model_settings"]):
+        raise ValueError("Model settings must match the approved settings for the training budget")
+    if canonical(document["reload_atol"]) != canonical(approved["reload_atol"]):
+        raise ValueError("Unsupported reload tolerance")
     return config
 
 

@@ -2,12 +2,14 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from types import MappingProxyType
 from typing import Protocol
 
 from .inputs import TrainingInputs
+from . import mean, sklearn_models
 
 
 class FoldModel(Protocol):
@@ -39,10 +41,21 @@ class ModelSpec:
         return self.factory is not None and self.codec is not None and self.implementation_version is not None
 
 
+def _sklearn_spec(model_id):
+    return ModelSpec(
+        model_id, "tabular", "optimized", partial(sklearn_models.make_model, model_id),
+        ModelCodec("sklearn-pipeline-joblib-v1", "pipeline.joblib", sklearn_models.save_model,
+                   partial(sklearn_models.load_model, model_id)),
+        dependencies=("scikit-learn", "joblib", "scipy"), implementation_version="t6-baseline-v1",
+    )
+
+
 REGISTRY = MappingProxyType({spec.model_id: spec for spec in (
-    ModelSpec("per_level_mean", "difficulty"),
-    ModelSpec("logistic_regression", "tabular", "optimized", dependencies=("scikit-learn",)),
-    ModelSpec("random_forest", "tabular", "optimized", dependencies=("scikit-learn",)),
+    ModelSpec("per_level_mean", "difficulty", factory=mean.make_model,
+              codec=ModelCodec("per-level-mean-json-v1", "parameters.json", mean.save_model, mean.load_model),
+              implementation_version="t6-baseline-v1", structured_projection=mean.project_difficulty),
+    _sklearn_spec("logistic_regression"),
+    _sklearn_spec("random_forest"),
     ModelSpec("xgboost_static", "tabular", "static", dependencies=("xgboost",)),
     ModelSpec("xgboost_optimized", "tabular", "optimized", dependencies=("xgboost",)),
     ModelSpec("per_level_irt", "difficulty_n_options_response_history"),

@@ -167,24 +167,24 @@ Per-level IRT 維持 p=c+(1-c)×sigmoid(theta-b_level)，c=1/n_options 依實際
 | Checkpoint | 範圍 | 狀態 |
 |---|---|---|
 | A | 共用設定與資格政策、T4/T5 載入、輸入轉換、registry、runner、OOF、產物與 CLI | 已實作，待使用者確認 |
-| B | Per-level Mean、Logistic Regression、Random Forest，含其 train-only 前處理與驗收 | Pending |
+| B | Per-level Mean、Logistic Regression、Random Forest，含各折前處理與重載驗證 | 已實作，合成工程驗收通過 |
 | C | Static／Optimized XGBoost，含共用的 inner 策略與原生模型格式 | Pending |
 | D | Per-level IRT，含校準、EAP、場內序列推論及 parity | Pending |
 
-`models/train.py` 透過 `load_splits` 一次核對和讀取 T4/T5，逐折為每個模型建立新狀態。Tabular fit 取得 train 特徵、標籤與分組。Predict 只取得 held-out 的答前矩陣，由 runner 另行核對真值與 OOF 鍵。結構化模型可透過 registry 指定輸入投影，D 階段將在共用 fold prediction 邊界接入場內先預測、再更新歷史的流程。模型以各自的 codec 儲存與重載。完整產物與測試見 [T6 資料契約](DATA_SCHEMA.md#t6-訓練產物)及 [Checkpoint A 驗收](../../ml/README.md#37-t6-checkpoint-a-驗收)。
+`models/train.py` 透過 `load_splits` 一次核對和讀取 T4/T5，逐折為每個模型建立新狀態。Fit 取得該折訓練資料，Predict 只取得 held-out 答前特徵，runner 在預測完成後配對標籤與 OOF 鍵。Mean 透過 registry 投影至難度，LR／RF 沿用 `project_matrix` 的 15 欄。模型以各自的 codec 儲存與重載。完整產物與測試見 [T6 資料契約](DATA_SCHEMA.md#t6-訓練產物)及 [T6 本機驗收](../../ml/README.md#37-t6-model-training-acceptance)。
 
 建議先固定超參數，降低約 140 個獨立幼兒單位上的選擇變異。若需 early stopping／調參，只在 outer train 內依 child_id 做相同 inner 分割；imputer/scaler 等僅以 inner train fit。確定參數／迭代數後用全 outer train 重訓。不可以 outer test 選 threshold、超參數、停止輪次或校準器。各模型的 OOF 成績用於團隊比較；選中模型的 OOF 成績仍受選模影響。
 
-|任務與檔案（models/）|訓練、推論及配置提案|單測與驗收|
+|任務與檔案（models/）|訓練、推論及配置|單測與驗收|
 |---|---|---|
 |T6.1 mean.py|各關 train 正確數 s、筆數 n；內點用實際 s/n。極端 0/1 採預先固定的 (s+0.5)/(n+1)；缺關用 train 全域平滑率。記錄每關數量與 fallback。|手算含缺關／全對／全錯；換 test 標籤預測不變。|
 |T6.2 xgb.py，static|沿用 binary:logistic、hist、depth=3、eta=.05、min_child_weight=5、row/column subsample=.8、lambda=2、單執行緒、傳入 seed。至多 500 trees，inner child validation logloss patience=30，兩 XGB 共用 inner IDs；inner 資料不足可預設固定 100 棵，雙方同政策。|與 baseline.build_features 固定欄序核對；類別缺席仍同寬。套件缺失明確失敗。記錄最佳輪數及全 outer train 重訓輪數。|
 |T6.3 同 xgb.py，history|只切換 feature configuration，加入 T4 五個 prefix 欄；XGB 原生處理 NA。與 static 使用同 seed、停止規則、預算及 folds，分別記實際樹數。|共用 factory、inner/outer map、OOF 鍵與 target 全等；prefix mutation 測試通過。需要嚴格固定容量時另報兩者同輪數的敏感度分析。|
-|T6.4 logistic.py|建議 static + 核心歷史；固定類別 one-hot、數值 train median 補值（整欄缺值用固定 0）、標準化、L2 Logistic（C=1、max_iter=1000）。count 指示空 prefix。|檢查 encoder/scaler/imputer 的 fit 範圍、空歷史、正類索引與收斂狀態。|
-|T6.5 forest.py|建議與 Logistic 相同資訊，固定 one-hot 與 train-only 補值；300 棵、max_depth=4、min_samples_leaf=10、max_features=sqrt、seed 固定。限制小葉節點，避免逐題記憶幼兒。|驗參數及獨立 fold estimator，類別／欄位順序、種子重現、held-out 機率合法。|
+|T6.4 sklearn_models.py，LR|固定 optimized 15 欄、逐折 median 補值與標準化，L2 Logistic（C=1、max_iter=1000）。|五折收斂，補值與標準化統計對照各折訓練資料重算，測試資料變動後參數一致。|
+|T6.5 sklearn_models.py，RF|固定 optimized 15 欄與逐折 median 補值，full 300 棵、smoke 12 棵，max_depth=4、min_samples_leaf=10、max_features=sqrt，使用 fold seed。|五折各 300 棵，重跑及重載機率一致，測試資料變動後各樹參數一致。|
 |T6.6 irt.py、cat/eap.py|依下節估五個 b，每場單獨用 EAP 更新；以 P(θ_EAP,b,n) 預測，與 TS 同式。|參數輸出五鍵、prior 與 prefix 測例、已知模擬方向及不收斂診斷；Python／TS parity。|
 
-上表是後續模型訓練提案。指定模型的任一折失敗會中止整次執行，錯誤指出模型、折次及原因，暫存產物會清理。Checkpoint A 用測試替身驗證 OOF 機率範圍與 fit 隔離。正式模型完成後，再用 synthetic smoke 驗收全部六個模型，以及各模型的單類、缺關和提前停止政策。
+上表的 XGBoost 與 IRT 仍是後續提案。指定模型的任一折失敗會中止整次執行，錯誤指出模型、折次及原因，暫存產物會清理。Checkpoint A 用測試替身驗證 OOF 機率範圍與 fit 隔離。Checkpoint B 以三模型 full-budget 工程執行驗證保存、重載、覆蓋及交叉模型對齊。
 
 #### Per-level IRT 校準
 

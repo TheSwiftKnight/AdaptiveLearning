@@ -9,6 +9,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
+import numpy as np
+
 from ..data.ingest import fingerprint
 from ..data.metadata import repository_root
 from ..data.split import load_splits
@@ -200,8 +202,11 @@ def _execute(stage, split, config, specs, packages, test_registry):
                 records = split.get_fold(fold_id).test_records
                 actual = _predict_fold(restored, specs[model_id], records)
                 expected = [row["p_predicted"] for row in predictions[model_id][offset:offset + len(records)]]
-                if actual != expected:
-                    raise ValueError("Reloaded model predictions differ from saved OOF")
+                atol = config_doc["reload_atol"]
+                if not np.allclose(actual, expected, atol=atol, rtol=0):
+                    difference = float(np.max(np.abs(np.asarray(actual) - expected)))
+                    raise ValueError(f"Reloaded model predictions differ from saved OOF (max difference {difference}, "
+                                     f"tolerance {atol})")
                 offset += len(records)
             except Exception as error:
                 raise ValueError(f"{model_id} fold {fold_id} reload: {error}") from error

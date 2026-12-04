@@ -37,12 +37,20 @@ Round 1 的正式比較固定使用以 `child_id` 分組的五折 GroupKFold。�
 
 ## T6 Checkpoint 核准範圍
 
-Checkpoint A 核准共用訓練基礎設施。B 規劃 Per-level Mean、Logistic Regression、Random Forest。C 規劃兩版 XGBoost。D 規劃 Per-level IRT 與 EAP。B–D 的模型參數、前處理、數值行為及模型專用驗證依相應 Checkpoint 審查。
+Checkpoint A 核准共用訓練基礎設施。Checkpoint B 核准 Per-level Mean、Logistic Regression、Random Forest，預測幼兒首次回答候選題的答對機率。C 的兩版 XGBoost 和 D 的 Per-level IRT 與 EAP 仍待各自核准。
 
 - `source_kind` 來自 T4，`split_mode` 來自 T5，`purpose` 由操作者明示，`budget` 來自設定檔。Engineering 接受通過既有驗證的三種來源與兩種 split、budget，也可執行已實作的模型子集。Research 要求當前且全部納入場次皆具資格的 real 資料、正式五折、full budget 和全六個模型已可用且全部獲選。
 - Master seed 設為 42，各折 seed 為 `(master_seed + fold_id) % 2**32`。模型共用同一組外折及各折 seed，每折每模型建立新狀態。兩版 XGBoost 將沿用同一 fold seed。
 - OOF 以 `(model_id, session_id, seq_num)` 唯一識別並核對固定的 fold、child、真值及機率。所有模型共享同一 input identity，題目 metadata 從 T4 join。
 - 各折模型綁定 T4 dataset、T5 split、設定及 seed，產物原檔另存 SHA-256。整批產物通過覆蓋、對齊和重載檢查後才原子發布。任一必要折模型失敗中止整次執行。 [T6 產物契約](DATA_SCHEMA.md#t6-訓練產物)
+
+### Checkpoint B 模型政策
+
+- Per-level Mean 只用難度。各關訓練答對數為 s、作答數為 n。混合類別用 s/n，全對或全錯用 (s+0.5)/(n+1)。缺關以整折訓練答對數與總筆數套用相同公式，並記錄缺關。訓練只有單類時仍能使用平滑機率並記錄警示。
+- LR 與 RF 使用同一組 optimized 15 欄。兩者各自在每折訓練集 fit `SimpleImputer(strategy="median", keep_empty_features=True, add_indicator=False)`。整欄訓練缺值時保留欄位並以 0 補該欄缺值，測試資料的合法值仍照常通過。LR 在補值後以同一折訓練集 fit `StandardScaler`。
+- LR 使用 L2、`C=1.0`、`l1_ratio=0.0`、`lbfgs`、截距、`max_iter=1000`、`tol=1e-4` 及等權重。Full budget 遇到 `ConvergenceWarning` 中止，smoke 可保存預測並標記收斂警示。
+- RF 平均各樹葉節點的正類機率。Full 為 300 棵，smoke 為 12 棵。兩者使用深度上限 4、葉節點最少 10 筆、`sqrt` 特徵抽樣、bootstrap、Gini、等權重、單工作程序及 fold seed。記錄只有根節點的情況。
+- LR 與 RF 拒絕單類訓練集，測試集只有單類時照常預測。依 `classes_` 取標籤 1 的機率，保留合法端點。完整 pipeline 用 joblib 保存，只從可信本機訓練產物載入。發布前每折比較重載機率，容差為 `atol=1e-12, rtol=0`。
 
 ## 分工及與 SPEC 的差異
 

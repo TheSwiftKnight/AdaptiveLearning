@@ -288,6 +288,8 @@
 
 Round 1 離線特徵契約 `m2-v1` 固定為 10 個靜態欄及 5 個同場答前歷史欄。空歷史的計數為 0，平均值保留缺值。訓練資料逐題使用完整前綴，cold-start 可固定前 k 題（k = 0、3、5）作為 Q6–Q10 的共同歷史。正式特徵只接受與當前題庫及出題表指紋一致的 T3 合格資料。欄位契約見 [ML Data Schema](docs/ml/DATA_SCHEMA.md)。
 
+Round 1 的分關平均只使用難度。Logistic Regression 與 Random Forest 均使用全部 15 個答前特徵，逐折以訓練資料估計中位數，Logistic Regression 再逐折標準化。固定設定及例外處理見 [ML Research Decisions](docs/ml/RESEARCH_DECISIONS.md)。
+
 ### 任務 B：能力估計（IRT，固定猜測參數）
 
 選擇題可以用猜的答對：3 宮格猜對的機率是 1/3，6 宮格為 1/6，9 宮格是 1/9。標準的 Rasch 模型沒有考慮這點，對低能力的孩子會**系統性低估答對率**，校準圖也會因此偏掉。所以用固定猜測參數的版本：

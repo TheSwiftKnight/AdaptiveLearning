@@ -65,6 +65,51 @@ def test_duplicate_json_key(tmp_path):
         load_training_config(path, purpose="engineering")
 
 
+@pytest.mark.parametrize("model,section,key,value", [
+    ("logistic_regression", "estimator", "C", 0),
+    ("logistic_regression", "estimator", "C", 2.0),
+    ("logistic_regression", "estimator", "max_iter", False),
+    ("logistic_regression", "estimator", "tol", -1e-4),
+    ("logistic_regression", "estimator", "l1_ratio", 1.0),
+    ("logistic_regression", "imputer", "feature_set", "static"),
+    ("random_forest", "estimator", "n_estimators", 12),
+    ("random_forest", "estimator", "max_depth", 0),
+    ("random_forest", "estimator", "min_samples_leaf", True),
+    ("random_forest", "estimator", "n_jobs", 2),
+    ("random_forest", "estimator", "bootstrap", 1),
+    ("random_forest", "estimator", "random_state", 9),
+])
+def test_unapproved_model_settings(tmp_path, model, section, key, value):
+    document = json.loads(FULL.read_bytes())
+    document["model_settings"][model][section][key] = value
+    path = tmp_path / "changed.json"
+    path.write_text(json.dumps(document))
+    with pytest.raises(ValueError, match="match the approved settings"):
+        load_training_config(path, purpose="research")
+
+
+def test_legacy_config_has_explicit_migration_error(tmp_path):
+    document = json.loads(FULL.read_bytes())
+    document["schema_version"] = "t6-config-v1"
+    del document["model_settings"], document["reload_atol"]
+    path = tmp_path / "legacy.json"
+    path.write_text(json.dumps(document))
+    with pytest.raises(ValueError, match="Legacy .* t6-config-v1; use .* t6-config-v2"):
+        load_training_config(path, purpose="engineering")
+
+
+def test_research_seed_and_reload_tolerance_are_fixed(tmp_path):
+    document = json.loads(FULL.read_bytes())
+    path = tmp_path / "changed.json"
+    path.write_text(json.dumps({**document, "master_seed": 7}))
+    assert load_training_config(path, purpose="engineering").master_seed == 7
+    with pytest.raises(ValueError, match="approved master seed 42"):
+        load_training_config(path, purpose="research")
+    path.write_text(json.dumps({**document, "reload_atol": 1e-6}))
+    with pytest.raises(ValueError, match="Unsupported reload tolerance"):
+        load_training_config(path, purpose="engineering")
+
+
 def test_subset_and_purpose(tmp_path):
     with pytest.raises(ValueError, match="Invalid training purpose"):
         load_training_config(FULL, purpose="experimental")
@@ -116,9 +161,11 @@ def test_research_passes_current_data_gate_then_checks_availability(tmp_path):
 
 
 def test_known_model_availability(tmp_path, training_inputs):
-    config = load_training_config(FULL, purpose="engineering", models=["random_forest"])
-    assert all(not model.implemented for model in REGISTRY.values())
-    with pytest.raises(ValueError, match="not implemented: random_forest"):
+    config = load_training_config(FULL, purpose="engineering", models=["xgboost_static"])
+    assert {key for key, model in REGISTRY.items() if model.implemented} == {
+        "per_level_mean", "logistic_regression", "random_forest",
+    }
+    with pytest.raises(ValueError, match="not implemented: xgboost_static"):
         run_training(*training_inputs, config, tmp_path / "out")
     assert not list(tmp_path.iterdir())
 

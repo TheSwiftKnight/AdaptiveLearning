@@ -17,13 +17,13 @@
 | T9 | Inference Interface | 根據幼兒資訊、先前作答與候選題目，提供逐題答對機率。 | Pending |
 | T10 | CLI & Pipeline Integration | 串接資料處理、訓練和評估指令，提供完整操作指南。 | Pending |
 
-T6 分為四個 Checkpoint。目前只有 A 已實作，六種正式模型都還無法透過 CLI 訓練。
+T6 進行中。公開 CLI 可執行三種模型的工程訓練（3 / 6）。完整六模型研究比較及 T7 評估仍待完成。
 
 | Checkpoint | 內容 | 狀態 |
 |---|---|---|
-| A | 共用訓練框架，負責讀取分折、產生測試集預測、保存並重新載入模型。 | 已實作 |
-| B | Per-level Mean、Logistic Regression、Random Forest | Pending |
-| C | Static XGBoost、Optimized XGBoost | Pending |
+| A — Shared Training Infrastructure | 共用訓練框架，負責讀取分折、產生測試集預測、保存並重新載入模型。 | Completed |
+| B — Baseline Models | Per-level Mean（PASS）、Logistic Regression（PASS）、Random Forest（PASS） | Implementation Completed。Engineering Acceptance 與 Local Model Training Acceptance 均為 PASS。 |
+| C — XGBoost Models | Static XGBoost、Optimized XGBoost | Pending / Next |
 | D | Per-level IRT | Pending |
 
 ## 2. File Structure
@@ -56,6 +56,8 @@ ml/
 │       ├── artifacts.py              # 保存訓練結果、核對檔案完整性並重載模型
 │       ├── config.py                 # 讀取訓練設定並檢查資料是否符合用途
 │       ├── inputs.py                 # 建立特徵矩陣與標籤，檢查預測機率
+│       ├── mean.py                   # 根據各難度的訓練答對比例預測答對機率
+│       ├── sklearn_models.py         # 訓練 LR 和 RF，管理補值、標準化及模型重載
 │       ├── registry.py               # 記錄各模型使用的輸入格式與可用狀態
 │       └── train.py                  # 依交叉驗證分組訓練模型並保存測試集預測
 └── tests/
@@ -65,6 +67,8 @@ ml/
     ├── test_feature_dataset.py       # 測試特徵資料集建立、場次資格和輸入版本檢查
     ├── test_features.py              # 測試特徵計算與是否誤用當題或後續作答
     ├── test_ingest.py                # 測試不同 Firebase JSON 格式的匯入
+    ├── test_mean.py                  # 核對分關答對率、平滑及缺關時的處理
+    ├── test_sklearn_models.py        # 核對 LR／RF 前處理、訓練、重載及測試資料隔離
     ├── test_policy_compatibility.py  # 測試各版驗證規則如何處理舊資料與異常場次
     ├── test_split.py                 # 測試依幼兒切分、折間覆蓋及重跑結果
     ├── test_synthetic.py             # 測試合成資料及異常案例的生成
@@ -79,7 +83,7 @@ ml/
 
 ## 3. Usage & Acceptance
 
-所有指令都從儲存庫根目錄用 Windows PowerShell 執行。請先完成 3.1。驗收 3.6 和 3.7 時，請沿用執行 3.3 的 PowerShell 工作階段，讓 `$run` 指向同一批合成資料。
+所有指令都從儲存庫根目錄用 Windows PowerShell 執行。請先完成 3.1。3.6 可沿用 3.3 的 `$run`，3.7 說明如何驗證及沿用既有的合成資料。
 
 ### 3.1 Environment Setup
 
@@ -95,9 +99,11 @@ python -m pip install -e ./ml
 
 ```powershell
 python -m pip install -e "./ml[dev]"
+python -m pip check
+python -c "import numpy, sklearn, joblib; print(numpy.__version__, sklearn.__version__, joblib.__version__)"
 ```
 
-NumPy（`>=2.1.3,<3`）負責建立和處理訓練用的數值陣列。scikit-learn 固定為 `1.8.0`，用於 GroupKFold，也就是依幼兒分組的交叉驗證切分。
+NumPy（`>=2.1.3,<3`）負責建立和處理訓練用的數值陣列。scikit-learn 固定為 `1.8.0`，用於 GroupKFold 及 LR／RF pipeline。joblib（`>=1.5.3,<2`）保存和載入這兩種 pipeline。
 
 ### 3.2 CLI Reference
 
@@ -110,7 +116,7 @@ NumPy（`>=2.1.3,<3`）負責建立和處理訓練用的數值陣列。scikit-le
 | `validate` | 檢查欄位、題目、正誤及場次資格。 | `--input` 指向匯入目錄。`--long-rt-seconds` 可調整長反應時間的警示門檻，預設 60 秒。 | 通過驗證的作答 `cleaned.jsonl`、場次與異常記錄，以及 `quality_report.json`。 |
 | `features` | 為合格的 Round 1 作答建立模型輸入，歷史特徵只使用該題之前的作答。 | `--input` 指向驗證目錄，`--source-kind` 必須與匯入時一致。 | `features.jsonl`、特徵欄位定義及統計報告。 |
 | `split` | 依幼兒劃分各折的訓練集和測試集。 | `--input` 指向特徵目錄。`--mode formal` 為預設，固定五折且至少要有五位幼兒。`--mode smoke` 供小樣本試跑，可用 `--n-splits` 指定 2–5 折，幼兒數不足時會縮減折數，至少需要兩位幼兒。 | 幼兒及作答的測試折對照表，以及 `split_report.json`。 |
-| `train` | 沿用已建立的分組做交叉驗證訓練。 | `--input` 和 `--folds` 須指向同一次特徵資料集及其分折，並提供 `--config` 和 `--purpose engineering` 或 `--purpose research`。可用 `--models` 選擇設定中的模型。 | 框架在測試中可保存各折模型、測試集預測和訓練報告。目前正式模型有 0 / 6 種可用，公開 CLI 尚無法成功訓練。 |
+| `train` | 沿用已建立的分組做交叉驗證訓練。 | `--input` 和 `--folds` 須指向同一次特徵資料集及其分折，並提供 `--config` 和 `--purpose engineering` 或 `--purpose research`。可用 `--models` 選擇設定中的模型。 | 各折模型、OOF 預測與訓練報告。Checkpoint B 請用 `--models` 指定已實作的三種模型或其子集。 |
 
 - `--source-kind` 可用 `synthetic`（合成資料）、`real`（實際匯出）或 `fixture`（固定測試樣本）。`ingest` 的 `--manifest` 和 `--session-id` 只可搭配單一輸入。
 - `generate` 與 `validate` 預設使用 `content/question_bank.json` 和 `web/src/setup/question-plans.json`。工程測試可用 `--bank`、`--plans` 各指定一份檔案，兩者的題庫版本須一致。`validate --no-plans` 可略過出題計畫比對。
@@ -175,23 +181,15 @@ if ($LASTEXITCODE -ne 0) { throw "split failed" }
 
 ### 3.5 Automated Tests
 
-依 3.1 安裝開發與測試依賴後，執行完整回歸測試。這些測試驗證匯入、清理、特徵計算、資料切分、訓練框架、模型檔案及 CLI 行為。Accuracy 等預測表現指標由後續 T7 評估。
+完成 3.1 後，從根目錄執行整套 ML 回歸測試。命令先建立系統暫存父目錄，pytest 再於其中建立 `all`。成功時摘要只列 passed，且結束代碼為 0。實測結果見 [Development Progress](../docs/ml/DEVELOPMENT_PROGRESS.md#m3--t6-checkpoint-b)。
 
 ```powershell
-python -m pytest -q ml -p no:cacheprovider
-```
-
-目前預期結果為 `329 passed`。既有執行紀錄為 Codex 49.29 秒、使用者本機 42.95 秒。
-
-若 Windows 的預設暫存位置出現權限錯誤，可改用下列命令。指定 `--basetemp` 時，須先用 `New-Item` 建立它的父目錄，否則測試可能在準備階段就失敗。
-
-```powershell
-$testDir = Join-Path (Get-Location) (".ml-test-" + [guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Path $testDir -Force | Out-Null
-
-python -m pytest ml -q `
-    -p no:cacheprovider `
-    --basetemp "$testDir/all"
+$testDir = Join-Path ([System.IO.Path]::GetTempPath()) (
+    "adaptive-ml-checkpoint-b-" + [guid]::NewGuid().ToString("N")
+)
+New-Item -ItemType Directory -Path $testDir -ErrorAction Stop | Out-Null
+python -m pytest ml -q -p no:cacheprovider --basetemp "$testDir/all"
+if ($LASTEXITCODE -ne 0) { throw "ML regression failed" }
 ```
 
 <a id="36-manual-acceptance"></a>
@@ -298,96 +296,119 @@ Compare-Object $originalFolds.fingerprints.PSObject.Properties $repeatedFolds.fi
 
 ### 3.7 T6 Model Training Acceptance
 
-Checkpoint A 已完成共用訓練框架，六種正式模型仍待實作。本階段以測試專用模型驗證五折交叉驗證、模型保存與重載，以及 OOF Prediction（Out-of-Fold Prediction）。每筆 OOF 預測由該筆作答所在測試折的模型產生，該模型訓練時未使用這位幼兒的資料。
+#### 核對輸入
 
-#### Automated Tests
-
-測試會核對框架能否讀取 T4 特徵和 T5 分組、沿用五折且隔離訓練與測試資料、為每筆作答產生 OOF 預測、保存並重載出預測一致的模型，以及在訓練失敗時避免留下不完整的輸出目錄。
-
-3.5 的完整測試已包含全部 98 項 Checkpoint A 測試。若要單獨驗證共用訓練框架，可在完成 3.1 的開發安裝後執行下列指令，預期為 `98 passed`。
+完成 3.1 後，優先核對既有的 T4 `features/` 和 T5 `folds/`。`load_splits` 會驗證檔案及指紋。這組 140 人合成資料應輸出 `140 1400`。若資料缺少、無法讀取或驗證失敗，依 3.3 用新路徑重建 T1–T5，沿用該節建立的 `$run`。
 
 ```powershell
-$checkpointTestDir = Join-Path (Get-Location) (".ml-test-" + [guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Path $checkpointTestDir -Force | Out-Null
-
-python -m pytest -q -p no:cacheprovider --basetemp "$checkpointTestDir/checkpoint-a" `
-    ml/tests/test_training.py ml/tests/test_training_config.py `
-    ml/tests/test_training_artifacts.py ml/tests/test_training_cli.py
+$run = "data/processed/synthetic/manual_test_v042_140"
+python -c "import sys; from adaptive_ml.data.split import load_splits; r = load_splits(sys.argv[1], sys.argv[2]).report['dataset_summary']; print(r['child_count'], r['response_count'])" "$run/features" "$run/folds"
 ```
 
-#### CLI Protection Tests
+#### 三模型 Full-budget Engineering Run
 
-先完成 3.3，沿用 `$run` 下相互對應的 `features/` 和 `folds/`。執行下列共用設定一次，再依序執行三個測試。每次呼叫都應回傳結束代碼 2。請一併核對實際錯誤訊息與輸出目錄狀態，才能確認程式是基於預期原因拒絕操作。
+用已核對的 T4/T5 資料訓練三個模型。每種模型預期有五折。若預設輸出已存在，以下命令會改用新的目錄。`--models` 必須明列可用模型。設定檔預設列出六種模型，省略 `--models` 時 CLI 會拒絕尚未實作的模型。
 
 ```powershell
-$t6Scratch = Join-Path (Get-Location) (".t6-check-" + [guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Path $t6Scratch -Force | Out-Null
-$t6Args = @(
-    "--input", "$run/features", "--folds", "$run/folds",
-    "--config", "ml/configs/training_full.json",
-    "--purpose", "engineering", "--models", "random_forest"
-)
+$models = @("per_level_mean", "logistic_regression", "random_forest")
+$t6Inputs = @("--input", "$run/features", "--folds", "$run/folds",
+    "--config", "ml/configs/training_full.json")
+$out = "$run/models-baseline"
+if (Test-Path -LiteralPath $out) {
+    $out = "$out-" + [guid]::NewGuid().ToString("N")
+}
+adaptive-ml train @t6Inputs --purpose engineering --models @models --out "$out"
+if ($LASTEXITCODE -ne 0) { throw "Checkpoint B training failed" }
 ```
 
-##### Test 1 — Model Availability
+#### 核對模型與逐題預測
 
-確認尚未實作的模型無法執行。預期訊息包含 `Requested models not implemented: random_forest`，並依序顯示結束代碼 `2` 和路徑不存在（`False`）。
-
-```powershell
-$newOutput = Join-Path $t6Scratch "new-run"
-adaptive-ml train @t6Args --out "$newOutput"
-$LASTEXITCODE
-Test-Path -LiteralPath $newOutput
-```
-
-##### Test 2 — Input Directory Protection
-
-確認特徵和分折輸入目錄都不能容納訓練輸出。兩次呼叫都應顯示 `Output directory must be outside the feature and fold directories`、結束代碼 `2` 和路徑不存在（`False`）。
+用剛完成的 `$out` 檢查模型檔案及報告。每模型應有五份 fold manifest、五份模型和 1,400 筆 OOF（Out-of-Fold）預測，合計 15 份模型及 4,200 筆預測。每筆預測來自該幼兒所屬測試折的模型，訓練時未使用該幼兒。T7 將以同一組作答鍵對齊模型機率與真值。
 
 ```powershell
-$outputName = "t6-forbidden-" + [guid]::NewGuid().ToString("N")
-foreach ($inputDir in @("$run/features", "$run/folds")) {
-    $forbiddenOutput = Join-Path $inputDir $outputName
-    adaptive-ml train @t6Args --out "$forbiddenOutput"
-    $LASTEXITCODE
-    Test-Path -LiteralPath $forbiddenOutput
+Get-ChildItem -LiteralPath $out
+foreach ($model in $models) {
+    $modelDir = Join-Path $out $model
+    $foldCount = @(Get-ChildItem -LiteralPath $modelDir -Directory).Count
+    $oofCount = (Get-Content "$modelDir/oof_predictions.jsonl" | Measure-Object -Line).Lines
+    Write-Output "$model folds=$foldCount OOF=$oofCount"
+    if ($foldCount -ne 5 -or $oofCount -ne 1400) { throw "Unexpected output count for $model" }
+}
+$report = Get-Content "$out/training_report.json" -Raw | ConvertFrom-Json
+$report.run | Format-List
+$report.integrity | Format-List
+$report.inputs | Format-List bank_version, feature_dataset_fingerprint, split_fingerprint, formal_research_eligible
+Get-Content "$out/per_level_mean/fold_0/parameters.json" -Raw
+$report.folds.logistic_regression | ForEach-Object {
+    $_.training_diagnostics | Format-List feature_dimension, classes, n_iter, convergence_status, `
+        imputer_statistics, entirely_missing_training_features, scaler_mean, scaler_scale
+}
+$report.folds.random_forest | ForEach-Object {
+    $_.training_diagnostics | Format-List feature_dimension, n_estimators, fold_seed, tree_depth_summary
 }
 ```
 
-##### Test 3 — Existing Output Protection
+`run` 應顯示 `completed`、`engineering`、`full`、`comparison_complete=false`、`test_only=false`。`integrity` 欄位應全為 `true`，合成資料的 `formal_research_eligible` 應為 `false`，兩個指紋應與 3.6 相符。Mean 應有五關機率及計數，LR 應在五折皆收斂並保存 15 個補值和標準化統計，RF 應每折 300 棵，seed 42–46。完整報告可用 `Get-Content "$out/training_report.json" -Raw` 讀取。
 
-確認程式會拒絕用既有目錄當輸出位置。先在測試暫存區建立空目錄。預期訊息包含 `Output directory already exists`，接著應顯示結束代碼 `2`、目錄仍存在（`True`）且內容數量為 `0`。
+#### CLI 防護
+
+使用同一組輸入及已完成的 `$out`。下列呼叫應各回傳 2。未實作模型、輸入內的輸出、研究申請應分別回報原因且路徑不存在。覆蓋測試應回報目錄已存在，且既有 manifest 雜湊相同。
 
 ```powershell
-$existingOutput = Join-Path $t6Scratch "existing"
-New-Item -ItemType Directory -Path $existingOutput | Out-Null
+$tag = [guid]::NewGuid().ToString("N")
+$blocked = "$run/not-implemented-$tag"
+adaptive-ml train @t6Inputs --purpose engineering --models xgboost_static --out "$blocked"
+if ($LASTEXITCODE -ne 2 -or (Test-Path -LiteralPath $blocked)) { throw "Availability guard failed" }
 
-adaptive-ml train @t6Args --out "$existingOutput"
-$LASTEXITCODE
-Test-Path -LiteralPath $existingOutput -PathType Container
-@(Get-ChildItem -LiteralPath $existingOutput -Force).Count
+$before = (Get-FileHash "$out/manifest.json").Hash
+adaptive-ml train @t6Inputs --purpose engineering --models @models --out "$out"
+if ($LASTEXITCODE -ne 2 -or (Get-FileHash "$out/manifest.json").Hash -ne $before) { throw "Overwrite guard failed" }
+
+foreach ($inputDir in @("$run/features", "$run/folds")) {
+    $blocked = "$inputDir/forbidden-$tag"
+    adaptive-ml train @t6Inputs --purpose engineering --models @models --out "$blocked"
+    if ($LASTEXITCODE -ne 2 -or (Test-Path -LiteralPath $blocked)) { throw "Input protection failed" }
+}
+
+$blocked = "$run/research-$tag"
+adaptive-ml train @t6Inputs --purpose research --out "$blocked"
+if ($LASTEXITCODE -ne 2 -or (Test-Path -LiteralPath $blocked)) { throw "Research eligibility guard failed" }
 ```
 
-目前使用者本機的完整回歸測試已通過。Checkpoint A 的本機 CLI 人工驗收與既有原始碼差異審查仍待完成。
+使用合成資料時，research 會在資料資格檢查遭拒。完整六模型可用性另由自動測試以通過資料資格檢查的測試輸入驗證。
 
 ## 4. Version Information
 
 | Item | Value |
 |---|---|
 | Current Milestone | M3 |
-| Current Task | T6 Checkpoint A |
+| Current Task | T6 Model Training — In Progress |
 | Completed Tasks | T1–T5 |
+| Pending Tasks | T7–T10 |
+| Checkpoint A — Shared Training Infrastructure | Completed |
+| Checkpoint B — Baseline Models | Implementation Completed |
+| Checkpoint C — XGBoost Models | Pending / Next |
+| Checkpoint D — Per-level IRT | Pending |
 | Current Accepted Bank Version | `prototype-0.4.2` |
 | Validation Policy | `m1-v2` |
 | Feature Schema | `m2-v1` |
-| Training Config Version | `t6-config-v1` |
+| Training Config Version | `t6-config-v2` |
 | Training Artifact Version | `t6-artifacts-v1` |
 | Static / Optimized Feature Count | 10 / 15 |
 | Split Protocol | 五折 GroupKFold |
 | Grouping Key | `child_id` |
-| Implemented Formal Models | 0 / 6 |
-| Codex Automated Tests | 329 passed |
-| Local Automated Tests | 329 passed |
+| Implemented Formal Models | 3 / 6 |
+| Checkpoint B Engineering Acceptance | PASS |
+| Checkpoint B Codex Automated Tests | 379 passed，0 failed，0 skipped |
+| Checkpoint B Local Model Training Acceptance | PASS（使用者提供的 full-budget Training Report） |
+| Full-budget Training Artifacts | 15 個 fold models，4,200 筆 OOF predictions |
+| Training Report Integrity Checks | 9 / 9 通過 |
+| Input Semantic Fingerprints | 7 / 7 與 M2.1 驗收基準一致 |
+| Training Purpose / Source | `engineering` / `synthetic`（`formal_research_eligible=false`） |
+| Checkpoint B Local Manual Acceptance | Pending |
+| 本機完整 pytest | Pending（待提供執行結果） |
+| 本機 CLI Protection Tests | Pending（待提供執行結果） |
+| 本機 Git Diff Review | Pending（待提供審查結果） |
 | Checkpoint A CLI Manual Acceptance | Pending |
 | Last Updated | 2026-12-04 |
 

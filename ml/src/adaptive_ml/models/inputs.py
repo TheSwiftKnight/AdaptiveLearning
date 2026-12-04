@@ -34,6 +34,18 @@ def targets(records):
     return np.asarray([target_value(record) for record in records], dtype=np.int64)
 
 
+def binary_training_labels(values, expected_rows):
+    labels = np.asarray(values, dtype=object)
+    if labels.shape != (expected_rows,) or any(
+        isinstance(label, (bool, np.bool_)) or not isinstance(label, (int, np.integer))
+        or label not in (0, 1) for label in labels
+    ):
+        raise ValueError("Training labels must be aligned integers 0 or 1")
+    if not expected_rows:
+        raise ValueError("Training data must not be empty")
+    return labels.astype(np.int64)
+
+
 def probability(value):
     if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real) or not (
         0 <= value <= 1 and isfinite(value)

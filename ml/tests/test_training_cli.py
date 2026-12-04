@@ -12,11 +12,12 @@ from training_support import MODEL_IDS, REGISTRY, failing_registry, read_json, t
 
 
 FULL = ROOT / "ml/configs/training_full.json"
+SMOKE = FULL.with_name("training_smoke.json")
 
 
 @pytest.fixture
 def test_config(tmp_path):
-    config = {**read_json(FULL), "models": list(MODEL_IDS), "budget": "smoke"}
+    config = {**read_json(SMOKE), "models": list(MODEL_IDS)}
     path = tmp_path / "config.json"
     path.write_text(json.dumps(config))
     return path
@@ -44,7 +45,7 @@ def test_train_help_and_required_args(capsys):
     ("features", "Unknown T4 source kind"),
     ("folds", "fingerprint"),
     ("unknown", "Unknown model ID"),
-    ("unimplemented", "not implemented: random_forest"),
+    ("unimplemented", "not implemented: xgboost_static"),
     ("test-only", "Unknown model ID"),
     ("existing", "already exists"),
     ("nested-features", "outside the feature and fold directories"),
@@ -67,7 +68,7 @@ def test_public_validation(tmp_path, training_inputs, case, message, capsys):
         path = folds / "split_report.json"
         path.write_text(json.dumps({**read_json(path), "fingerprints": {}}))
     if case in {"unknown", "unimplemented", "test-only"}:
-        model = {"unknown": "invalid", "unimplemented": "random_forest", "test-only": "test_static"}[case]
+        model = {"unknown": "invalid", "unimplemented": "xgboost_static", "test-only": "test_static"}[case]
         extra = ["--models", model]
     if case == "existing":
         out.mkdir()
@@ -103,6 +104,20 @@ def test_success_only_via_injection(tmp_path, training_inputs, test_config, caps
     assert result["completed_models"] == ["test_static"] and result["test_only"]
     assert read_json(out / "training_report.json")["models"]["test_static"]["warnings"][0]["fold_id"] == 0
     assert not list(tmp_path.glob(".t6-*"))
+
+
+@pytest.mark.parametrize("purpose,message", [
+    ("engineering", "not implemented: per_level_irt, xgboost_optimized, xgboost_static"),
+    ("research", "eligible current real data"),
+])
+def test_default_model_list_is_never_silently_reduced(tmp_path, training_inputs, capsys, purpose, message):
+    out = tmp_path / "out"
+    args = argv(training_inputs, out)
+    args[args.index("--purpose") + 1] = purpose
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(args)
+    assert stopped.value.code == 2 and message in capsys.readouterr().err
+    assert not out.exists() and not list(tmp_path.glob(".t6-*"))
 
 
 @pytest.mark.parametrize("operation", ["fit", "predict", "serialize", "reload"])

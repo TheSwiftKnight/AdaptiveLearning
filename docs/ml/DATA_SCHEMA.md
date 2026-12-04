@@ -320,11 +320,11 @@ train_records, test_records, train_children, test_children = split.get_fold(0)
 
 | 路徑 | `t6-artifacts-v1` 契約 |
 |---|---|
-| `training_config.json` | 解析後的 `t6-config-v1`，含明示 purpose、已選模型的固定排序、budget、master seed、seed policy 與共用政策。 |
+| `training_config.json` | 解析後的 `t6-config-v2`，含 purpose、已選模型的固定排序、budget、master seed、seed policy、共用政策、三模型固定設定及重載容差。 |
 | `training_report.json` | `run` 保存用途、預算、請求和完成模型、折數、完成狀態、config 指紋及比較資格。 `inputs` 保存來源、資料資格、場數、T4/T5 身分及原檔雜湊。 `environment` 保存實測 Python、套件、OS、CPU、Git revision 及 thread 環境變數。 `models` 保存欄位、設定、警示、路徑及筆數。 `folds` 保存各折計數、標籤分布、seed、耗時及 fit 診斷。 `integrity` 保存 OOF、隔離、跨模型對齊及重載檢查。 |
 | `manifest.json` | 記錄 `test_only`、資料集與 split 指紋、設定指紋、各模型逐折 identity、各 OOF 語意指紋、run 語意指紋和產物 SHA-256。 |
 | `<model_id>/fold_<fold_id>/fold_manifest.json` | 保存 schema version、模型和折 ID、資料集和 split 綁定、訓練 identity、輸入契約及 feature set、固定欄序和欄數、seed、train/test 幼兒與作答數、設定、實作版本及所需套件版本、codec 格式、run-relative 路徑、模型原檔 SHA-256 及診斷。結構化輸入可使用 `null` 欄序與欄數。 |
-| `<model_id>/fold_<fold_id>/<model-artifact>` | 由該模型的 codec 負責。Checkpoint A 的注入測試使用 `test_model.json`，格式 `test-probability-json-v1`。 |
+| `<model_id>/fold_<fold_id>/<model-artifact>` | Mean 保存 `parameters.json`（`per-level-mean-json-v1`），LR／RF 保存完整 `pipeline.joblib`（`sklearn-pipeline-joblib-v1`）。Checkpoint A 注入測試使用 `test_model.json`（`test-probability-json-v1`）。 |
 | `<model_id>/oof_predictions.jsonl` | 每個 model 各一份，逐題保存 `model_id`、`fold_id`、`session_id`、`seq_num`、`child_id`、`y_true`、`p_predicted`。 |
 
 OOF 例（測試替身）如下。
@@ -336,6 +336,8 @@ OOF 例（測試替身）如下。
 Run-level 鍵為 `(model_id, session_id, seq_num)`。每個請求模型的 `(session_id, seq_num)` 必須完整匹配 T5 的 test assignment，並與 T4 的 child、標籤一致。T7 可用這組鍵連接題型、關卡及其他 T4 欄位。`y_true` 為整數 0 或 1，`p_predicted` 為有限數字且可等於 0 或 1。未來模型可在 `diagnostics` 物件提供明確定義的欄位，例如作答前的 `theta_before` 與 `se_before`。報告保存彙總人數，逐筆 OOF 留在受控資料目錄。
 
 T6 報告的 `input_artifact_raw_sha256` 保留本次載入的 T4 三檔及 T5 三檔原始 SHA-256。`t5_build_time_feature_raw_sha256` 保留 T5 建立當時的 T4 三檔 SHA-256。透過語意驗證的換行或列序變更可讓這兩組 T4 雜湊不同。
+
+Mean 的參數文件 `t6-per-level-mean-v1` 保存「1」至「5」各關的筆數、答對數、機率、全域後備機率、缺關清單及平滑政策。訓練診斷另記各關答錯數及套用平滑的關卡。LR／RF 逐折保存欄名、類別計數、補值統計、整欄缺失名稱、實際參數及警示。LR 另記 scaler 的 mean、scale、迭代數與收斂狀態。RF 另記樹數、fold seed 及深度摘要。診斷以字串 `"NaN"` 記錄 imputer 使用的缺值標記。
 
 ```python
 from adaptive_ml.models.artifacts import load_fold_model

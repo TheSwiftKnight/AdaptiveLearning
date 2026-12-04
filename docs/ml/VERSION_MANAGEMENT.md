@@ -24,7 +24,7 @@ T3 report 保存 `bank_fingerprints` 與 `plan_fingerprints`，以版本為鍵�
 
 ## T6 設定與訓練產物版本
 
-配置檔 `training_full.json` 與 `training_smoke.json` 使用 `t6-config-v1`。配置含固定的模型清單、uint32 master seed、seed policy、budget，以及保留 NaN、機率範圍和整次失敗三項共用政策。未知欄位遭拒，模型 feature set 由 registry 決定。新增必要欄位或改變既有語意時升 schema 版本並明示相容性。B–D 的模型參數及其有效值驗證依各自 Checkpoint 加入。
+配置檔 `training_full.json` 與 `training_smoke.json` 升為 `t6-config-v2`。新增三模型的固定參數、補值與收斂等政策及 `reload_atol`，並依 budget 驗證批准值。Research 另要求 master seed 42。未知欄位及 feature set override 遭拒，欄序和輸入由 registry 與 T4 決定。以 `t6-config-v1` 啟動新訓練會收到遷移錯誤，改用對應的 v2 profile 再指定模型。`t6-artifacts-v1` 的 OOF 和 manifest 版號沿用，既有產物內的 v1 設定仍參與原本的 identity 計算。
 
 | 指紋 | 內容 |
 |---|---|
@@ -34,9 +34,9 @@ T3 report 保存 `bank_fingerprints` 與 `plan_fingerprints`，以版本為鍵�
 | Run semantic | 設定與資料指紋、各模型逐折 identity、OOF 指紋與測試用途標記。 |
 | Raw SHA-256 | 實際讀取的 T4/T5 bytes、實際輸出的設定、報告、OOF、折 manifest 及模型 bytes。Run manifest 保存輸出檔案的雜湊。 |
 
-語意指紋沿用 UTF-8 canonical JSON，排序 object keys，使用固定分隔符號，拒絕 NaN。時間、絕對目錄和暫存路徑不影響語意指紋。原檔 SHA-256 用於完整性檢查。Checkpoint A 的重載測試在同一環境逐筆驗證替身的機率一致，跨平台位元重現性須另行驗證。
+語意指紋沿用 UTF-8 canonical JSON，排序 object keys，使用固定分隔符號，拒絕 NaN。時間、絕對目錄和暫存路徑不影響語意指紋。原檔 SHA-256 用於完整性檢查。Checkpoint B 以 `atol=1e-12, rtol=0` 檢查每折重載機率。同一環境的重跑另比對語意指紋與逐筆機率，跨平台的模型位元檔可不同。
 
-`t6-artifacts-v1` 的重載要求可信的 dataset 與 split 指紋、registry 對應格式、run 目錄內的合法相對路徑，以及相同的必要套件版本。Hash 驗證僅檢查內容與記錄是否一致，無法證明不可信模型檔安全。後續 joblib／pickle 只允許可信本機 pipeline 產物。
+`t6-artifacts-v1` 的重載要求可信的 dataset 與 split 指紋、registry 對應格式、run 目錄內的合法相對路徑，以及相同的必要套件版本。LR／RF 另核對 pipeline 步驟、型別及 fitted 欄數。只從可信本機訓練產物載入 joblib／pickle。SHA-256 用於確認檔案內容與記錄相符。
 
 ## 更新時要改哪些地方
 

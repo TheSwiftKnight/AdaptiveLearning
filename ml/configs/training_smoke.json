@@ -1,19 +1,66 @@
 {
-  "schema_version": "t6-config-v1",
+  "schema_version": "t6-config-v2",
   "budget": "smoke",
   "master_seed": 42,
   "seed_policy": "master_plus_fold_uint32",
   "models": [
-    "per_level_mean",
     "logistic_regression",
+    "per_level_irt",
+    "per_level_mean",
     "random_forest",
-    "xgboost_static",
     "xgboost_optimized",
-    "per_level_irt"
+    "xgboost_static"
   ],
   "policies": {
     "missing_values": "preserve_nan",
     "probabilities": "finite_unit_interval",
     "failure": "abort_run"
-  }
+  },
+  "model_settings": {
+    "per_level_mean": {
+      "smoothing_policy": "jeffreys_at_boundaries",
+      "missing_level_policy": "jeffreys_global_training_mean"
+    },
+    "logistic_regression": {
+      "imputer": {
+        "strategy": "median",
+        "keep_empty_features": true,
+        "add_indicator": false
+      },
+      "scaler": {
+        "with_mean": true,
+        "with_std": true
+      },
+      "estimator": {
+        "C": 1.0,
+        "l1_ratio": 0.0,
+        "solver": "lbfgs",
+        "fit_intercept": true,
+        "max_iter": 1000,
+        "tol": 0.0001,
+        "class_weight": null
+      },
+      "single_class_policy": "reject",
+      "convergence_policy": "warn"
+    },
+    "random_forest": {
+      "imputer": {
+        "strategy": "median",
+        "keep_empty_features": true,
+        "add_indicator": false
+      },
+      "estimator": {
+        "n_estimators": 12,
+        "max_depth": 4,
+        "min_samples_leaf": 10,
+        "max_features": "sqrt",
+        "bootstrap": true,
+        "criterion": "gini",
+        "class_weight": null,
+        "n_jobs": 1
+      },
+      "single_class_policy": "reject"
+    }
+  },
+  "reload_atol": 1e-12
 }
