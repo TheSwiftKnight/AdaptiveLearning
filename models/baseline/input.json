@@ -1,0 +1,9 @@
+{
+  "child": {"child_id": "C001", "age_month": 20, "seq_num": 3},
+  "questions": [
+    {"question_id": "L1_color_01", "question_type": "color", "question_difficulty": 1, "n_options": 3},
+    {"question_id": "L2_size_03", "question_type": "size", "question_difficulty": 2},
+    {"question_id": "L4_shape_05", "question_type": "shape", "question_difficulty": 4, "n_options": 9},
+    {"question_id": "L5_hybrid_02", "question_type": "hybrid", "question_difficulty": 5}
+  ]
+}
