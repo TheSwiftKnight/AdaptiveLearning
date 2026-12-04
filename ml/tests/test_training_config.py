@@ -78,6 +78,9 @@ def test_duplicate_json_key(tmp_path):
     ("random_forest", "estimator", "n_jobs", 2),
     ("random_forest", "estimator", "bootstrap", 1),
     ("random_forest", "estimator", "random_state", 9),
+    ("xgboost_static", "estimator", "device", "cuda"),
+    ("xgboost_optimized", "estimator", "n_jobs", 2),
+    ("xgboost_static", "estimator", "eval_metric", "auc"),
 ])
 def test_unapproved_model_settings(tmp_path, model, section, key, value):
     document = json.loads(FULL.read_bytes())
@@ -88,13 +91,18 @@ def test_unapproved_model_settings(tmp_path, model, section, key, value):
         load_training_config(path, purpose="research")
 
 
-def test_legacy_config_has_explicit_migration_error(tmp_path):
+@pytest.mark.parametrize("legacy", ["t6-config-v1", "t6-config-v2"])
+def test_legacy_config_has_explicit_migration_error(tmp_path, legacy):
     document = json.loads(FULL.read_bytes())
-    document["schema_version"] = "t6-config-v1"
-    del document["model_settings"], document["reload_atol"]
+    document["schema_version"] = legacy
+    if legacy == "t6-config-v1":
+        del document["model_settings"], document["reload_atol"]
+    else:
+        document["reload_atol"] = 1e-12
+        del document["model_settings"]["xgboost_static"], document["model_settings"]["xgboost_optimized"]
     path = tmp_path / "legacy.json"
     path.write_text(json.dumps(document))
-    with pytest.raises(ValueError, match="Legacy .* t6-config-v1; use .* t6-config-v2"):
+    with pytest.raises(ValueError, match=f"Legacy .* {legacy}; use .* t6-config-v3"):
         load_training_config(path, purpose="engineering")
 
 
@@ -161,11 +169,11 @@ def test_research_passes_current_data_gate_then_checks_availability(tmp_path):
 
 
 def test_known_model_availability(tmp_path, training_inputs):
-    config = load_training_config(FULL, purpose="engineering", models=["xgboost_static"])
+    config = load_training_config(FULL, purpose="engineering", models=["per_level_irt"])
     assert {key for key, model in REGISTRY.items() if model.implemented} == {
-        "per_level_mean", "logistic_regression", "random_forest",
+        "per_level_mean", "logistic_regression", "random_forest", "xgboost_static", "xgboost_optimized",
     }
-    with pytest.raises(ValueError, match="not implemented: xgboost_static"):
+    with pytest.raises(ValueError, match="not implemented: per_level_irt"):
         run_training(*training_inputs, config, tmp_path / "out")
     assert not list(tmp_path.iterdir())
 

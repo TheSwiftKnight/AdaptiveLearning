@@ -7,9 +7,10 @@ from types import MappingProxyType
 
 from ..data.ingest import canonical, fingerprint
 from .registry import REGISTRY, model_specs
+from .xgboost_models import MODEL_FEATURE_SETS, approved_settings
 
 
-CONFIG_VERSION = "t6-config-v2"
+CONFIG_VERSION = "t6-config-v3"
 SEED_POLICY = "master_plus_fold_uint32"
 UINT32 = 2**32
 POLICIES = MappingProxyType({
@@ -17,7 +18,7 @@ POLICIES = MappingProxyType({
     "probabilities": "finite_unit_interval",
     "failure": "abort_run",
 })
-RELOAD_ATOL = 1e-12
+RELOAD_ATOL = MappingProxyType({"default": 1e-12, **dict.fromkeys(MODEL_FEATURE_SETS, 1e-7)})
 MEAN_SMOOTHING = "jeffreys_at_boundaries"
 MEAN_FALLBACK = "jeffreys_global_training_mean"
 
@@ -58,7 +59,7 @@ def _models(items, known):
         raise ValueError("Duplicate model ID")
     if unknown := sorted(set(items) - known.keys()):
         raise ValueError(f"Unknown model ID: {', '.join(unknown)}")
-    return tuple(sorted(items))
+    return tuple(items)
 
 
 @dataclass(frozen=True)
@@ -77,8 +78,11 @@ class TrainingConfig:
             "seed_policy": SEED_POLICY,
             "models": sorted(self.models),
             "policies": dict(POLICIES),
-            "model_settings": baseline_settings(self.budget),
-            "reload_atol": RELOAD_ATOL,
+            "model_settings": {
+                **baseline_settings(self.budget),
+                **{model_id: approved_settings(self.budget) for model_id in MODEL_FEATURE_SETS},
+            },
+            "reload_atol": dict(RELOAD_ATOL),
         }
 
     @property
@@ -112,8 +116,11 @@ def load_training_config(path, *, purpose, models=None, _test_registry=None):
     document = json.loads(Path(path).read_bytes(), object_pairs_hook=_unique_object)
     keys = {"schema_version", "budget", "master_seed", "seed_policy", "models", "policies",
             "model_settings", "reload_atol"}
-    if type(document) is dict and document.get("schema_version") == "t6-config-v1":
-        raise ValueError("Legacy training configuration schema t6-config-v1; use a checked-in t6-config-v2 profile")
+    if type(document) is dict and document.get("schema_version") in ("t6-config-v1", "t6-config-v2"):
+        raise ValueError(
+            f"Legacy training configuration schema {document['schema_version']}; "
+            f"use a checked-in {CONFIG_VERSION} profile"
+        )
     if type(document) is not dict or document.keys() != keys:
         raise ValueError("Training configuration has unknown or missing keys")
     if document["schema_version"] != CONFIG_VERSION:

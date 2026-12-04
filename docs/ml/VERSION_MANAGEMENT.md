@@ -24,19 +24,20 @@ T3 report 保存 `bank_fingerprints` 與 `plan_fingerprints`，以版本為鍵�
 
 ## T6 設定與訓練產物版本
 
-配置檔 `training_full.json` 與 `training_smoke.json` 升為 `t6-config-v2`。新增三模型的固定參數、補值與收斂等政策及 `reload_atol`，並依 budget 驗證批准值。Research 另要求 master seed 42。未知欄位及 feature set override 遭拒，欄序和輸入由 registry 與 T4 決定。以 `t6-config-v1` 啟動新訓練會收到遷移錯誤，改用對應的 v2 profile 再指定模型。`t6-artifacts-v1` 的 OOF 和 manifest 版號沿用，既有產物內的 v1 設定仍參與原本的 identity 計算。
+Checkpoint B 的 `t6-config-v2` 引入三種基準模型的固定參數與單一 `reload_atol`。Checkpoint C 的 `t6-config-v3` 加入兩版 XGBoost 的固定分組驗證、輪數與 estimator 設定，並將 `reload_atol` 改為模型 ID 對照及 default。Research 另要求 master seed 42。未知欄位及 feature set override 遭拒，欄序和輸入由 registry 與 T4 決定。使用 v1 或 v2 啟動新訓練時，請改用對應的 v3 profile 再指定模型。既有 `t6-artifacts-v1` 產物的設定仍參與原本的 identity 計算。
 
 | 指紋 | 內容 |
 |---|---|
 | Configuration | 解析後的實際設定，含 purpose 和依 ID 排序的已請求模型。 |
-| Model training identity | Dataset、split、模型、折 ID、輸入契約、配置、實作版本、相關套件版本、codec 格式與 fold seed。 |
+| Model training identity | Dataset、split、模型、折 ID、輸入契約、配置、實作版本、相關套件版本、codec 格式與 fold seed。XGBoost 另納入內切指紋與所選輪數。 |
+| XGBoost inner split | 固定排序的 inner train 與 validation 幼兒 ID、outer fold ID 和 fold seed。兩種 XGBoost 使用同一指紋。 |
 | OOF | 依 model ID、session ID、數字題序排序的完整預測列。 |
 | Run semantic | 設定與資料指紋、各模型逐折 identity、OOF 指紋與測試用途標記。 |
 | Raw SHA-256 | 實際讀取的 T4/T5 bytes、實際輸出的設定、報告、OOF、折 manifest 及模型 bytes。Run manifest 保存輸出檔案的雜湊。 |
 
-語意指紋沿用 UTF-8 canonical JSON，排序 object keys，使用固定分隔符號，拒絕 NaN。時間、絕對目錄和暫存路徑不影響語意指紋。原檔 SHA-256 用於完整性檢查。Checkpoint B 以 `atol=1e-12, rtol=0` 檢查每折重載機率。同一環境的重跑另比對語意指紋與逐筆機率，跨平台的模型位元檔可不同。
+語意指紋沿用 UTF-8 canonical JSON，排序 object keys，使用固定分隔符號，拒絕 NaN。時間、絕對目錄、暫存路徑和模型執行順序不影響語意指紋。原檔 SHA-256 用於完整性檢查。Mean、LR、RF 的重載容差為 `atol=1e-12, rtol=0`，兩版 XGBoost 為 `atol=1e-7, rtol=0`。同一環境的重跑另比對語意指紋與逐筆機率，跨平台的模型位元檔可不同。
 
-`t6-artifacts-v1` 的重載要求可信的 dataset 與 split 指紋、registry 對應格式、run 目錄內的合法相對路徑，以及相同的必要套件版本。LR／RF 另核對 pipeline 步驟、型別及 fitted 欄數。只從可信本機訓練產物載入 joblib／pickle。SHA-256 用於確認檔案內容與記錄相符。
+`t6-artifacts-v1` 的重載要求可信的 dataset 與 split 指紋、registry 對應格式、run 目錄內的合法相對路徑，以及相同的必要套件版本。LR／RF 另核對 pipeline 步驟、型別及 fitted 欄數。XGBoost 的 `t6-xgboost-v1` 實作依賴 `xgboost==3.2.0`，原生 JSON 另核對模型及折 ID、欄序、欄數、二元 logistic objective 及最終輪數。只從可信本機訓練產物載入模型。SHA-256 用於確認檔案內容與記錄相符。
 
 ## 更新時要改哪些地方
 

@@ -56,6 +56,12 @@ def training_identity_fields(spec, fold_id, dataset, split, config, seed, packag
     }
 
 
+def model_training_identity(spec, fields, diagnostics):
+    if spec.identity_diagnostics:
+        fields = {**fields, "fit_identity": {name: diagnostics[name] for name in spec.identity_diagnostics}}
+    return fingerprint(fields)
+
+
 def artifact_path(run_dir, relative):
     path = PurePosixPath(relative)
     if (relative != path.as_posix() or not path.parts or ".." in path.parts
@@ -106,7 +112,9 @@ def load_fold_model(run_dir, model_id, fold_id, *, expected_dataset, expected_sp
     fields = training_identity_fields(spec, fold_id, expected_dataset, expected_split,
                                       fold["configuration"], fold["seed"], packages)
     if (any(fold.get(key) != value for key, value in fields.items())
-            or fold.get("model_training_identity") != fingerprint(fields)):
+            or fold.get("model_training_identity") != model_training_identity(
+                spec, fields, fold.get("training_diagnostics", {}),
+            )):
         raise ValueError("Model training identity mismatch")
     files = run.get("artifact_raw_sha256", {})
     if files.get(relative) != sha256(data).hexdigest():
@@ -114,7 +122,10 @@ def load_fold_model(run_dir, model_id, fold_id, *, expected_dataset, expected_sp
     digest = raw_sha256(artifact)
     if not digest == fold.get("artifact_raw_sha256") == files.get(fold["artifact_path"]):
         raise ValueError("Model artifact raw SHA-256 mismatch")
-    return spec.codec.load(artifact)
+    model = spec.codec.load(artifact)
+    if spec.codec.validate_loaded is not None:
+        spec.codec.validate_loaded(model, fold)
+    return model
 
 
 def publish_directory(stage, out):

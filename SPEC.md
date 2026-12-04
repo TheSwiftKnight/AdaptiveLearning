@@ -290,6 +290,8 @@ Round 1 離線特徵契約 `m2-v1` 固定為 10 個靜態欄及 5 個同場答�
 
 Round 1 的分關平均只使用難度。Logistic Regression 與 Random Forest 均使用全部 15 個答前特徵，逐折以訓練資料估計中位數，Logistic Regression 再逐折標準化。固定設定及例外處理見 [ML Research Decisions](docs/ml/RESEARCH_DECISIONS.md)。
 
+Static XGBoost 使用 10 個靜態欄位，Optimized XGBoost 使用全部 15 個答前欄位，由 XGBoost 原生處理缺值。兩者在每個外折的訓練集合內共用按幼兒分組的 80／20 驗證切分，各自依驗證 log loss 選擇輪數，再用完整外折訓練集合從頭重訓。外折測試資料僅供最終預測與 OOF 對照。內切資料不足時採預定固定輪數，外折訓練標籤只有一類時停止訓練。
+
 ### 任務 B：能力估計（IRT，固定猜測參數）
 
 選擇題可以用猜的答對：3 宮格猜對的機率是 1/3，6 宮格為 1/6，9 宮格是 1/9。標準的 Rasch 模型沒有考慮這點，對低能力的孩子會**系統性低估答對率**，校準圖也會因此偏掉。所以用固定猜測參數的版本：

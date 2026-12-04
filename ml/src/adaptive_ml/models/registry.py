@@ -9,7 +9,7 @@ from types import MappingProxyType
 from typing import Protocol
 
 from .inputs import TrainingInputs
-from . import mean, sklearn_models
+from . import mean, sklearn_models, xgboost_models
 
 
 class FoldModel(Protocol):
@@ -23,6 +23,7 @@ class ModelCodec:
     filename: str
     save: Callable[[FoldModel, Path], None]
     load: Callable[[Path], FoldModel]
+    validate_loaded: Callable[[FoldModel, dict], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ class ModelSpec:
     dependencies: tuple[str, ...] = ()
     implementation_version: str | None = None
     structured_projection: Callable[[tuple[dict, ...]], object] | None = None
+    identity_diagnostics: tuple[str, ...] = ()
 
     @property
     def implemented(self):
@@ -50,14 +52,23 @@ def _sklearn_spec(model_id):
     )
 
 
+def _xgboost_spec(model_id, feature_set):
+    return ModelSpec(
+        model_id, "tabular", feature_set, partial(xgboost_models.make_model, model_id),
+        ModelCodec("xgboost-json-v1", "model.json", xgboost_models.save_model,
+                   partial(xgboost_models.load_model, model_id), xgboost_models.validate_loaded_model),
+        dependencies=("xgboost", "scikit-learn", "scipy"), implementation_version="t6-xgboost-v1",
+        identity_diagnostics=xgboost_models.IDENTITY_DIAGNOSTICS,
+    )
+
+
 REGISTRY = MappingProxyType({spec.model_id: spec for spec in (
     ModelSpec("per_level_mean", "difficulty", factory=mean.make_model,
               codec=ModelCodec("per-level-mean-json-v1", "parameters.json", mean.save_model, mean.load_model),
               implementation_version="t6-baseline-v1", structured_projection=mean.project_difficulty),
     _sklearn_spec("logistic_regression"),
     _sklearn_spec("random_forest"),
-    ModelSpec("xgboost_static", "tabular", "static", dependencies=("xgboost",)),
-    ModelSpec("xgboost_optimized", "tabular", "optimized", dependencies=("xgboost",)),
+    *(_xgboost_spec(*entry) for entry in xgboost_models.MODEL_FEATURE_SETS.items()),
     ModelSpec("per_level_irt", "difficulty_n_options_response_history"),
 )})
 

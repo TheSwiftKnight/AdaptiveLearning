@@ -14,6 +14,7 @@ class TrainingInputs:
     values: object
     targets: np.ndarray
     groups: tuple[str, ...]
+    fold_id: int | None = None
 
 
 def project_matrix(records, feature_set):

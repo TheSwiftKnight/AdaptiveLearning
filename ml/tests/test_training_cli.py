@@ -45,7 +45,7 @@ def test_train_help_and_required_args(capsys):
     ("features", "Unknown T4 source kind"),
     ("folds", "fingerprint"),
     ("unknown", "Unknown model ID"),
-    ("unimplemented", "not implemented: xgboost_static"),
+    ("unimplemented", "not implemented: per_level_irt"),
     ("test-only", "Unknown model ID"),
     ("existing", "already exists"),
     ("nested-features", "outside the feature and fold directories"),
@@ -68,7 +68,7 @@ def test_public_validation(tmp_path, training_inputs, case, message, capsys):
         path = folds / "split_report.json"
         path.write_text(json.dumps({**read_json(path), "fingerprints": {}}))
     if case in {"unknown", "unimplemented", "test-only"}:
-        model = {"unknown": "invalid", "unimplemented": "xgboost_static", "test-only": "test_static"}[case]
+        model = {"unknown": "invalid", "unimplemented": "per_level_irt", "test-only": "test_static"}[case]
         extra = ["--models", model]
     if case == "existing":
         out.mkdir()
@@ -107,7 +107,7 @@ def test_success_only_via_injection(tmp_path, training_inputs, test_config, caps
 
 
 @pytest.mark.parametrize("purpose,message", [
-    ("engineering", "not implemented: per_level_irt, xgboost_optimized, xgboost_static"),
+    ("engineering", "not implemented: per_level_irt"),
     ("research", "eligible current real data"),
 ])
 def test_default_model_list_is_never_silently_reduced(tmp_path, training_inputs, capsys, purpose, message):

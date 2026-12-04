@@ -320,11 +320,11 @@ train_records, test_records, train_children, test_children = split.get_fold(0)
 
 | 路徑 | `t6-artifacts-v1` 契約 |
 |---|---|
-| `training_config.json` | 解析後的 `t6-config-v2`，含 purpose、已選模型的固定排序、budget、master seed、seed policy、共用政策、三模型固定設定及重載容差。 |
+| `training_config.json` | 解析後的 `t6-config-v3`，含 purpose、已選模型的固定排序、budget、master seed、seed policy、共用政策、五模型固定設定及重載容差對照。 |
 | `training_report.json` | `run` 保存用途、預算、請求和完成模型、折數、完成狀態、config 指紋及比較資格。 `inputs` 保存來源、資料資格、場數、T4/T5 身分及原檔雜湊。 `environment` 保存實測 Python、套件、OS、CPU、Git revision 及 thread 環境變數。 `models` 保存欄位、設定、警示、路徑及筆數。 `folds` 保存各折計數、標籤分布、seed、耗時及 fit 診斷。 `integrity` 保存 OOF、隔離、跨模型對齊及重載檢查。 |
 | `manifest.json` | 記錄 `test_only`、資料集與 split 指紋、設定指紋、各模型逐折 identity、各 OOF 語意指紋、run 語意指紋和產物 SHA-256。 |
 | `<model_id>/fold_<fold_id>/fold_manifest.json` | 保存 schema version、模型和折 ID、資料集和 split 綁定、訓練 identity、輸入契約及 feature set、固定欄序和欄數、seed、train/test 幼兒與作答數、設定、實作版本及所需套件版本、codec 格式、run-relative 路徑、模型原檔 SHA-256 及診斷。結構化輸入可使用 `null` 欄序與欄數。 |
-| `<model_id>/fold_<fold_id>/<model-artifact>` | Mean 保存 `parameters.json`（`per-level-mean-json-v1`），LR／RF 保存完整 `pipeline.joblib`（`sklearn-pipeline-joblib-v1`）。Checkpoint A 注入測試使用 `test_model.json`（`test-probability-json-v1`）。 |
+| `<model_id>/fold_<fold_id>/<model-artifact>` | Mean 保存 `parameters.json`（`per-level-mean-json-v1`），LR／RF 保存完整 `pipeline.joblib`（`sklearn-pipeline-joblib-v1`），兩版 XGBoost 保存最終重訓的原生 `model.json`（`xgboost-json-v1`）。Checkpoint A 注入測試使用 `test_model.json`（`test-probability-json-v1`）。 |
 | `<model_id>/oof_predictions.jsonl` | 每個 model 各一份，逐題保存 `model_id`、`fold_id`、`session_id`、`seq_num`、`child_id`、`y_true`、`p_predicted`。 |
 
 OOF 例（測試替身）如下。
@@ -339,6 +339,8 @@ T6 報告的 `input_artifact_raw_sha256` 保留本次載入的 T4 三檔及 T5 �
 
 Mean 的參數文件 `t6-per-level-mean-v1` 保存「1」至「5」各關的筆數、答對數、機率、全域後備機率、缺關清單及平滑政策。訓練診斷另記各關答錯數及套用平滑的關卡。LR／RF 逐折保存欄名、類別計數、補值統計、整欄缺失名稱、實際參數及警示。LR 另記 scaler 的 mean、scale、迭代數與收斂狀態。RF 另記樹數、fold seed 及深度摘要。診斷以字串 `"NaN"` 記錄 imputer 使用的缺值標記。
 
+XGBoost 的 `training_diagnostics` 保存內切幼兒與作答數、兩側標籤計數、`inner_split_fingerprint` 與涵蓋檢查、驗證輪數上限、patience、最佳輪次、log loss、實際探索輪數、是否提早停止、固定輪數原因、所選輪數及完整重訓的幼兒數、作答數與 booster 輪數。跳過探索時，最佳輪次及 log loss 為 `null`，探索輪數為 0。外折計數、欄序、模型與折識別及套件版號沿用既有欄位。報告每折另記 `reload_verified`、`reload_max_abs_probability_difference` 與 `reload_absolute_tolerance`。
+
 ```python
 from adaptive_ml.models.artifacts import load_fold_model
 from adaptive_ml.models.config import load_training_config
@@ -347,5 +349,5 @@ from adaptive_ml.models.train import run_training
 ```
 
 - `load_training_config(path, *, purpose, models=None)` 回傳 `TrainingConfig`，其中 `models` 可指定設定檔中的非重複子集。`project_matrix(records, feature_set)` 依 T4 欄序產生 NumPy float64 並保留缺值為 NaN。`positive_class_probabilities(classes, matrix, expected_rows)` 核對正類索引、形狀、筆數及範圍。
-- `run_training(features_dir, folds_dir, config, out)` 驗證共享輸入並發布一個新的目錄，回傳 run 摘要。Registry 的 factory 取得已解析設定與 fold seed。Fit 收到 `TrainingInputs(values, targets, groups)`，可回傳 JSON 診斷及 `warnings` 字串陣列。Predict 收到已投影的答前資料。Runner 完成推論後才由同一批 test rows 配對標籤。
+- `run_training(features_dir, folds_dir, config, out)` 驗證共享輸入並發布一個新的目錄，回傳 run 摘要。Registry 的 factory 取得已解析設定與 fold seed。Fit 收到 `TrainingInputs(values, targets, groups, fold_id)`，可回傳 JSON 診斷及 `warnings` 字串陣列。Predict 收到已投影的答前資料。Runner 完成推論後才由同一批 test rows 配對標籤。
 - `load_fold_model(run_dir, model_id, fold_id, *, expected_dataset, expected_split)` 使用可信的 dataset/split 指紋、registry codec、版本、路徑與 SHA-256 驗證折模型，呼叫端需確認本機模型來源可信。發布前以重載模型重算 held-out 預測並與 OOF 逐筆比對。

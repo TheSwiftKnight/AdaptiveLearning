@@ -19,7 +19,7 @@ Git、兩份 fixture、題庫和 plans 已對照 TS types、結果畫面與上�
 |[x]|T3 validation／cleaning|版本化回接、整場隔離、原值保留與品質報告已驗收|T1，T2 用於多場驗收|
 |[x]|T4 features|m2-v1、共用 prefix builder、產物對帳及 current-version guard 已驗收|T3|
 |[x]|T5 folds|共用 GroupKFold、CLI 與工程驗收已完成|T4|
-|[ ]|T6 六模型（In Progress）|A 共用訓練框架已完成。B 三種基準模型已完成實作，工程驗收與本機 full-budget 訓練驗收均為 PASS。C（XGBoost）為 Pending / Next，D（Per-level IRT）為 Pending。|T4、T5 共用 outer folds|
+|[ ]|T6 六模型（In Progress）|A 共用訓練框架已完成。B 三種基準模型已完成工程與本機驗收。C 兩種 XGBoost 已實作並通過工程驗收，本機驗收待使用者確認。D（Per-level IRT）為 Pending。|T4、T5 共用 outer folds|
 |[ ]|T7 evaluation|舊 metrics 及 calibration CSV 可參考，缺對齊 OOF、CI、圖與 cold-start|T6|
 |[ ]|T8 export|舊 booster 可存檔，缺選模紀錄、全量 refit 及 bundle|T6、T7|
 |[ ]|T9 inference|mock IRT 可預測，缺統一本機模型載入與機率介面|T4、T8|
@@ -28,8 +28,8 @@ Git、兩份 fixture、題庫和 plans 已對照 TS types、結果畫面與上�
 ### T6 模型清單
 
 - [x] T6.1 Per-level Mean。分關機率、邊界平滑與缺關回退已通過驗收。
-- [ ] T6.2 Static XGBoost。依 m2-v1 的 10 欄 T4 投影及共用 fold 實作，歷史訓練器見 `1f18222`。
-- [ ] T6.3 Optimized XGBoost。尚缺加入歷史後的配對重訓。
+- [x] T6.2 Static XGBoost。使用 m2-v1 的 10 欄 T4 投影及共用外折。
+- [x] T6.3 Optimized XGBoost。使用 15 欄 T4 投影，與 Static 共用內切幼兒分派並獨立選輪與重訓。
 - [x] T6.4 Logistic Regression。各折訓練集補值、標準化、模型重載與五折收斂已驗收。
 - [x] T6.5 Random Forest。各折訓練集補值、固定樹數與 seed、模型重載已驗收。
 - [ ] T6.6 Per-level IRT。有 TS EAP 與 Python 測試參考；尚缺五關校準、估計不確定性與訓練版 parity。
@@ -370,3 +370,26 @@ scale   10.123468,1.476298,2.528117,2.872281,.463873,.337674,.328683,1,.223391,.
 - 使用者在整合後回報 378 passed、1 failed。舊測試用 AST 讀取歷史 XGBoost Baseline（`1f18222`）的 `NUM_FEATURES` 與 `SKILLS`。上游改用免訓練規則式預測器後移除 `NUM_FEATURES`，測試組裝預期欄序時出現 `KeyError`。這是測試依賴相容性問題，T4 自身使用 m2-v1。
 - `test_schema_and_feature_order` 改以固定的 m2-v1 預期值驗證 static 10 欄及 optimized 15 欄，保留投影值、欄位分組、缺值欄位、指紋穩定性及無效投影檢查。
 - 修正後 feature tests 48 passed，完整 ML suite 379 passed、0 failed、0 skipped。Checkpoint C 工程就緒（GO），實作須等使用者核准。
+
+## M3 · T6 Checkpoint C
+
+2026-12-05 在 `feat/ml-model-training` 的起始版本 `0d40038` 完成兩種 XGBoost，正式比較模型已實作 5 / 6。工程驗收與本機人工驗收均為 PASS，Checkpoint D、T7–T10 仍為 Pending。 [本機操作](../../ml/README.md#37-t6-model-training-acceptance)
+
+- 沿用 `m1-v2`、`m2-v1`、既有 T5 外折及 `t6-artifacts-v1`。設定升為 `t6-config-v3`，加入完整 XGBoost profiles 與模型重載容差。兩版透過原先的 factory 和 codec 共用實作。每個模型確定性地重算相同的內切，runner 核對同折指紋及 fallback 原因。回歸測試指出共用 runner 原有固定模型執行順序，因此只有兩種 XGBoost 採相對請求順序，語意文件仍採固定排序。
+- 在 Windows 11（10.0.26200，AMD64）及 Python 3.13.2 驗證，NumPy 2.1.3、SciPy 1.15.3、scikit-learn 1.8.0、joblib 1.5.3、XGBoost 3.2.0。sandbox 內首次下載遇到 `WinError 10013`，以獲准的網路執行於暫存虛擬環境安裝固定版本，editable install 與 `pip check` 隨後通過。確認原生 JSON 保留欄名和推論結果，從既有 manifest 驗證 fold/model ID 與輪數。
+- 既有資料與 B 產物目錄回報拒絕存取。經公開 CLI 以 seed 42 重建 `prototype-0.4.2` 合成資料，140 位幼兒、140 場、1,400 筆、791 對／609 錯，題庫、出題表、feature schema、feature dataset、child assignments、response assignments 和 split 七個語意指紋全部相符。未與歷史 B OOF 做逐筆比對。Five-model run 核對了 B 三模型的有效設定及原重載容差，並通過現有回歸測試。
+- Full-budget 兩模型共 10 次探索、10 次完整重訓、10 個最終模型與 2,800 筆 OOF，各折 89／23 位內切幼兒、890／230 筆內切作答、1,120 筆完整重訓作答。全部提早停止，fallback 為 0。五模型共 25 個可重載的最終模型及 7,000 筆對齊 OOF。兩種 XGBoost 也通過公開 CLI smoke budget。
+- 反轉實際模型執行順序後，內切分派、所選輪數、fallback、OOF、模型及 run 語意指紋一致。三次 full-budget 共 45 個模型獨立重載，最大絕對機率差 0.0，逐筆 OOF 索引、標籤及機率驗證通過。兩模型與反轉 run 的語意指紋均為 `57eb7e0d943f7eb1d79577a0d6d1ba8d026f1434e7fe685395aabefb89df6fbe`。五模型為 `1327e06326b4d0bc735c32a45357a3cc3147f176859308d3e4af9a6fbf3c8ac8`。三次 run 的九項 integrity 檢查全數通過。
+- 完整 ML suite **421 passed、0 failed、0 skipped，62.55 秒**，包含既有 379 項與新增 42 項。另以公開 CLI 核對六項保護，涵蓋未實作的 IRT、預設全模型、既有輸出、兩個輸入子目錄及合成資料的研究資格。
+- 原生套件回報損壞 JSON 時提供底層 parser 訊息，重載器加上穩定的模型錯誤訊息並保留原例外。 [訓練規格與固定參數](RESEARCH_DECISIONS.md#checkpoint-c-模型政策)
+
+### Checkpoint C Local Manual Acceptance — PASS
+
+使用者回報的本機驗收結果如下。
+
+- 自動化測試為 421 passed、0 failed、0 skipped。XGBoost 3.2.0 安裝、套件版本核對及 `pip check` 均通過。
+- 五模型 full-budget 工程訓練通過，共產生 25 個最終折模型與 7,000 筆 OOF 預測。輸入語意指紋 7 / 7 一致，完整性檢查 9 / 9 通過。
+- Static 與 Optimized XGBoost 的內切指紋逐折一致。按 fold 0–4 排列，Static 選定輪數為 51、87、26、73、115，Optimized 為 58、43、38、72、50。Early stopping、選定輪數及 final refit 均與 Codex 工程驗收一致。
+- XGBoost fallback 次數為 0，模型重載後的最大絕對機率差為 0.0。CLI 保護測試及 Git diff review 均通過。
+
+**Checkpoint D Readiness — GO**。Checkpoint D 須經使用者授權後才可開始實作。

@@ -1,5 +1,5 @@
 {
-  "schema_version": "t6-config-v2",
+  "schema_version": "t6-config-v3",
   "budget": "smoke",
   "master_seed": 42,
   "seed_policy": "master_plus_fold_uint32",
@@ -60,7 +60,53 @@
         "n_jobs": 1
       },
       "single_class_policy": "reject"
+    },
+    "xgboost_static": {
+      "estimator": {
+        "objective": "binary:logistic",
+        "eval_metric": "logloss",
+        "max_depth": 3,
+        "learning_rate": 0.05,
+        "min_child_weight": 5,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 2.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1
+      },
+      "inner_validation_ratio": 0.2,
+      "max_rounds": 20,
+      "early_stopping_patience": 4,
+      "fallback_rounds": 10
+    },
+    "xgboost_optimized": {
+      "estimator": {
+        "objective": "binary:logistic",
+        "eval_metric": "logloss",
+        "max_depth": 3,
+        "learning_rate": 0.05,
+        "min_child_weight": 5,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 2.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1
+      },
+      "inner_validation_ratio": 0.2,
+      "max_rounds": 20,
+      "early_stopping_patience": 4,
+      "fallback_rounds": 10
     }
   },
-  "reload_atol": 1e-12
+  "reload_atol": {
+    "default": 1e-12,
+    "xgboost_static": 1e-07,
+    "xgboost_optimized": 1e-07
+  }
 }

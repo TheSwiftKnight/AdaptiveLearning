@@ -16,11 +16,12 @@ from ..data.metadata import repository_root
 from ..data.split import load_splits
 from ..features.artifacts import response_key
 from .artifacts import (ARTIFACT_VERSION, artifact_path, input_contract, load_fold_model,
-                        oof_fingerprint, publish_directory, raw_sha256, training_identity_fields,
-                        write_json, write_jsonl)
+                        model_training_identity, oof_fingerprint, publish_directory, raw_sha256,
+                        training_identity_fields, write_json, write_jsonl)
 from .config import validate_config, validate_eligibility
 from .inputs import TrainingInputs, probabilities, probability, project_matrix, target_value, targets
 from .registry import model_specs, package_versions
+from .xgboost_models import MODEL_FEATURE_SETS
 
 
 def validate_oof(predictions, split):
@@ -102,7 +103,7 @@ def _fit_fold(stage, spec, partition, identity):
     labels = {"correct": int(y_train.sum()), "incorrect": len(y_train) - int(y_train.sum())}
     started = perf_counter()
     diagnostics = model.fit(TrainingInputs(_project(spec, train_rows), y_train,
-                                          tuple(row["child_id"] for row in train_rows)))
+                                          tuple(row["child_id"] for row in train_rows), identity["fold_id"]))
     duration = perf_counter() - started
     if type(diagnostics) is not dict:
         raise ValueError("Model fit diagnostics must be a JSON object")
@@ -128,7 +129,7 @@ def _fit_fold(stage, spec, partition, identity):
               "train_response_count": len(train_rows), "test_response_count": len(test_rows)}
     manifest = {
         **identity, **counts, "training_diagnostics": diagnostics,
-        "model_training_identity": fingerprint(identity),
+        "model_training_identity": model_training_identity(spec, identity, diagnostics),
         "artifact_path": relative, "artifact_raw_sha256": raw_sha256(artifact),
     }
     manifest_relative = f"{fold_path}/fold_manifest.json"
@@ -143,6 +144,9 @@ def _fit_fold(stage, spec, partition, identity):
 def _execute(stage, split, config, specs, packages, test_registry):
     config_doc = config.document()
     ids = config_doc["models"]
+    # Preserve the existing order for other models and honor the requested XGBoost order.
+    execution_ids = ([model_id for model_id in ids if model_id not in MODEL_FEATURE_SETS]
+                     + [model_id for model_id in config.models if model_id in MODEL_FEATURE_SETS])
     split_config = split.report["split_configuration"]
     fold_count = split_config["actual_n_splits"]
     provenance = dict(split.report["input_provenance"])
@@ -157,7 +161,7 @@ def _execute(stage, split, config, specs, packages, test_registry):
     hashes = {}
     for fold_id in range(fold_count):
         partition = split.get_fold(fold_id)
-        for model_id in ids:
+        for model_id in execution_ids:
             try:
                 spec = specs[model_id]
                 identity = training_identity_fields(
@@ -173,6 +177,12 @@ def _execute(stage, split, config, specs, packages, test_registry):
                 hashes[manifest["artifact_path"]] = manifest["artifact_raw_sha256"]
             except Exception as error:
                 raise ValueError(f"{model_id} fold {fold_id}: {error}") from error
+        if MODEL_FEATURE_SETS.keys() <= fold_reports.keys():
+            static, optimized = (fold_reports[model_id][-1]["training_diagnostics"]
+                                 for model_id in MODEL_FEATURE_SETS)
+            fields = ("inner_split_fingerprint", "fallback_reason")
+            if any(static[field] != optimized[field] for field in fields):
+                raise ValueError(f"XGBoost fold {fold_id}: grouped validation decisions disagree")
     validate_oof(predictions, split)
 
     oof_ids = {}
@@ -202,11 +212,14 @@ def _execute(stage, split, config, specs, packages, test_registry):
                 records = split.get_fold(fold_id).test_records
                 actual = _predict_fold(restored, specs[model_id], records)
                 expected = [row["p_predicted"] for row in predictions[model_id][offset:offset + len(records)]]
-                atol = config_doc["reload_atol"]
-                if not np.allclose(actual, expected, atol=atol, rtol=0):
-                    difference = float(np.max(np.abs(np.asarray(actual) - expected)))
+                tolerances = config_doc["reload_atol"]
+                atol = tolerances.get(model_id, tolerances["default"])
+                difference = float(np.max(np.abs(np.asarray(actual) - expected)))
+                if difference > atol:
                     raise ValueError(f"Reloaded model predictions differ from saved OOF (max difference {difference}, "
                                      f"tolerance {atol})")
+                report.update(reload_verified=True, reload_max_abs_probability_difference=difference,
+                              reload_absolute_tolerance=atol)
                 offset += len(records)
             except Exception as error:
                 raise ValueError(f"{model_id} fold {fold_id} reload: {error}") from error
