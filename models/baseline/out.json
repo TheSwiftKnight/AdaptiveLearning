@@ -1,0 +1,22 @@
+[
+  {
+    "question_id": "L1_color_01",
+    "predicted_correct": true,
+    "p_correct": 0.563
+  },
+  {
+    "question_id": "L2_size_03",
+    "predicted_correct": false,
+    "p_correct": 0.2907
+  },
+  {
+    "question_id": "L4_shape_05",
+    "predicted_correct": false,
+    "p_correct": 0.1386
+  },
+  {
+    "question_id": "L5_hybrid_02",
+    "predicted_correct": false,
+    "p_correct": 0.1214
+  }
+]
