@@ -65,3 +65,4 @@ firebase deploy --only hosting,database
 ```
 
 Firebase 設定與規則整合自 `origin/backend`；`database.rules.json` 僅允許新增、拒絕讀取或改寫。條件 B 仍使用[模擬參數](models/item_params_mock_v1.json)，新版五階段的正式校準尚待研究資料。出題表可用 `node web/scripts/generate-plans.ts` 重建。
+
