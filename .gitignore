@@ -15,6 +15,7 @@ data/raw/
 data/processed/
 !data/synthetic/
 /data/synthetic/generated/
+/data/report/
 
 # Node
 node_modules/

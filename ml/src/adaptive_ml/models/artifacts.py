@@ -90,7 +90,31 @@ def load_fold_model(run_dir, model_id, fold_id, *, expected_dataset, expected_sp
     if type(fold_id) is not int or fold_id < 0:
         raise ValueError("Invalid fold ID")
     run = _read_object(artifact_path(run_dir, "manifest.json").read_bytes())
-    if run.get("schema_version") != ARTIFACT_VERSION or run.get("test_only") is not (_test_registry is not None):
+    config_bytes = artifact_path(run_dir, "training_config.json").read_bytes()
+    artifact, fold = verify_fold_artifact(
+        run_dir, spec, fold_id, run=run, config_bytes=config_bytes, expected_dataset=expected_dataset,
+        expected_split=expected_split, test_only=_test_registry is not None,
+    )
+    model = spec.codec.load(artifact)
+    if spec.codec.validate_loaded is not None:
+        spec.codec.validate_loaded(model, fold)
+    verify_fold_run_binding(run, fold)
+    verify_training_run_identity(run)
+    return model
+
+
+def verify_training_run_identity(run):
+    semantic_fields = {key: value for key, value in run.items()
+                       if key not in ("artifact_raw_sha256", "training_run_fingerprint")}
+    if fingerprint(semantic_fields) != run.get("training_run_fingerprint"):
+        raise ValueError("Training run fingerprint mismatch")
+
+
+def verify_fold_artifact(run_dir, spec, fold_id, *, run, config_bytes,
+                         expected_dataset, expected_split, test_only=False):
+    """Check a fold's bindings and raw bytes without opening its estimator codec."""
+    model_id = spec.model_id
+    if run.get("schema_version") != ARTIFACT_VERSION or run.get("test_only") is not test_only:
         raise ValueError("Incompatible training run manifest")
     relative = f"{model_id}/fold_{fold_id}/fold_manifest.json"
     data = artifact_path(run_dir, relative).read_bytes()
@@ -101,7 +125,6 @@ def load_fold_model(run_dir, model_id, fold_id, *, expected_dataset, expected_sp
     for key, expected in (("feature_dataset_fingerprint", expected_dataset), ("split_fingerprint", expected_split)):
         if fold.get(key) != expected or run.get(key) != expected:
             raise ValueError(f"Training artifact {key} mismatch")
-    config_bytes = artifact_path(run_dir, "training_config.json").read_bytes()
     if (run.get("artifact_raw_sha256", {}).get("training_config.json") != sha256(config_bytes).hexdigest()
             or canonical(_read_object(config_bytes)) != canonical(fold["configuration"])
             or fingerprint(fold["configuration"]) != run.get("configuration_fingerprint")):
@@ -127,17 +150,14 @@ def load_fold_model(run_dir, model_id, fold_id, *, expected_dataset, expected_sp
     digest = raw_sha256(artifact)
     if not digest == fold.get("artifact_raw_sha256") == files.get(fold["artifact_path"]):
         raise ValueError("Model artifact raw SHA-256 mismatch")
-    model = spec.codec.load(artifact)
-    if spec.codec.validate_loaded is not None:
-        spec.codec.validate_loaded(model, fold)
-    identities = run.get("model_training_identities", {}).get(model_id, [])
+    return artifact, fold
+
+
+def verify_fold_run_binding(run, fold):
+    identities = run.get("model_training_identities", {}).get(fold["model_id"], [])
+    fold_id = fold["fold_id"]
     if fold_id >= len(identities) or identities[fold_id] != fold["model_training_identity"]:
         raise ValueError("Run and fold model training identity mismatch")
-    semantic_fields = {key: value for key, value in run.items()
-                       if key not in ("artifact_raw_sha256", "training_run_fingerprint")}
-    if fingerprint(semantic_fields) != run.get("training_run_fingerprint"):
-        raise ValueError("Training run fingerprint mismatch")
-    return model
 
 
 def publish_directory(stage, out):

@@ -20,7 +20,7 @@ Git、兩份 fixture、題庫和 plans 已對照 TS types、結果畫面與上�
 |[x]|T4 features|m2-v1、共用 prefix builder、產物對帳及 current-version guard 已驗收|T3|
 |[x]|T5 folds|共用 GroupKFold、CLI 與工程驗收已完成|T4|
 |[x]|T6 六模型（Completed）|Checkpoint A–D 已完成，T6 最終工程及本機驗收均通過。|T4、T5 共用 outer folds|
-|[ ]|T7 evaluation|舊 metrics 及 calibration CSV 可參考，缺對齊 OOF、CI、圖與 cold-start|T6|
+|[ ]|T7 evaluation（In Progress）|A／B Sequential OOF 工程及本機人工驗收通過。C／D 的 cold-start、CI 與報告仍待實作。|T6|
 |[ ]|T8 export|舊 booster 可存檔，缺選模紀錄、全量 refit 及 bundle|T6、T7|
 |[ ]|T9 inference|mock IRT 可預測，缺統一本機模型載入與機率介面|T4、T8|
 |[ ]|T10 integration|舊單檔腳本及 web tests 不覆蓋新流程|T1–T9|
@@ -681,3 +681,242 @@ Git 祖先驗證確認 `feat/ml-bank-v050-compat` 與 `ee6cd1e` 均為 `model-op
 責任範圍核對使用 `git diff --name-status ee6cd1e model-opt -- content/ web/ models/`，唯一差異為 `M web/tests/firebase.integration.ts`，即先前已驗收的 Firebase 整合測試修正。`content/`、前端 production source 與 `models/` 均與 upstream 一致。
 
 M1、M2、M2.1、M3、M3.1 及 T1–T6 均為 Completed。T7–T10 維持 Pending。T7 Engineering Readiness 為 **GO**，實作待使用者批准。Formal Research Readiness 為 **Pending Team Decisions**。
+
+## T7 Checkpoint A · Engineering Acceptance — PASS
+
+2026-12-05，分支 `feat/ml-model-evaluation` 起始 HEAD 為 `acbc7a9d5cbd3304e3b1f5d245c710b75053716d`。開始前工作樹乾淨、無未完成 merge，授權書所列 T6 與 M3.1 提交均在歷史中。
+
+- 更新 `SPEC.md` 並新增兩份 `t7-config-v1` profile、`evaluation/{config,inputs,metrics}.py` 及兩個測試檔。沿用 T4／T5 載入器及 T6 registry、OOF 驗證與身分函式。將 fold metadata／byte 驗證自 `models/artifacts.py` 提取供兩條既有路徑共用。T6 codec 與錯誤回報順序維持原契約。
+- 新增的 58 個案例全部通過。與 XGBoost 回歸合跑為 96 passed（8.69 秒）。完整回歸為 538 passed、0 failed、0 skipped（52.50 秒），其中 480 個為既有 ML 案例。第一次全跑找到一項 XGBoost 診斷順序回歸，已修正並重跑。
+- 唯讀使用原存的 M3.1 Full run。六模型、五折、30 份 fold model、每模型 1,400 筆 OOF（共 8,400 筆），140 人、140 場、787 對、613 錯。T4、T5 和 T6 run 指紋均與授權基準一致。實際混用歷史 T5 分折被輸入驗證拒絕。損壞模型、OOF、manifest、report、設定和不合法對齊由定向案例驗證。
+- T6 報告的 reload 結果是訓練時的檢查紀錄。T7 重算可驗證的 metadata、身分、OOF 及 raw hash，模型 codec 只在 T6 訓練／重載時使用。原始檔案與同批 manifest 都遭替換時，這些檢查缺少外部信任錨點。Research gate 仍關閉，正式研究待團隊決議。
+
+## T7 Checkpoint B · Engineering Acceptance — PASS
+
+- 實作 `adaptive-ml evaluate`、`run_evaluation`、逐題 pooled、逐折、分難度及幼兒／場次彙總。配對點估計使用共同 target keys、固定十組及左減右規則。原子發布採同父目錄 staging 與 T6 的 no-replace rename。定向測試覆蓋雙方競爭發布、故障清理、無模型 fitting／反序列化及既有輸入與輸出保護。
+- Checkpoint B 新增 24 案例，24 passed（6.27 秒）。完整回歸 562 passed、0 failed、0 skipped（50.43 秒）。含原 480 例及本次 A／B 共 82 例。工程側實跑交付腳本亦通過全部檢查，回歸 562 passed（53.74 秒）。第一次腳本試跑遇到 pytest 快取權限警告，改用驗收目錄內的獨立快取後重跑無警告。Python 3.13.2、NumPy 2.1.3、SciPy 1.15.3、scikit-learn 1.8.0、joblib 1.5.3、XGBoost 3.2.0、pytest 8.2.2。pip check 通過。前端 16 tests、540/540 parity、20/20 數值校準沿用 M3.1 紀錄。
+- 原存 M3.1 Full 與 Smoke 各驗證 140 人、140 場、1,400 筆（787 對、613 錯）、六模型、五折、30 個 model artifacts、每模型 1,400 筆，共 8,400 筆 OOF。每套皆產生 546 列指標（462 個 point estimates、84 個折摘要）、770 列配對差值、481 個等頻箱、660 個固定直方圖箱、1,680 列幼兒／場次統計及三個 JSON 文件。
+- Full／Smoke 各有 66 組 scope 與模型，兩類分箱皆驗證守恆。六模型各自的 pooled 等頻箱均為 10。Per-fold 及 per-level 的有效箱數見 `calibration_bins.jsonl`。兩套實際產物的指標皆有定義，校準迴歸均有有限解。小型測試另外涵蓋空難度、單類折、常數 logit、分離和不足兩折時的 null 與原因。
+- 驗收 verifier 僅用 Python 標準函式庫，由保存的 OOF 獨立重算所有模型的 pooled Brier／Log Loss，由保存的 calibration bins 重建各 scope 的 ECE，並重算所有配對與 fold 摘要，容差 `1e-12`。Full Logistic Regression 的 Brier 為 0.21977431166222552、Log Loss 為 0.6294511004925922，bin table 重建 ECE 為 0.04037322294675556。Optimized 減 Static 的 pooled Brier 由 0.22048431894817672 減 0.2233118671249825，差值為 −0.00282754817680578。
+- XGBoost 共用內切比例 0.2、master seed 42 加外折 ID、Full 的 500 rounds cap 及 patience 30，Smoke 的 20 rounds cap 及 patience 4。兩種 budget 五折都各自核對 split 指紋、計數、fallback 和所選輪數。Full／Smoke 的 LR、Mean 和 IRT 指標在下表相同，RF、Static 及 Optimized 因 T6 預算而有差異。合成驗收用途限於工程確認。
+- Research、cold-start、both、既有輸出各以 CLI 實測返回 2。模型子集只評 1,400 筆，底層完整驗證仍為 8,400 筆。Full 獨立重跑的 resolved config、五張表、report 與 manifest bytes 一致。Profile 單獨改變時測試確認表不變、run identity 改變。正式評估資格仍為 false。
+
+### 輸出與身分
+
+原存 M3.1 T4／T5 指紋為 `f04b8e3562fb5bb457f239c47d97dd06af5fb5921e609a5251a81cf284528bbc`／`499bc82c052460cd578286c3c3b0c6bc3e4f897b5dfd62c5a63a3c52e33be567`。驗收腳本在執行前後比對原存 Full／Smoke 輸入檔全部 SHA-256 與檔案清單，結果相同。
+
+| 評估 | T6 run 指紋 | T7 run 指紋 |
+| --- | --- | --- |
+| Full 與獨立 Full 重跑 | `fe301a2aeb78bd1b4ff0ba890736babd77e8544881e4f50a45a5dd1eede06f5e` | `a40668f7183b6d8b6ced5574a6ebda0a5bf36096c6c0675ee4fc0480af029e26` |
+| Smoke | `480cec43115ec90615bf1991c5e429d34bb0ff4d38c21c389467b48779ddaf8e` | `2a37a96e11dc6abb37b97c9cb7b44cc729b8edc9b531124ab6b29757f1d67229` |
+| 歷史 v0.4.2 Full | `2a9f79e148cb9a1051c3bc71cbd0ca51dabc40e640e0e7fa62a9969ef22a2c04` | `f5ff7d0d7c94b4eea1601cfa3d46ee36cde453db671a5a84c7a24cd3c2b360ba` |
+| Full 的 Mean-only 評估 | 同 Full | `f772248d031fb652246936859f26eb40b563b4a7dcc79f8ee62c54ed0708d575` |
+
+實測產物在 `%TEMP%/t7-ab-b300367b297343418f19981773b71da6` 的 `evaluation-full`、`evaluation-repeat`、`evaluation-smoke` 及 `evaluation-historical`。歷史模型重建保存於 `%TEMP%/t7-ab-133cea7d15bd44b590a7342c7201c3a3/models-historical`。重建使用 M3.1 `test/test_acceptance_140_children0` 的 T4／T5，並逐 byte 核對該測試的 bank／plans 與 v0.4.2 fixture 相符。歷史 T4／T5 分別為 `67949c3f5917fe7a0f2bea25f3bbad23280c04b5ac97ec8b65d88b676a442616`／`3a6942dece4d2e880e37ecacc294a1747781bf23bab9d8f193f324023349bb14`。歷史六模型比照 v4 full 設定，實測 791 對、609 錯、合計 8,400 筆 OOF。跨版本混搭在發布前遭拒。原存 Full／Smoke 的 Sequential 評估均直接使用保存的 T6 OOF。
+
+### 檔案與後續驗收
+
+- `SPEC.md` 記錄已批准工程契約。`ml/configs/evaluation_*.json` 保存兩個固定 profile。`ml/src/adaptive_ml/evaluation/` 實作輸入驗證、評分、彙總與原子發布。`ml/src/adaptive_ml/cli.py` 提供入口。`ml/src/adaptive_ml/models/artifacts.py` 共用 metadata 和 bytes 檢查。
+- `ml/tests/test_evaluation_{inputs,metrics,runner}.py` 保存 A／B 獨立回歸。`ml/scripts/{accept-t7.ps1,verify-t7.py}` 提供本機腳本與獨立核對。`ml/README.md` 新增 3.8。研究政策、資料 schema、版本、相容性和實作計畫同步更新至對應 ML 文件。
+- T1–T6 與 M3.1 為 Completed，T7 為 In Progress，A／B 工程驗收 PASS。使用者本機人工驗收、Git Commit、C／D、T8–T10 均 Pending。Formal Research Readiness 為 Pending Team Decisions。Git scope 檢查確認 `AGENTS.md`、`content/`、`web/`、`models/` 無變更。
+- 當時的本機驗收指令為 `.\ml\scripts\accept-t7.ps1`，由 repo root 執行，輸出路徑印在首行。工程側腳本輸出保存在 `%TEMP%/t7-ab-8528cc771dbe450ba03cc744694cbe30`。逐模型 pooled 指標、逐折與逐難度結果也可直接查閱以下表格。
+
+### Full pooled
+
+| Model | ROC-AUC | Log Loss | Brier | Accuracy | ECE | Intercept | Slope |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| logistic_regression | 0.691102 | 0.629451 | 0.219774 | 0.642143 | 0.040373 | 0.023560 | 0.896685 |
+| per_level_irt | 0.680950 | 0.638079 | 0.223105 | 0.642143 | 0.043459 | 0.039416 | 0.798267 |
+| per_level_mean | 0.642552 | 0.649838 | 0.228906 | 0.623571 | 0.042308 | 0.012232 | 0.945199 |
+| random_forest | 0.690689 | 0.630319 | 0.219974 | 0.644286 | 0.029094 | -0.023728 | 1.113365 |
+| xgboost_optimized | 0.690323 | 0.630901 | 0.220484 | 0.639286 | 0.029363 | -0.044348 | 1.191376 |
+| xgboost_static | 0.678394 | 0.637128 | 0.223312 | 0.630000 | 0.034150 | -0.009561 | 1.098481 |
+
+### Full fold metrics
+
+| ID | Model | N | ROC-AUC | Log Loss | Brier | Accuracy | ECE | Intercept | Slope |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | logistic_regression | 280 | 0.709529 | 0.607485 | 0.211038 | 0.660714 | 0.060708 | -0.004767 | 1.020911 |
+| 0 | per_level_irt | 280 | 0.690875 | 0.621940 | 0.216570 | 0.646429 | 0.071316 | 0.132126 | 0.913930 |
+| 0 | per_level_mean | 280 | 0.688882 | 0.624337 | 0.217083 | 0.646429 | 0.053766 | 0.187272 | 1.359767 |
+| 0 | random_forest | 280 | 0.710672 | 0.611536 | 0.211738 | 0.653571 | 0.057629 | 0.021262 | 1.277346 |
+| 0 | xgboost_optimized | 280 | 0.709875 | 0.611661 | 0.212103 | 0.660714 | 0.074489 | -0.001244 | 1.147936 |
+| 0 | xgboost_static | 280 | 0.726244 | 0.608964 | 0.210109 | 0.682143 | 0.074381 | -0.110756 | 1.626937 |
+| 1 | logistic_regression | 280 | 0.692415 | 0.628702 | 0.219525 | 0.635714 | 0.056608 | 0.067424 | 0.914689 |
+| 1 | per_level_irt | 280 | 0.669874 | 0.648482 | 0.228197 | 0.628571 | 0.056300 | 0.052472 | 0.710987 |
+| 1 | per_level_mean | 280 | 0.651147 | 0.651220 | 0.229679 | 0.628571 | 0.039870 | -0.006424 | 0.908507 |
+| 1 | random_forest | 280 | 0.688187 | 0.633428 | 0.221567 | 0.639286 | 0.073888 | 0.005189 | 1.051889 |
+| 1 | xgboost_optimized | 280 | 0.680458 | 0.636659 | 0.223022 | 0.639286 | 0.093857 | 0.035798 | 1.137623 |
+| 1 | xgboost_static | 280 | 0.684556 | 0.634887 | 0.222306 | 0.621429 | 0.070205 | 0.051537 | 1.093058 |
+| 2 | logistic_regression | 280 | 0.666403 | 0.659201 | 0.232738 | 0.610714 | 0.076044 | -0.195868 | 0.746770 |
+| 2 | per_level_irt | 280 | 0.666964 | 0.663302 | 0.233302 | 0.628571 | 0.098747 | -0.184632 | 0.690129 |
+| 2 | per_level_mean | 280 | 0.647261 | 0.673764 | 0.239654 | 0.607143 | 0.088874 | -0.368532 | 0.940770 |
+| 2 | random_forest | 280 | 0.672452 | 0.655762 | 0.231572 | 0.610714 | 0.076230 | -0.280345 | 0.961363 |
+| 2 | xgboost_optimized | 280 | 0.668649 | 0.661870 | 0.234792 | 0.582143 | 0.081050 | -0.379581 | 1.310847 |
+| 2 | xgboost_static | 280 | 0.661248 | 0.671773 | 0.239652 | 0.564286 | 0.107397 | -0.538301 | 1.599500 |
+| 3 | logistic_regression | 280 | 0.724873 | 0.606623 | 0.208767 | 0.678571 | 0.071708 | 0.165560 | 1.123929 |
+| 3 | per_level_irt | 280 | 0.702230 | 0.614725 | 0.212708 | 0.667857 | 0.062031 | 0.100359 | 0.950809 |
+| 3 | per_level_mean | 280 | 0.675518 | 0.634547 | 0.221942 | 0.639286 | 0.051740 | 0.162023 | 1.154764 |
+| 3 | random_forest | 280 | 0.708545 | 0.616203 | 0.213218 | 0.671429 | 0.058193 | 0.098908 | 1.276473 |
+| 3 | xgboost_optimized | 280 | 0.713670 | 0.613273 | 0.212189 | 0.671429 | 0.080031 | 0.109708 | 1.252971 |
+| 3 | xgboost_static | 280 | 0.702547 | 0.622462 | 0.216706 | 0.653571 | 0.081642 | 0.254202 | 1.004119 |
+| 4 | logistic_regression | 280 | 0.663130 | 0.645245 | 0.226804 | 0.625000 | 0.072131 | 0.067596 | 0.750744 |
+| 4 | per_level_irt | 280 | 0.674984 | 0.641946 | 0.224747 | 0.639286 | 0.053758 | 0.081048 | 0.755539 |
+| 4 | per_level_mean | 280 | 0.617011 | 0.665326 | 0.236172 | 0.596429 | 0.041716 | 0.072980 | 0.704126 |
+| 4 | random_forest | 280 | 0.687695 | 0.634667 | 0.221778 | 0.646429 | 0.090251 | 0.027178 | 1.048310 |
+| 4 | xgboost_optimized | 280 | 0.697007 | 0.631042 | 0.220316 | 0.642857 | 0.082059 | 0.014348 | 1.195884 |
+| 4 | xgboost_static | 280 | 0.662923 | 0.647555 | 0.227786 | 0.628571 | 0.063727 | 0.067605 | 0.881567 |
+
+### Full level metrics
+
+| ID | Model | N | ROC-AUC | Log Loss | Brier | Accuracy | ECE | Intercept | Slope |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_regression | 336 | 0.582329 | 0.569601 | 0.191715 | 0.732143 | 0.054103 | 0.424415 | 0.548902 |
+| 1 | per_level_irt | 336 | 0.485713 | 0.582791 | 0.195877 | 0.741071 | 0.059870 | 1.190809 | -0.117134 |
+| 1 | per_level_mean | 336 | 0.406615 | 0.577904 | 0.194160 | 0.741071 | 0.072625 | 5.343586 | -4.045971 |
+| 1 | random_forest | 336 | 0.564973 | 0.568934 | 0.191008 | 0.741071 | 0.030933 | 0.279074 | 0.787621 |
+| 1 | xgboost_optimized | 336 | 0.603056 | 0.564883 | 0.189670 | 0.738095 | 0.055202 | 0.211797 | 0.985181 |
+| 1 | xgboost_static | 336 | 0.605295 | 0.566377 | 0.190389 | 0.738095 | 0.039876 | 0.293041 | 0.885195 |
+| 2 | logistic_regression | 196 | 0.650254 | 0.580783 | 0.197615 | 0.719388 | 0.037676 | 0.101166 | 0.984772 |
+| 2 | per_level_irt | 196 | 0.644006 | 0.585373 | 0.199156 | 0.709184 | 0.053955 | -0.116239 | 1.036965 |
+| 2 | per_level_mean | 196 | 0.440121 | 0.614702 | 0.211664 | 0.698980 | 0.045933 | 4.260574 | -4.021263 |
+| 2 | random_forest | 196 | 0.655326 | 0.584262 | 0.198870 | 0.698980 | 0.064361 | -0.526632 | 1.685428 |
+| 2 | xgboost_optimized | 196 | 0.657367 | 0.583493 | 0.198790 | 0.693878 | 0.033832 | -0.103700 | 1.420910 |
+| 2 | xgboost_static | 196 | 0.627242 | 0.595073 | 0.203135 | 0.698980 | 0.048722 | 0.079306 | 1.032338 |
+| 3 | logistic_regression | 336 | 0.638458 | 0.661225 | 0.234458 | 0.595238 | 0.037697 | 0.024470 | 1.012660 |
+| 3 | per_level_irt | 336 | 0.632520 | 0.668452 | 0.237701 | 0.601190 | 0.026547 | 0.031030 | 0.855061 |
+| 3 | per_level_mean | 336 | 0.454701 | 0.693389 | 0.250116 | 0.529762 | 0.043734 | 0.589675 | -3.982200 |
+| 3 | random_forest | 336 | 0.639525 | 0.660883 | 0.234297 | 0.610119 | 0.069112 | -0.017947 | 1.318022 |
+| 3 | xgboost_optimized | 336 | 0.629800 | 0.663126 | 0.235610 | 0.604167 | 0.041388 | -0.043933 | 1.038559 |
+| 3 | xgboost_static | 336 | 0.602635 | 0.673479 | 0.240494 | 0.568452 | 0.043783 | 0.009065 | 0.921064 |
+| 4 | logistic_regression | 196 | 0.637153 | 0.660621 | 0.234058 | 0.612245 | 0.054116 | 0.030338 | 0.984530 |
+| 4 | per_level_irt | 196 | 0.633386 | 0.663960 | 0.235457 | 0.612245 | 0.029987 | 0.004609 | 0.842943 |
+| 4 | per_level_mean | 196 | 0.427263 | 0.695894 | 0.251361 | 0.535714 | 0.080447 | -0.720705 | -3.942786 |
+| 4 | random_forest | 196 | 0.615489 | 0.668293 | 0.237643 | 0.602041 | 0.081124 | 0.053961 | 1.191316 |
+| 4 | xgboost_optimized | 196 | 0.623129 | 0.667491 | 0.237219 | 0.602041 | 0.053325 | -0.037283 | 1.070640 |
+| 4 | xgboost_static | 196 | 0.601413 | 0.673903 | 0.240319 | 0.586735 | 0.038229 | -0.011740 | 0.992937 |
+| 5 | logistic_regression | 336 | 0.578023 | 0.667735 | 0.237744 | 0.571429 | 0.063553 | -0.214826 | 0.534020 |
+| 5 | per_level_irt | 336 | 0.565842 | 0.678642 | 0.242500 | 0.562500 | 0.090208 | -0.233723 | 0.385310 |
+| 5 | per_level_mean | 336 | 0.454230 | 0.671853 | 0.239401 | 0.607143 | 0.039088 | -2.183784 | -4.004669 |
+| 5 | random_forest | 336 | 0.574606 | 0.665856 | 0.236622 | 0.574405 | 0.061488 | -0.172106 | 0.761873 |
+| 5 | xgboost_optimized | 336 | 0.567588 | 0.671004 | 0.239066 | 0.565476 | 0.062312 | -0.280676 | 0.626798 |
+| 5 | xgboost_static | 336 | 0.539698 | 0.674609 | 0.240902 | 0.568452 | 0.054528 | -0.313062 | 0.440812 |
+
+### Full fold mean and sample SD
+
+| Model | ROC-AUC | Log Loss | Brier | Accuracy | ECE | Intercept | Slope |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| logistic_regression | 0.691270 ± 0.026805 | 0.629451 ± 0.023123 | 0.219774 ± 0.010186 | 0.642143 ± 0.027363 | 0.067440 ± 0.008320 | 0.019989 ± 0.135013 | 0.911409 ± 0.165896 |
+| per_level_irt | 0.680986 ± 0.015043 | 0.638079 ± 0.019782 | 0.223105 ± 0.008417 | 0.642143 ± 0.016249 | 0.068430 ± 0.018240 | 0.036275 ± 0.126848 | 0.804279 ± 0.120004 |
+| per_level_mean | 0.655964 ± 0.027759 | 0.649838 ± 0.020606 | 0.228906 ± 0.009450 | 0.623571 ± 0.021219 | 0.055193 ± 0.019779 | 0.009464 ± 0.224754 | 1.013587 ± 0.250939 |
+| random_forest | 0.693510 ± 0.016017 | 0.630319 ± 0.017521 | 0.219974 ± 0.007965 | 0.644286 ± 0.022246 | 0.071238 ± 0.013682 | -0.025561 ± 0.146907 | 1.123076 ± 0.145034 |
+| xgboost_optimized | 0.693932 ± 0.019197 | 0.630901 ± 0.020452 | 0.220484 ± 0.009357 | 0.639286 ± 0.034534 | 0.082297 ± 0.007095 | -0.044194 ± 0.192250 | 1.209052 ± 0.072975 |
+| xgboost_static | 0.687503 ± 0.027520 | 0.637128 ± 0.024095 | 0.223312 ± 0.011247 | 0.630000 ± 0.043785 | 0.079470 ± 0.016913 | -0.055143 ± 0.299448 | 1.241036 ± 0.348088 |
+
+### Full pooled XGBoost deltas (Optimized minus Static)
+
+| ROC-AUC | Log Loss | Brier | Accuracy | ECE | Intercept | Slope |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.011928 | -0.006227 | -0.002828 | 0.009286 | -0.004787 | -0.034786 | 0.092895 |
+
+### Full XGBoost diagnostics
+
+| Fold | Seed | Inner Split SHA-256 | Static Best | Static Rounds | Optimized Best | Optimized Rounds | Fallback |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 42 | 35676e72a019db2c36f2595bf902a9b25194e320542fcb56d255a75bbc81915b | 32 | 33 | 48 | 49 | False |
+| 1 | 43 | dce08624fbbd3e891217b5d2e113cd900ca57d5b4586ba82b0ef0e2ace32149d | 43 | 44 | 36 | 37 | False |
+| 2 | 44 | 9537474d02c189fa48bf09d192771d198eeb1f316a72eb7c4e6d301d18d5b4b1 | 16 | 17 | 23 | 24 | False |
+| 3 | 45 | 0de57c4e077e3bc2f293fc8642ae2e3c996c21c8933d3f5fc65cabf758e1a57f | 167 | 168 | 59 | 60 | False |
+| 4 | 46 | a312c015b0ed1f0a496cc9c725bae6269ed226d5a0c13156584a65ebf48339a6 | 49 | 50 | 41 | 42 | False |
+
+### Smoke pooled
+
+| Model | ROC-AUC | Log Loss | Brier | Accuracy | ECE | Intercept | Slope |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| logistic_regression | 0.691102 | 0.629451 | 0.219774 | 0.642143 | 0.040373 | 0.023560 | 0.896685 |
+| per_level_irt | 0.680950 | 0.638079 | 0.223105 | 0.642143 | 0.043459 | 0.039416 | 0.798267 |
+| per_level_mean | 0.642552 | 0.649838 | 0.228906 | 0.623571 | 0.042308 | 0.012232 | 0.945199 |
+| random_forest | 0.684964 | 0.632864 | 0.221149 | 0.651429 | 0.022577 | -0.000433 | 1.069224 |
+| xgboost_optimized | 0.686891 | 0.639970 | 0.224309 | 0.641429 | 0.055916 | -0.151049 | 1.705190 |
+| xgboost_static | 0.681445 | 0.642791 | 0.225605 | 0.632857 | 0.060333 | -0.147577 | 1.697278 |
+
+### Smoke XGBoost diagnostics
+
+| Fold | Seed | Inner Split SHA-256 | Static Best | Static Rounds | Optimized Best | Optimized Rounds | Fallback |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 42 | 35676e72a019db2c36f2595bf902a9b25194e320542fcb56d255a75bbc81915b | 18 | 19 | 19 | 20 | False |
+| 1 | 43 | dce08624fbbd3e891217b5d2e113cd900ca57d5b4586ba82b0ef0e2ace32149d | 19 | 20 | 19 | 20 | False |
+| 2 | 44 | 9537474d02c189fa48bf09d192771d198eeb1f316a72eb7c4e6d301d18d5b4b1 | 16 | 17 | 17 | 18 | False |
+| 3 | 45 | 0de57c4e077e3bc2f293fc8642ae2e3c996c21c8933d3f5fc65cabf758e1a57f | 19 | 20 | 19 | 20 | False |
+| 4 | 46 | a312c015b0ed1f0a496cc9c725bae6269ed226d5a0c13156584a65ebf48339a6 | 19 | 20 | 19 | 20 | False |
+
+## T7 Checkpoint A+B · Local Manual Acceptance — PASS
+
+2026-12-05，使用者從 repo root 執行 `.\ml\scripts\accept-t7.ps1`。`python -m pip check` 回報 `No broken requirements found`。本機環境為 Python 3.13.2、NumPy 2.1.3、SciPy 1.15.3、scikit-learn 1.8.0、joblib 1.5.3、XGBoost 3.2.0、pytest 8.2.2。ML 回歸 **562 passed、0 failed、0 skipped（105.71 秒）**。
+
+- Full／Smoke 各有 140 位幼兒、140 場、1,400 筆作答（787 對、613 錯）、六模型、五折、30 份 fold model、8,400 筆 OOF。`requested_scope_complete=true`、`six_model_coverage=true`、`formal_evaluation_eligible=false`、`xgboost_shared_policy_verified=true`。
+- 已核對 Full 重跑、獨立指標、Full／Smoke、合法模型子集及其身分，以及 research、cold-start、both 和既有輸出的拒絕行為。本機 Full pooled 指標與前節工程驗收一致。
+- Full／Smoke／Mean-only 的評估指紋分別為 `a40668f7183b6d8b6ced5574a6ebda0a5bf36096c6c0675ee4fc0480af029e26`、`2a37a96e11dc6abb37b97c9cb7b44cc729b8edc9b531124ab6b29757f1d67229`、`f772248d031fb652246936859f26eb40b563b4a7dcc79f8ee62c54ed0708d575`。原本機產物位於 `%TEMP%/t7-ab-c5e68098dbfa432b950e63195f38e9c1`。
+- 原終端輸出以 Ctrl+C 結束，原腳本的最終 Git 檢查及完整退出碼未獲確認。結案前另行執行 `git diff --check`、`git diff --cached --check`，並核對 `AGENTS.md`、`content/`、`web/`、`models/` 的 tracked 差異與 untracked 清單，全部通過。分支為 `feat/ml-model-evaluation`，HEAD 為 `acbc7a9d5cbd3304e3b1f5d245c710b75053716d`，沒有未完成 merge。
+
+## Unified Acceptance Script Refactoring
+
+三個 PowerShell 操作入口共用 `_common.ps1` 的輸出目錄、指令執行與報告。Artifact verifier `_verify-pipeline.py` 使用 Python 標準函式庫核對實際資料和產物。各階段仍由既有 CLI 執行。 [現行操作手冊](../../ml/README.md#3-usage--acceptance)
+
+| 原驗收功能 | 現行入口 |
+| --- | --- |
+| `accept-t7.ps1` 的環境資訊、依賴檢查與回歸 | `test-automatic.ps1`，保留 pytest 原始 log、獨立 cache 與 JUnit XML |
+| `accept-t7.ps1` 的 Full／Smoke、Full 重跑、模型子集、保護檢查及唯讀 Git 核對 | `run-synthetic.ps1`，從生成資料執行到評估，保留對輸入與既有輸出的 SHA-256 核對 |
+| `verify-t7.py` 的獨立指標、manifest、配對差值及 requested-model identity | `_verify-pipeline.py`，由 `run-synthetic.ps1` 呼叫，依當前產物執行驗證 |
+| README 的逐步真實資料工程流程 | `run-real.ps1`，使用本機指定輸入，先確認資格與研究閘門 |
+
+### Unified Script Engineering Acceptance
+
+2026-12-05 於 Windows PowerShell 5.1 執行。下表路徑相對於 repo root。各 run 保留報告、原始 log 及 canonical 產物。
+
+| 驗收項目 | 結果 | 報告 |
+| --- | --- | --- |
+| `test-automatic.ps1 -SkipInstall` | Exit 0。依賴檢查通過。JUnit XML 記錄 562 collected、562 passed、0 failed、0 errors、0 skipped（92.967 秒）。 | `data/processed/t7 unified automatic verified/report.txt` |
+| `run-synthetic.ps1 -Budget both` | Exit 0。由新目錄開始，140 人、seed 42、1,400 筆（787 對、613 錯）。Full／Smoke 各六模型、五折、30 份 fold model、8,400 筆 OOF。資料與切分 golden fingerprints、模型重載、OOF、獨立指標、八項拒絕、合法子集及 Git 檢查均通過。Full Sequential 評估獨立重跑，八份評估產物逐檔相同。 | `data/processed/t7 unified synthetic verified/report.txt` |
+| `run-synthetic.ps1` 預設入口 | Exit 0（76.57 秒）。使用系統暫存目錄的全新 GUID 路徑，Full、子集、拒絕、評估重跑及 Git 檢查均通過。 | `%TEMP%/run-synthetic-00ef0c2bd2324c229179e8d1962fcc37/report.txt` |
+| 非標準 Synthetic Smoke | Exit 0。30 人、seed 43，300 筆作答及 1,800 筆 OOF，以本次產物核對。依參數標示跳過保護、重跑及 Git 檢查。 | `data/processed/t7 unified nonstandard/report.txt` |
+| `run-real.ps1` 現行格式 fixture | 沿用 `test_feature_dataset.py` 既有測例的 `mock-real.json`，明確指定 `-Fixture`。三人、30 筆，正式五折在 Split 拒絕，Train／Evaluate 為 BLOCKED。明確選擇 `-Budget smoke -SplitMode smoke` 時，六模型、三折、18 份 fold model 和 180 筆 OOF 通過。兩次原始 fixture SHA-256 均相同。 | `data/processed/t7 unified current fixture/report.txt`；`data/processed/t7 unified fixture smoke/report.txt` |
+| Failure reporting 與既有輸出 | 缺少 `-InputPath`、路徑不存在、格式錯誤、研究閘門及既有輸出皆回傳非零碼。既有輸出測試前後報告和輸入 SHA-256 相同。另以 `-Children 0` 觸發 Generate CLI exit 2，Ingest／Evaluate 為 BLOCKED，部分報告與原始 log 都保留。格式錯誤的真實入口報告保留階段及退出碼，測試字串和原始檔名留在本機產物範圍。 | `data/processed/t7 unified native failure/report.txt`；`data/processed/t7 unified private parse failure/report.txt` |
+
+首次新合成腳本試跑的比對程式安靜結束，空輸出未建立 log，導致報告階段停止。共用執行器現於啟動指令前建立 log，已整批重新驗收。Full、Smoke、Mean-only 三個新評估的指紋與前節使用者本機紀錄一致。重現性驗收範圍為沿用已保存 T4／T5／T6 的 Full 評估。
+
+Unified Script Engineering Acceptance 為 **PASS**。Unified Script User Acceptance 為 **Pending**。Real Data Acceptance 為 **Pending Real Data**。真實資料流程須有正式來源匯出才可驗收，T7 research purpose 仍待團隊決議。T7 維持 In Progress，C／D 與 T8–T10 維持 Pending。變更待使用者檢查，尚未 stage 或 commit。
+
+## T7 A+B 本機驗收與報告目錄
+
+2026-12-05，使用者以 `.\ml\scripts\run-synthetic.ps1 -Budget both` 完成原版 Unified Synthetic 本機驗收，**PASS，89.22 秒**。歷史產物仍在 `%TEMP%/run-synthetic-df930584edc846129006c12ac70d2caf`。原 A+B 本機回歸為 562 項通過（105.71 秒）。原 Unified Automatic 工程回歸為 562 項通過（92.967 秒，`-SkipInstall`），原 Unified Automatic 的使用者驗收尚待提供。
+
+標準驗收使用 `prototype-0.5.0`、140 人、seed 42，共 140 場、1,400 筆，787 對、613 錯，拒絕、待確認與去重各為 0 場。結構性缺值共 7,280 筆，特徵為 `m2-v1` 的 10／15 欄，使用正式五折。Full 與 Smoke 各完成六模型、30 份 verified fold model、8,400 筆 OOF，十項訓練完整性皆通過。選定範圍完整、涵蓋六模型、XGBoost 共用政策皆已驗證，正式研究資格為 false。
+
+| 產物 | SHA-256 指紋 |
+|---|---|
+| Feature dataset | `f04b8e3562fb5bb457f239c47d97dd06af5fb5921e609a5251a81cf284528bbc` |
+| Split | `499bc82c052460cd578286c3c3b0c6bc3e4f897b5dfd62c5a63a3c52e33be567` |
+| Training Full | `fe301a2aeb78bd1b4ff0ba890736babd77e8544881e4f50a45a5dd1eede06f5e` |
+| Training Smoke | `480cec43115ec90615bf1991c5e429d34bb0ff4d38c21c389467b48779ddaf8e` |
+| Evaluation Full | `a40668f7183b6d8b6ced5574a6ebda0a5bf36096c6c0675ee4fc0480af029e26` |
+| Evaluation Smoke | `2a37a96e11dc6abb37b97c9cb7b44cc729b8edc9b531124ab6b29757f1d67229` |
+
+八次預期拒絕皆回傳 CLI exit 2（Research-Training、Research-Evaluation、Output-Protection、Invalid-Model、Cold-Start、Both-Modes、Wrong-Training-Binding、Wrong-Dataset-Split）。合法模型子集、獨立指標驗證、保護測試前後的產物完整性及 Git 檢查皆通過。以同一批 T4／T5／T6 產物重跑 Full Sequential 評估，所有評估檔逐 byte 一致。這項驗證的範圍是評估重跑。
+
+三支腳本改用 `data/report/` 下的 automatic、synthetic、real 分類，預設建立含時間戳記的新 run。Git 忽略此根目錄。Automatic 使用 `-p no:cacheprovider`，保留報告、日誌和 JUnit XML，成功後預設清除該次 pytest 暫存。Synthetic 須指定 `-Cleanup` 才在驗證與證據保存後清理。Real 保留完整產物。README §3.1 說明 PowerShell process 層級執行政策。
+
+| 最新工程驗收 | 結果 | 報告（相對於 `data/report/`） |
+|---|---|---|
+| Automatic，`-SkipInstall` | PASS，562 項通過，JUnit 記錄 79.117 秒。預設清理從 170.2265 MiB 降至 0.0666 MiB，回收 170.1599 MiB。 | `automatic/20261205-222821/report.txt` |
+| Automatic，`-SkipInstall -Cleanup` 和含空白的 `-OutputDir` | PASS，562 項通過，JUnit 記錄 79.116 秒。清理從 172.2348 MiB 降至 0.0666 MiB，回收 172.1682 MiB。 | `automatic/explicit cleanup regression/report.txt` |
+| Automatic，`-SkipInstall -KeepTemp` | PASS，562 項通過，JUnit 記錄 109.419 秒。保留暫存且新 run 無 pytest cache。兩個清理選項同時使用會遭拒。 | `automatic/20261205-222522/report.txt` |
+| Synthetic，`-Budget both -Cleanup` | PASS，104.30 秒。140 人、seed 42，原版六個指紋皆吻合。清理前 29.1851 MiB、清理後 3.6693 MiB，回收 25.5157 MiB。 | `synthetic/20261205-222452-both-n140-seed42/report.txt` |
+| Synthetic，20 人 Smoke，略過拒絕案例及評估重跑 | PASS，24.41 秒。清理狀態為 `SKIPPED`，訓練與資料產物仍在。 | `synthetic/20261205-222524-smoke-n20-seed42/report.txt` |
+| Real 工程 fixture | Smoke PASS（3 人、30 筆、6 模型、3 折、180 筆 OOF）。Research gate 為 BLOCKED，同一 fixture 在正式五折因人數不足遭拒，原始檔 SHA-256 一致。 | `real/20261205-222452-smoke/report.txt`、`real/20261205-222513-full/report.txt`、`real/20261205-222514-full/report.txt` |
+
+Automatic 初次的預設與明確清理都在 562 項通過後，因 pytest 在暫存根目錄建立的 `*current` 符號連結而拒絕刪除。兩次留下全部產物。修正版先驗證連結及同層目的目錄，只對符合 pytest 命名的內部連結執行非遞迴移除，再清該次暫存。以隔離 run 驗證路徑穿越、allowlist、run 根目錄、舊輸出、input 重疊、時間戳記碰撞及 junction 越界的防護。注入 stage 及刪除失敗，確認回傳非零、保留適用產物並記錄部分清理。見 `automatic/20261205-222629-safety/safety-results.txt` 與 `automatic/20261205-223044-cleanup-safety/safety-results.txt`。
+
+合成標準 run 清理後，`generated/`、`raw/`、`clean/`、`features/`、`folds/`、`models-full/`、`models-smoke/`、`protection/` 與 `evaluation-repeat-full/` 均已移除。保留 `report.txt`、`logs/`、`evidence/` 與 Full／Smoke／子集評估目錄。以清理前發布的評估 manifest 核對保留的指標及其他評估檔案雜湊，並驗證複製的證據雜湊。訓練報告、設定、診斷與 manifest 供驗收查閱，重載模型須重建訓練產物。
+
+Centralized Directory Engineering Acceptance 及 Cleanup Engineering Acceptance 皆為 **PASS**。Automatic 工程驗收使用既有環境，安裝路徑與最新腳本的使用者驗收待執行。Real Data Acceptance 維持 **Pending Real Data**。T7 仍為 In Progress，C／D 和 T8–T10 維持 Pending。分支維持 `feat/ml-model-evaluation`，HEAD 維持 `acbc7a9d5cbd3304e3b1f5d245c710b75053716d`。266 個受保護檔案的路徑和 SHA-256 與起始時一致，Git diff 和 index whitespace 檢查均通過，報告未被追蹤。變更待使用者檢查。

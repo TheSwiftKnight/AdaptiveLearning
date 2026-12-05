@@ -321,6 +321,12 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 - 140 位孩子做 5-fold，每個 fold 的 test 約有 28 位孩子、280 筆作答。
 - 題目參數 b 只能用 train fold 的資料估計。
 
+**T7 工程評估（Checkpoint A／B）**
+
+Sequential 評估使用 T6 保存的 held-out OOF 預測，以 `(session_id, seq_num)` 連結經過驗證的 T4 特徵與 T5 切分。評分前核對整個訓練 run 的身分、檔案 SHA-256、各模型 OOF 語意指紋與覆蓋率。Full 與 Smoke 評估使用同一組計算規則，並獨立記錄 T6 訓練預算。目前只開放 engineering，正式研究協定待團隊確認 **[TBD]**。
+
+工程輸出含 pooled、分折及分難度 1–5 的 ROC-AUC、Log Loss、Brier Score、Accuracy、ECE 與聯合 logistic calibration intercept／slope，另含分折平均、樣本標準差、可靠度表、機率直方圖及配對點估計。只有 Log Loss 與校準 logit 使用 epsilon = 1e-6 截尾。Accuracy 門檻為 0.5，等頻箱依 `inverted_cdf` 建立，缺少有限估計時保存 null 與原因。Cold-start、幼兒層級 bootstrap、信賴區間與 HTML 報告留待後續 Checkpoint。
+
 **指標**
 
 | 指標 | 說明 |

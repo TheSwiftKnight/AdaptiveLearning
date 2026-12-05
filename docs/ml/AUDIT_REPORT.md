@@ -210,3 +210,9 @@ SOURCE／INFERENCE：create-only 與固定 session_id 能防同鍵覆寫；child
 - 新版 per-level IRT 外折 3 在 full／smoke 皆觸發既有梯度拒絕。相同輸入獨立重建仍可重現，訓練未發布六模型輸出。後續 A1 已解決此 blocker，v5 外折 3 梯度範數 5.45e-7，兩種預算均完成驗收。逐折數值及影響見 [Development Progress](DEVELOPMENT_PROGRESS.md)。
 
 正式 T4 使用自身的 m2-v1 schema、候選題資料與投影。上游整合後的 `KeyError: 'NUM_FEATURES'` 發生於回歸測試讀取舊常數，詳細修正見開發進度紀錄。
+
+## T7 歷史與現行相容性
+
+Sequential 評估在 model subset 下仍驗證整份 T6 run。評估重算 metadata、OOF 指紋並核對訓練檔 SHA-256，信任邊界為已知本機來源。T6 manifest 與整套產物可同時被替換，因此少了外部信任錨點時，無法認證來源。T6 fold model 的內容重播與型別驗證由 T6 訓練發布時完成。
+
+原存 M3.1 Full／Smoke 使用 v0.5.0／v5。歷史 v0.4.2 的 T4／T5 沿用 M3.1 固定 fixture 驗收，原測試的 injected registry 產物不具 T7 資格。另以當時的 v4 full 和正式 registry 在新暫存路徑重建歷史工程模型。其 T6 run 指紋與 M3.1 六模型重建相同，T7 歷史評估成功。現行資料搭配歷史訓練 run 校驗失敗。 [實測紀錄](DEVELOPMENT_PROGRESS.md)

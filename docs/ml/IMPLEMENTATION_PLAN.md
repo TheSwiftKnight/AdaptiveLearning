@@ -173,7 +173,7 @@ M3 與 T6 均為 Completed，T7–T10 為 Pending。
 | C | Static／Optimized XGBoost，含共用的 inner 策略與原生模型格式 | Completed |
 | D | Per-level IRT，含校準、EAP、場內序列推論及 parity | Completed |
 
-`models/train.py` 透過 `load_splits` 一次核對和讀取 T4/T5，逐折為每個模型建立新狀態。Fit 取得該折訓練資料。Mean 透過 registry 投影至難度，LR／RF 沿用 `project_matrix` 的 15 欄。IRT 由 registry 投影完整資料列的候選題與場次欄位，再透過同場重播產生逐題預測。單題推論只取得候選題與答前歷史，重播在當題預測完成後才讀取標籤。模型以各自的 codec 儲存與重載。完整產物與測試見 [T6 資料契約](DATA_SCHEMA.md#t6-訓練產物)及 [T6 本機驗收](../../ml/README.md#37-t6-model-training-acceptance)。
+`models/train.py` 透過 `load_splits` 一次核對和讀取 T4/T5，逐折為每個模型建立新狀態。Fit 取得該折訓練資料。Mean 透過 registry 投影至難度，LR／RF 沿用 `project_matrix` 的 15 欄。IRT 由 registry 投影完整資料列的候選題與場次欄位，再透過同場重播產生逐題預測。單題推論只取得候選題與答前歷史，重播在當題預測完成後才讀取標籤。模型以各自的 codec 儲存與重載。完整產物與測試見 [T6 資料契約](DATA_SCHEMA.md#t6-訓練產物)及 [Synthetic Data Pipeline](../../ml/README.md#34-synthetic-data-pipeline)。
 
 建議先固定超參數，降低約 140 個獨立幼兒單位上的選擇變異。若需 early stopping／調參，只在 outer train 內依 child_id 做相同 inner 分割；imputer/scaler 等僅以 inner train fit。確定參數／迭代數後用全 outer train 重訓。不可以 outer test 選 threshold、超參數、停止輪次或校準器。各模型的 OOF 成績用於團隊比較；選中模型的 OOF 成績仍受選模影響。
 
@@ -210,12 +210,16 @@ EAP 在相同 161 點以 log prior 加 prefix log likelihood 正規化，回 pos
 
 ### T7　評估與配對比較
 
-- **輸入／介面／檔案**：T6 OOF、fold 模型與 T3/T4 歷史（重算 prefix 情境）、T5 map。於 `evaluation/{metrics,cold_start,report}.py` 實作 `evaluate(predictions, truth, folds, config)`。以 `(session_id, seq_num)` 將 T6 OOF 和 T4 題目 metadata 合併，再加上 run/source、scenario 及 k。每模型每情境對照預期鍵集合，檢查唯一性、fold、真值與有限機率；有缺列或衝突先報差異，停止比較。
+T7 為 In Progress。Checkpoint A／B 已通過工程及本機人工驗收，可使用 `run_evaluation(features_dir, folds_dir, training_dir, config, out)` 或 `adaptive-ml evaluate`。Checkpoint C 固定前綴預測與 Checkpoint D 幼兒層級 bootstrap、區間、HTML 和最終整合維持 Pending。正式研究須先取得團隊決議。 [Development Progress](DEVELOPMENT_PROGRESS.md)
+
+日常工程操作使用 `test-automatic.ps1` 跑回歸，`run-synthetic.ps1` 從全新合成資料驗證 T1–T7，`run-real.ps1` 從本機匯出執行工程流程。三支腳本沿用既有 CLI 和資料契約，預設在 Git 忽略的 `data/report/{automatic,synthetic,real}/` 下建立帶時間戳記的新目錄。Automatic 停用 pytest cache provider，成功後預設清除該次 pytest 暫存。Synthetic 可選擇僅保留驗收證據與評估產物。Real 完整保留本機輸入與產物。使用者已驗收原版 Unified Synthetic，耗時 89.22 秒。新版目錄與清理的工程驗收以 Development Progress 為準。 [操作與驗收](../../ml/README.md#3-usage--acceptance) [Development Progress](DEVELOPMENT_PROGRESS.md)
+
+- **Checkpoint A 輸入**：驗證 T4、T5 與整份 T6 run，含 fold 模型檔、manifest、report、設定與 OOF。以 `(session_id, seq_num)` 連接保存的 held-out 預測與 T4／T5，逐模型檢查唯一性、共同覆蓋、fold、child、標籤及有限機率。驗證通過後才評分。
 - **指標**：一般逐題（持續更新）OOF 為主。輸出 pooled、per-fold、per-level 的 ROC-AUC、Log Loss、Brier、ECE、calibration intercept/slope 及 accuracy（threshold .5）。Log Loss 與 logit 計算採固定 epsilon=1e−6，保留原始 p 作其他指標。校準擬合 logit(E[y])=α+β logit(p)，理想值 0/1；單類無 AUC、常數預測／完全分離／不收斂無可識別斜率時用 NA 與原因。此回歸僅作診斷。
-- **校準圖**：全體至多 10 個等頻 bins，每關至多 5 個；同 p 不拆，重複邊界合併，常數機率採一箱。展示各箱 n、平均 p、實際比例、95% 區間、對角線與機率直方圖；ECE 為箱內絕對差依 n 加權。同時輸出逐模型圖與比較圖。
+- **Checkpoint A／B 校準表**：全體與逐折至多 10 個等頻 bins，每關至多 5 個。同 p 保持在同箱，常數機率採一箱。另保存固定十箱的機率直方圖。校準圖與區間屬 Checkpoint D 規劃。
 - **不確定性**：列有效 fold 數、fold 平均 ± SD。建議固定 seed、按 child 整群有放回抽樣 1000 次，同次抽樣對所有模型共用，報 pooled metrics 與 Optimized 減 Static 的 paired Δ、percentile 95% CI，以及無法計算的次數。每次保留被重抽孩子的全部列及重數，圖的區間可固定原箱邊界按相同群集重抽。此區間條件於既有 OOF fits，未包含完整重訓／選模不確定性。
 - **Cold-start 提案**：held-out 每場分別凍結前 k=0/3/5 筆，剩餘題不再更新。主比較皆預測原序 **6–10** 的相同五題，保留同一候選題／題序，只改所有模型可見的 prefix。另可報各 k 的完整後綴 k+1..10，分母不同，僅描述。列每個 k 的人／題／level、按 level/seq 分層，靜態模型各 k 應完全相同。此分析衡量既有固定題序後五題的資訊效益，不能外推至所有關卡。一般 OOF 仍逐題更新。
-- **輸出與驗收**：OOF、metrics、calibration plots/tables、配對比較與 cold-start 報告。以手算資料驗 Brier/ECE、極端 p 與單類 fold；打亂列序結果不變，漏鍵／重鍵／錯 fold 被擋。驗三個 k 的共同鍵、凍結後修改第 6 題結果不影響第 7 題。Round 2 A 待凍結後外部預測驗證，B 另報選題造成的分布差異，此階段只驗證 Round 1 pipeline。
+- **Checkpoint B 輸出**：原子發布 canonical 指標、校準與直方圖、幼兒及場次加總、十組配對點估計、resolved config、report 及 manifest。以 M3.1 Full／Smoke 與歷史 v0.4.2 驗證，並比對重跑指紋。Round 2 A 的外部預測與 B 的選題分布差異留待後續研究。
 
 ### T8　指定模型重訓與匯出
 

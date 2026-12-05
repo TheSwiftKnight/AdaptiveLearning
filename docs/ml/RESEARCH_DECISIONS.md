@@ -91,6 +91,16 @@ ML 負責 ingestion、validation、cleaning、synthetic generator、features、�
 
 LLTM、階層式 IRT 與無猜測 Rasch 為尚未實作的替代研究候選。正式 R1 cohort 題庫、跨遊戲能力預測、cold-start 評估目標、IRT 比較範圍及部署模型均待團隊決定。工程 cold-start 規劃仍以 `k = 0/3/5` 共用 Q6–Q10，模型選擇排在 T7 比較之後。
 
+## T7 Sequential 工程評估
+
+Full 與 Smoke 共用完整樣本與相同指標規則，並獨立標記 T6 訓練預算。Pooled 指標使用所有 held-out 作答直接計算，逐折彙總採有效 folds 的等權平均及樣本標準差（`ddof=1`）。分難度固定輸出 1–5。Pooled Brier 是工程驗收優先呈現的候選指標。正式研究主要指標、cold-start 目標及最終模型均待團隊確認。
+
+ROC-AUC、Brier、Accuracy 與 ECE 使用原始 p，Accuracy 對 `p >= 0.5` 判為正類。Log Loss 與校準 logit 先截尾至 `[1e-6, 1-1e-6]`，Log Loss 取自然對數。ECE 用 `inverted_cdf` 分位點，合併重複 cut 並移除等於最大 p 的 cut。等於 cut 時歸左箱，保留小箱。直方圖固定十個等寬箱。
+
+校準診斷採聯合無懲罰 logistic，`logit(E[y]) = alpha + beta * logit(q)`。Intercept 為聯合估計的 alpha，calibration-in-the-large 則另需固定 slope 為 1。以兩類 logit 的最小／最大值判別完全或準完全分離。常數或設計秩不足時回傳原因。有限解以標準化 logit 的 score equations 求得，使用 SciPy `root(method="hybr")`、解析 Jacobian、最多 1,000 次函數評估。只有 solver 成功、標準化平均梯度無窮範數不超過 `1e-10` 且轉回原 logit 尺度的係數有限時才回傳估計。此模型僅提供校準診斷。
+
+十個配對以相同作答鍵計算左減右。Accuracy／AUC 以較高值為佳，Brier／Log Loss／ECE 以較低值為佳。校準係數保留理想值 0 和 1 及原尺度差異。Optimized XGBoost 和 Static 共用固定的外折、內切分組、seed、預算與早停政策，各自選輪。差值是既定訓練流程納入歷史特徵的預測對照。正式研究、信賴區間及模型選擇等待後續核准。
+
 ## 待團隊確認
 
 - [TBD] 正式比較時如何權衡校準、預測誤差與部署成本？誰核定最終版本及其設定？

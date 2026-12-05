@@ -353,3 +353,19 @@ from adaptive_ml.models.train import run_training
 - `load_training_config(path, *, purpose, models=None)` 回傳 `TrainingConfig`，其中 `models` 可指定設定檔中的非重複子集。`project_matrix(records, feature_set)` 依 T4 欄序產生 NumPy float64 並保留缺值為 NaN。`positive_class_probabilities(classes, matrix, expected_rows)` 核對正類索引、形狀、筆數及範圍。
 - `run_training(features_dir, folds_dir, config, out)` 驗證共享輸入並發布一個新的目錄，回傳 run 摘要。Registry 的 factory 取得已解析設定與 fold seed。Fit 收到 `TrainingInputs(values, targets, groups, fold_id)`，可回傳 JSON 診斷及 `warnings` 字串陣列。Predict 收到已投影的答前資料。Runner 完成推論後才由同一批 test rows 配對標籤。
 - `load_fold_model(run_dir, model_id, fold_id, *, expected_dataset, expected_split)` 使用可信的 dataset/split 指紋、registry codec、版本、路徑與 SHA-256 驗證折模型，呼叫端需確認本機模型來源可信。發布前以重載模型重算 held-out 預測並與 OOF 逐筆比對。
+
+## T7 評估產物
+
+`run_evaluation(features_dir, folds_dir, training_dir, config, out)` 接受固定工程 profile、已綁定的 T4／T5 和 `t6-artifacts-v1` 目錄，回傳 sequential 完成摘要。模型子集僅影響輸出與比較範圍。所有宣告模型仍須有完整 OOF、fold model 及合法 metadata。
+
+每列包含 `schema_version="t7-artifacts-v1"`、`scenario="sequential"`、`k=null` 和 `scope`／`scope_id`。Pooled 與 fold summary 的 `scope_id=null`，fold 使用從 0 起算的整數，level 使用 1–5，child 與 session 使用既有匿名字串 ID。所有列保存非負整數 `row_count`、`child_count`、`session_count`、`positive_count`、`negative_count`。Fold summary 的分母是該模型的 pooled support，另存有效／未定義折數。所有數值為有限 JSON numbers。無法定義的指標和差值為 JSON `null`，並有具體 `reason`，如 `empty_subset`、`single_class`、`constant_logit`、`complete_separation`、`quasi_complete_separation` 或 `insufficient_defined_folds`。各欄為必填。
+
+| 檔名 | 主鍵（以下各鍵之前皆有 scenario、k、scope、scope_id） | 其餘欄位與語意 |
+| --- | --- | --- |
+| `sequential_metrics.jsonl` | `model_id, metric, statistic` | `statistic` 為 `point`、`mean` 或 `sample_sd`。 `value` 為 float 或 null，`reason` 為 string 或 null。 `valid_fold_count`、`undefined_fold_count` 僅在折摘要為整數，其他 scope 為 null。 |
+| `paired_comparisons.jsonl` | `left_model_id, right_model_id, metric` | `left_value`、`right_value`、`delta` 為 float 或 null，`delta=left_value-right_value`。 `direction` 為 `higher`、`lower` 或 `ideal`。 `ideal_value` 為 0、1 或 null。 `reason`、`left_reason`、`right_reason` 記錄未定義的來源或為 null。 |
+| `calibration_bins.jsonl` | `model_id, bin_id` | `bin_id` 從 0 依機率由低至高排列，邊界為 float。保存 `lower_bound`、`upper_bound`、`interval_closure`、箱內 `count`、`child_count`、`positive_count`、`mean_predicted_probability`、`observed_positive_rate`、`requested_bin_count`、`actual_bin_count`、`boundary_policy`。首箱為 `[]`，後續為 `(]`。空 scope 有 0 個有效箱。整箱加權可重建 ECE。 |
+| `probability_histogram.jsonl` | `model_id, bin_id` | 固定十個等寬箱，`bin_id=0..9`。 `lower_bound`、`upper_bound`、`interval_closure`、箱內 `count`、`requested_bin_count`、`actual_bin_count` 及 `boundary_policy`。前九箱為 `[)`，末箱為 `[]`，包含機率 1。零計數箱保留。 |
+| `entity_summaries.jsonl` | `model_id` | `scope=child` 或 `session`。 `child_id` 記錄所屬幼兒，`row_count` 為實際作答數，`session_count` 為實際場數。 `brier_sum`、`log_loss_sum` 為有限浮點加總，`correct_prediction_count` 為整數。此表可重組 additive loss 的分子與分母，留在受控的評估目錄。 |
+
+Reliability 表的 `child_count` 與 `positive_count` 為箱內分母。其 `row_count` 及 `session_count`／`negative_count` 來自整個 scope。所有 JSONL 採主鍵升冪及 canonical JSON。 `manifest.json` 保存 schema、逐表主鍵、列數、canonical 語意指紋，以及每個輸出檔的 raw SHA-256。 `evaluation_config.json` 保存實際解析後的模型集合與政策。 `evaluation_report.json` 保存 scope 或六模型覆蓋狀態、來源及正式評估資格、未請求配對、undefined 計數及 XGBoost 各折 seed、內切 diagnostic、fallback 與選輪。 `status=completed` 表示此次 sequential request 完成。
