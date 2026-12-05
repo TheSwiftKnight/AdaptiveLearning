@@ -145,6 +145,14 @@ def _train(args, *, test_registry):
     return run_training(args.input, args.folds, config, args.out, _test_registry=test_registry)
 
 
+def _evaluate(args):
+    from .evaluation.config import load_evaluation_config
+    from .evaluation.runner import run_evaluation
+
+    config = load_evaluation_config(args.config, purpose=args.purpose, models=args.models, mode=args.mode)
+    return run_evaluation(args.input, args.folds, args.training, config, args.out)
+
+
 def main(argv=None, *, _test_registry=None):
     parser = argparse.ArgumentParser(prog="adaptive-ml")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -195,12 +203,21 @@ def main(argv=None, *, _test_registry=None):
     train.add_argument("--purpose", choices=("engineering", "research"), required=True)
     train.add_argument("--models", nargs="+", metavar="MODEL_ID")
 
-    for command in (reader, generator, validator, features, split, train):
+    evaluate = commands.add_parser("evaluate", help="Score validated held-out predictions")
+    evaluate.add_argument("--input", type=Path, required=True, help="Output directory from features")
+    evaluate.add_argument("--folds", type=Path, required=True, help="Output directory from split")
+    evaluate.add_argument("--training", type=Path, required=True, help="Output directory from train")
+    evaluate.add_argument("--config", type=Path, required=True)
+    evaluate.add_argument("--purpose", choices=("engineering", "research"), required=True)
+    evaluate.add_argument("--models", nargs="+", metavar="MODEL_ID")
+    evaluate.add_argument("--mode", choices=("sequential",), default="sequential")
+
+    for command in (reader, generator, validator, features, split, train, evaluate):
         command.add_argument("--out", type=Path, required=True, help="New output directory")
     args = parser.parse_args(argv)
-    if args.command == "train":
+    if args.command in ("train", "evaluate"):
         try:
-            result = _train(args, test_registry=_test_registry)
+            result = _train(args, test_registry=_test_registry) if args.command == "train" else _evaluate(args)
         except (OSError, ValueError, KeyError, TypeError) as error:
             parser.exit(2, f"adaptive-ml: {error}\n")
         print(json.dumps(result, sort_keys=True))

@@ -1,19 +1,8 @@
 # 施測資料契約與離線分析欄位
 
-| 稽核項目 | 快照 |
-|---|---|
-| Audit Date | 2026-12-02（Asia/Taipei） |
-| Git Branch / Commit | `model-opt` / `8661ce295e36437765b28b3040d1a2065eeed6a6` |
-| Working Tree Status | 開始稽核時 clean，文件描述產出前的 HEAD。後續 session 先比對 HEAD、工作樹及引用檔案。 |
-| SPEC Version | Draft v0.4（2026-11-23） |
-| Question Bank Version | M3.1 工程驗收的 bank 與 plans 均為 `prototype-0.5.0`。歷史 M2.1／M3 回歸使用 `prototype-0.4.2` 快照。 |
-| Model Version | 稽核快照為 `mock-v2-five-stages`，M3.1 工程版為 `mock-v4-nine-grid-bridge`。離線訓練產物及參數版號見 T6。 |
-| Actual Data Availability | 使用者回報 Round 1 已開始收案。本機資料目錄僅有 synthetic fixture，未發現授權的真實 JSON export。 |
-| Unverified Components | 實際部署版本與 Rules、真實樣本數與資料品質、Round 2 正式資料、實機與 Emulator 整合、完整 baseline 重訓均為 UNVERIFIED。 |
+> `archive/` 不納入 Git；本文提及的本機快照僅供歷史追溯，其他組員不必取得。需要歷史版本時可查 Git history。現行開發與驗收不依賴 archive。
 
-**證據標記**　SOURCE 代表此 commit 的程式路徑，SPEC 代表研究要求，VERIFIED 代表本次實際檢查，INFERENCE 代表推論，UNKNOWN 代表缺乏證據。功能表中的 UNVERIFIED 表示尚無法驗證。行號以此 commit 為準。
-
-**Inspected Files**　`web/src/types/index.ts`、`web/src/main.ts`、`web/src/{setup/{view,plans},game/audio,adaptive/irt,session/{local,tester-log},firebase/index}.ts`、`web/src/setup/question-plans.json`、`web/scripts/{validate-bank,generate-plans}.ts`、`content/question_bank.json`、`models/item_params_mock_v1.json`、兩份 database.rules.json 與 Firebase 設定、SPEC §4–7、data/synthetic/completed_session.json、web/tests/、docs/google-sheets/、models/baseline/baseline.py 與 outputs/。研究目的、模型狀態及測試紀錄另見 [AUDIT_REPORT.md](AUDIT_REPORT.md)。
+當前 ML 產物以 T4–T7 各節為準。§1–19 的前端／RTDB 來源證據主要來自 2026-12-02 audit (`8661ce295e36437765b28b3040d1a2065eeed6a6`)，及後續相容性補驗；SOURCE 行號、VERIFIED/UNKNOWN 均按原稽核時點解讀，不是本次重新驗證。當前題庫 `prototype-0.5.0`，正式題皆 9 選項；歷史版本分開。原快照與範例見 歷史資料契約（選用本機參考：`archive/2026-12-05/snapshot/docs/ml/DATA_SCHEMA.md`）。精確驗證規則見 [Validation Policy](VALIDATION_POLICY.md)，研究資格另見 [Research Decisions](RESEARCH_DECISIONS.md)。
 
 ## 1. Firebase RTDB Structure
 
@@ -176,76 +165,7 @@ SOURCE：`web/src/session/local.ts:73`、`web/src/session/tester-log.ts:5 Tester
 
 ## 14. Synthetic JSON Examples
 
-下例為**完全虛構**的已上傳 R1 root snapshot，匿名鍵與時間專為示例建立。十題依目前第一份 plan，刻意每題選索引 0，保留題庫決定的正誤。R1 兩個 null 欄以匯出時缺鍵呈現。
-
-```json
-{
-  "children": {"DEMOAA": {"created_at": 1800000097000}},
-  "sessions": {
-    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
-      "child_id": "DEMOAA", "age_month": 48, "round": 1, "condition": "R1",
-      "started_at": 1800000000000, "ended_at": 1800000096000, "uploaded_at": 1800000097100,
-      "bank_version": "prototype-0.3.3", "app_version": "0.1.0", "device": "Synthetic Tablet",
-      "responses": {
-        "1": {"seq_num":1,"question_id":"level1_01","question_difficulty":1,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":true,"response_time":1.25,"audio_replays":0,"presented_at":1800000000002},
-        "2": {"seq_num":2,"question_id":"level1_02","question_difficulty":1,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000010002},
-        "3": {"seq_num":3,"question_id":"level1_03","question_difficulty":1,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000020002},
-        "4": {"seq_num":4,"question_id":"level2_01","question_difficulty":2,"question_type":"color","n_options":6,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000030002},
-        "5": {"seq_num":5,"question_id":"level2_02","question_difficulty":2,"question_type":"shape","n_options":6,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000040002},
-        "6": {"seq_num":6,"question_id":"level3_01","question_difficulty":3,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000050002},
-        "7": {"seq_num":7,"question_id":"level3_02","question_difficulty":3,"question_type":"shape","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000060002},
-        "8": {"seq_num":8,"question_id":"level4_01","question_difficulty":4,"question_type":"color","n_options":9,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000070002},
-        "9": {"seq_num":9,"question_id":"level4_02","question_difficulty":4,"question_type":"shape","n_options":9,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000080002},
-        "10": {"seq_num":10,"question_id":"level5_01","question_difficulty":5,"question_type":"size","n_options":9,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000090002}
-      }
-    }
-  }
-}
-```
-
-以下為題庫層的 Item 範例，以虛構題號組成合法的 L1 顏色題。實際 lookup 必須使用對應版本的已收錄題號。
-
-```json
-{
-  "item_id": "example_color_01",
-  "level": 1,
-  "question_type": "color",
-  "prompt_text": "一起來找找看，紅色的在哪裡呢？",
-  "audio_ref": "audio/red.mp3",
-  "target_features": {
-    "color": "red"
-  },
-  "options": [
-    {
-      "option_id": "A",
-      "features": {
-        "color": "red",
-        "shape": "rabbit",
-        "size": "medium"
-      }
-    },
-    {
-      "option_id": "B",
-      "features": {
-        "color": "blue",
-        "shape": "rabbit",
-        "size": "medium"
-      }
-    },
-    {
-      "option_id": "C",
-      "features": {
-        "color": "green",
-        "shape": "rabbit",
-        "size": "medium"
-      }
-    }
-  ],
-  "correct_option_id": "A",
-  "n_options": 3,
-  "is_anchor": false
-}
-```
+範例移至 原資料契約 §14（選用本機參考：`archive/2026-12-05/snapshot/docs/ml/DATA_SCHEMA.md#14-synthetic-json-examples`）。不要以歷史範例代替當前 metadata。
 
 ## 15. Potential Static Features
 
@@ -353,3 +273,19 @@ from adaptive_ml.models.train import run_training
 - `load_training_config(path, *, purpose, models=None)` 回傳 `TrainingConfig`，其中 `models` 可指定設定檔中的非重複子集。`project_matrix(records, feature_set)` 依 T4 欄序產生 NumPy float64 並保留缺值為 NaN。`positive_class_probabilities(classes, matrix, expected_rows)` 核對正類索引、形狀、筆數及範圍。
 - `run_training(features_dir, folds_dir, config, out)` 驗證共享輸入並發布一個新的目錄，回傳 run 摘要。Registry 的 factory 取得已解析設定與 fold seed。Fit 收到 `TrainingInputs(values, targets, groups, fold_id)`，可回傳 JSON 診斷及 `warnings` 字串陣列。Predict 收到已投影的答前資料。Runner 完成推論後才由同一批 test rows 配對標籤。
 - `load_fold_model(run_dir, model_id, fold_id, *, expected_dataset, expected_split)` 使用可信的 dataset/split 指紋、registry codec、版本、路徑與 SHA-256 驗證折模型，呼叫端需確認本機模型來源可信。發布前以重載模型重算 held-out 預測並與 OOF 逐筆比對。
+
+## T7 評估產物
+
+`run_evaluation(features_dir, folds_dir, training_dir, config, out)` 接受固定工程 profile、已綁定的 T4／T5 和 `t6-artifacts-v1` 目錄，回傳 sequential 完成摘要。模型子集僅影響輸出與比較範圍。所有宣告模型仍須有完整 OOF、fold model 及合法 metadata。
+
+每列包含 `schema_version="t7-artifacts-v1"`、`scenario="sequential"`、`k=null` 和 `scope`／`scope_id`。Pooled 與 fold summary 的 `scope_id=null`，fold 使用從 0 起算的整數，level 使用 1–5，child 與 session 使用既有匿名字串 ID。所有列保存非負整數 `row_count`、`child_count`、`session_count`、`positive_count`、`negative_count`。Fold summary 的分母是該模型的 pooled support，另存有效／未定義折數。所有數值為有限 JSON numbers。無法定義的指標和差值為 JSON `null`，並有具體 `reason`，如 `empty_subset`、`single_class`、`constant_logit`、`complete_separation`、`quasi_complete_separation` 或 `insufficient_defined_folds`。各欄為必填。
+
+| 檔名 | 主鍵（以下各鍵之前皆有 scenario、k、scope、scope_id） | 其餘欄位與語意 |
+| --- | --- | --- |
+| `sequential_metrics.jsonl` | `model_id, metric, statistic` | `statistic` 為 `point`、`mean` 或 `sample_sd`。 `value` 為 float 或 null，`reason` 為 string 或 null。 `valid_fold_count`、`undefined_fold_count` 僅在折摘要為整數，其他 scope 為 null。 |
+| `paired_comparisons.jsonl` | `left_model_id, right_model_id, metric` | `left_value`、`right_value`、`delta` 為 float 或 null，`delta=left_value-right_value`。 `direction` 為 `higher`、`lower` 或 `ideal`。 `ideal_value` 為 0、1 或 null。 `reason`、`left_reason`、`right_reason` 記錄未定義的來源或為 null。 |
+| `calibration_bins.jsonl` | `model_id, bin_id` | `bin_id` 從 0 依機率由低至高排列，邊界為 float。保存 `lower_bound`、`upper_bound`、`interval_closure`、箱內 `count`、`child_count`、`positive_count`、`mean_predicted_probability`、`observed_positive_rate`、`requested_bin_count`、`actual_bin_count`、`boundary_policy`。首箱為 `[]`，後續為 `(]`。空 scope 有 0 個有效箱。整箱加權可重建 ECE。 |
+| `probability_histogram.jsonl` | `model_id, bin_id` | 固定十個等寬箱，`bin_id=0..9`。 `lower_bound`、`upper_bound`、`interval_closure`、箱內 `count`、`requested_bin_count`、`actual_bin_count` 及 `boundary_policy`。前九箱為 `[)`，末箱為 `[]`，包含機率 1。零計數箱保留。 |
+| `entity_summaries.jsonl` | `model_id` | `scope=child` 或 `session`。 `child_id` 記錄所屬幼兒，`row_count` 為實際作答數，`session_count` 為實際場數。 `brier_sum`、`log_loss_sum` 為有限浮點加總，`correct_prediction_count` 為整數。此表可重組 additive loss 的分子與分母，留在受控的評估目錄。 |
+
+Reliability 表的 `child_count` 與 `positive_count` 為箱內分母。其 `row_count` 及 `session_count`／`negative_count` 來自整個 scope。所有 JSONL 採主鍵升冪及 canonical JSON。 `manifest.json` 保存 schema、逐表主鍵、列數、canonical 語意指紋，以及每個輸出檔的 raw SHA-256。 `evaluation_config.json` 保存實際解析後的模型集合與政策。 `evaluation_report.json` 保存 scope 或六模型覆蓋狀態、來源及正式評估資格、未請求配對、undefined 計數及 XGBoost 各折 seed、內切 diagnostic、fallback 與選輪。 `status=completed` 表示此次 sequential request 完成。

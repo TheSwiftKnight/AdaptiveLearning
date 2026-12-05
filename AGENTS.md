@@ -1,11 +1,11 @@
 # AGENTS.md
 
 給所有在這個 repo 工作的 AI coding agent（Claude Code、Codex、Cursor…）和人類開發者共同遵守的規則。
-專案要做什麼、需求有哪些，以 [SPEC.md](SPEC.md) 為準。**開始寫功能前先讀 SPEC.md。**
+專案要做什麼、需求有哪些，以 [SPEC.md](SPEC.md) 為準。**開始寫功能前先讀 SPEC.md 的相關需求章節。** ML 已核准方法與待決事項見 [RESEARCH_DECISIONS.md](docs/ml/RESEARCH_DECISIONS.md)；文件衝突不得自行裁決。`AGENTS_LEGACY.md` 為歷史參考文件，不具現行指令效力。
 
 ## 專案摘要
-幼兒在平板上玩的 3／9 宮格圖形選擇語音遊戲（第 0–6 關，每個 session 10 題），加上 IRT 能力估計和適性選題。
-- `web/`：前端（Vite + TypeScript），分**測試版**和**正式版**，部署到 Firebase Hosting
+幼兒在平板上玩的 九宮格圖形選擇語音遊戲（第 0 關單格練習、第 1–5 關正式題，每個 session 10 題），加上 IRT 能力估計和適性選題。
+- `web/`：前端（Vite + TypeScript），分**測試版**和**正式版**，部署到 Firebase Hosting 或 Vercel
 - `content/`：題庫和正解（`question_bank.json`）、語音檔。題庫是題目的**唯一來源**，跟著前端一起部署
 - `ml/`：Python，負責離線分析、IRT 校準、預測模型與評估
 - Firebase：**Hosting + Realtime Database**，只用免費的 Spark 方案。**不用 Authentication、Firestore、Storage、Cloud Functions**
@@ -27,7 +27,7 @@ AdaptiveLearning/
 │   ├── src/
 │   │   ├── setup/           # 施測者設定畫面（child_id、月齡、Round、條件）
 │   │   ├── tutorial/        # 操作教學 + 第零關
-│   │   ├── game/            # 3/9 宮格、SVG 圖形、語音播放、反應時間計算
+│   │   ├── game/            # 九宮格、SVG 圖形、語音播放、反應時間計算
 │   │   ├── session/         # 暫存作答、作廢（長按）、完成後上傳、失敗重送
 │   │   ├── adaptive/        # θ 更新（EAP）＋ 選題，純函式、不碰 Firebase
 │   │   ├── firebase/        # 初始化、RTDB 寫入封裝（測試版要停用）
@@ -43,10 +43,11 @@ AdaptiveLearning/
 │   │   ├── cat/             # EAP、選題、模擬 CAT（Python 參考實作）
 │   │   └── evaluation/      # brier / logloss / auc / ECE / calibration plot
 │   ├── notebooks/           # 探索用，正式邏輯要搬到 src/
-│   ├── scripts/             # export_rtdb.py、train.py、evaluate.py
+│   ├── scripts/             # 統一 PowerShell 驗收腳本與共用工具
 │   └── tests/
 ├── data/                    # 不進 git（除了 synthetic/）
 │   ├── raw/                 # RTDB 匯出的 JSON
+│   ├── report/              # 本機驗收報告，不進 git
 │   ├── processed/
 │   └── synthetic/           # 模擬資料，可以進 git
 ├── models/                  # 凍結的題目參數，例如 item_params_v1.json（前端會讀）
@@ -74,10 +75,10 @@ AdaptiveLearning/
   - 用 `.validate` 檢查必要欄位和型別。
   - 絕對不要寫成 `".read": true` 或 `".write": true`。
 - 分 `dev`（`shape-hunt-dev`）和 `prod`（`shape-hunt-prod`）兩個 Firebase 專案（`.firebaserc` 設別名），兩個都在免費 Spark 方案內。
-  - 開發時 `npm run dev` 連 dev 資料庫（讀 `web/.env.local`）。
+  - 開發時 `npm run dev` 使用本機 RTDB Emulator；環境設定依根 README。
   - `npm run build` 自動連 prod 資料庫（讀 `web/.env.production`）。
-  - 本機也可選擇用 Emulator（`firebase emulators:start --only database`，並設 `VITE_USE_EMULATOR=true`），完全不需要 dev 專案。
-- 部署前先確認目標專案：`firebase use` 看目前是哪個專案，再執行 `firebase deploy`。
+  - 本機 Emulator 使用 `firebase emulators:start --project demo-shape-hunt --only database`，不需要連線至實際 dev 資料庫。
+- 部署前先確認目標專案：`firebase use` 看目前是哪個專案，取得部署授權後才執行 `firebase deploy`。
 - 不要加入需要 Blaze 付費方案的服務，例如 Cloud Functions 或新建的 Storage bucket。
 
 ## 前端規則
@@ -88,8 +89,8 @@ AdaptiveLearning/
 
 ## 資料與隱私
 - 資料庫只存匿名 `child_id` 和月齡，**不存姓名、生日、照片、錄音**。
-- `data/raw/`、`data/processed/` 不進 git。範例資料只能用 `data/synthetic/`。
-- 題目和正解只改 `content/question_bank.json`。改完要跑 `npm run validate:bank` 檢查。
+- `data/raw/`、`data/processed/`、`data/report/` 不進 git。範例資料只能用 `data/synthetic/`。
+- 題目和正解只改 `content/question_bank.json`。改完要跑 `npm run validate:bank` 檢查；正式部署前另跑 `npm run validate:audio`。
 - Round 2 開始後，題庫和 `models/` 裡的參數凍結，不能修改。
 
 ## ML 規範
@@ -99,13 +100,16 @@ AdaptiveLearning/
 - IRT 要用固定猜測參數 `c = 1/n_options`（見 SPEC §6）。
 - `web/src/adaptive/`（TS）和 `ml/src/adaptive_ml/cat/`（Python）必須算出相同結果，要有 parity test（同一組輸入，θ 和 SE 的誤差 < 1e-6）。
 - 固定 random seed，評估結果要附不確定性（CI 或 fold 標準差）。
+- 六模型共用 outer folds；fit、補值、調參及校準只使用該折訓練資料，inner 分割亦以幼兒分組。同場歷史不得混場。
+- 固定版本及 artifact 綁定；fixture/synthetic 僅供工程驗證，正式研究資格門檻不得放寬。
+- 只載入可信本機模型；新產物不覆寫既有目錄，清理限本次授權範圍，失敗保留診斷，真實資料不自動清理。
 
 ## 常用指令
 ```bash
 # 前端
 cd web
 npm ci
-npm run dev            # 正式版（連 shape-hunt-dev，讀 .env.local）
+npm run dev            # 正式版（本機 Emulator）
 npm run dev:test       # 測試版（不寫 DB）
 npm run validate:bank
 npm run test
@@ -118,21 +122,26 @@ firebase deploy --only database          # 部署 Security Rules 到 dev
 firebase use prod
 firebase deploy --only hosting,database  # 部署前端 + Security Rules 到 prod
 
-# （選用）本機 Emulator，不需要 dev 專案
-firebase emulators:start --only database
-# 並在 web/.env.local 設 VITE_USE_EMULATOR=true
-
-# ML
-cd ml && pip install -e ".[dev]"
-python scripts/export_rtdb.py --out ../data/raw/
-pytest
-python scripts/evaluate.py --model irt_guess
+# 本機 Emulator，不需要 dev 專案
+firebase emulators:start --project demo-shape-hunt --only database
 ```
+
+ML 安裝、CLI 與驗收指令見 [ml/README.md](ml/README.md)，不在此重複維護。
 
 ## Agent 行為準則
 - 一次只改跟任務有關的檔案，不要順手重構無關的程式碼。
 - 新增需求或改變設計時，先更新 SPEC.md 再寫程式。
 - 不確定幼教相關的決定（題目、施測流程、metric 定義）時，標記 `[TBD]` 並詢問，不要自己假設。
+- 開始前核對 branch、working tree 與任務範圍；未經授權不 commit、push、merge、reset 或清除既有產物。
+- 開發期間跑相關測試；checkpoint 結束安排完整回歸與必要整合驗收。不得為節省額度放寬驗收門檻，或將未執行測試標為通過。回報變更、實測結果及 blockers 即可。
+
+## ML 文件導讀（按需讀取）
+
+- ML 任務先讀 [現行進度](docs/ml/DEVELOPMENT_PROGRESS.md)，再讀 [實作計畫](docs/ml/IMPLEMENTATION_PLAN.md) 的當前 Task。
+- 依任務查閱 [資料契約](docs/ml/DATA_SCHEMA.md)、[驗證政策](docs/ml/VALIDATION_POLICY.md)、[研究決策](docs/ml/RESEARCH_DECISIONS.md)、[版本管理](docs/ml/VERSION_MANAGEMENT.md) 或 [稽核風險](docs/ml/AUDIT_REPORT.md) 的相關章節。
+- 先搜尋標題、符號或相關測例，再讀必要範圍。不要預設完整讀取所有文件、歷史 archive、所有 logs 或整個 repo；需要歷史證據時才查指定段落。跨領域或需求不明時擴大閱讀範圍。
+- 現行進度只保留最新狀態、基準、blockers、下一步；歷史細節按 milestone 封存。避免將完整 logs、fingerprints 或驗收紀錄重複貼入多份文件。
+- `docs/ml/archive/` 為 Git ignored 的選用本機歷史紀錄；其他組員可能沒有此目錄。現行開發、測試與驗收不得依賴其存在；需要歷史證據時優先查 Git history，或在本機快照存在時查指定段落。
 
 ## ML README Maintenance Rules
 
@@ -141,7 +150,7 @@ python scripts/evaluate.py --model irt_guess
 - Development Status 只保留任務與 Checkpoint 表。直接替換現有 Status，限用 Completed、In Progress、Pending。
 - 新增程式檔案時，只在 File Structure 的既有目錄樹補上對應項目及一句用途。
 - Usage & Acceptance 說明目的、前提、PowerShell 指令與預期結果。以最新 Regression Baseline 取代舊值；模型數量變動時，直接替換 Expected Counts。
-- T6 後續 Checkpoint 沿用 3.7，只更新可用模型、訓練指令、預期數量、模型專屬核對及仍適用的未實作模型防護測試。共用訓練驗收流程只保留一份。
+- 共用訓練與評估驗收流程只保留一份；沿用現行 Unified Scripts 與既有操作小節，更新相關模型、指令、預期數量及仍適用的防護測試。
 - Version Information 只替換對應的 Version Value。歷史狀態、測試基準與驗收結果均不累加於 README。
-- 歷史驗收、Commit History、開發問題與解決過程記在 `docs/ml/DEVELOPMENT_PROGRESS.md`；研究設計與 Hyperparameters 記在 `docs/ml/RESEARCH_DECISIONS.md`；相容性分析記在 `docs/ml/AUDIT_REPORT.md`；詳細資料格式記在 `docs/ml/DATA_SCHEMA.md`。
+- 最新驗收摘要與交接記在 `docs/ml/DEVELOPMENT_PROGRESS.md`；詳細歷史驗收、Commit History、開發問題與解決過程移至 `docs/ml/archive/`；研究設計與 Hyperparameters 記在 `docs/ml/RESEARCH_DECISIONS.md`；相容性分析記在 `docs/ml/AUDIT_REPORT.md`；詳細資料格式記在 `docs/ml/DATA_SCHEMA.md`。
 - 不得將 Implementation Report 附加至 README，也不得在 README 寫入給 Codex 的開發或維護指示。

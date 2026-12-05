@@ -15,6 +15,7 @@ data/raw/
 data/processed/
 !data/synthetic/
 /data/synthetic/generated/
+/data/report/
 
 # Node
 node_modules/
@@ -46,3 +47,6 @@ database-debug.log*
 /.ml-test-*/
 /.pytest-*/
 /.pytest_cache/
+
+# Legacy ML Development Docs
+/docs/ml/archive

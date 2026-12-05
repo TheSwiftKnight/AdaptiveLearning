@@ -4,7 +4,9 @@
 
 題庫與出題表由 `prototype-0.4.2` 同步至 `prototype-0.5.0`，前端模擬模型由 `mock-v3-difficulty-redesign` 更新至 `mock-v4-nine-grid-bridge`。Mock 的五個難度值沿用前版，新版正式題一律為九格。v0.4.2 快照保存在 ML 測試 fixture，來源、用途與指紋見該目錄的 README。
 
-新版本須用對應 metadata 重新生成合成資料或清理相符的實收資料，再重建特徵及分折、重新訓練並校準難度。相同 seed 可能在兩版產生相同 session ID，資料目錄及 artifact manifest 仍須依題庫和出題表綁定。新 metadata 使用既有型別、欄位和產物形狀，故沿用 `m1-v2`、`m2-v1`、`t6-config-v4`、`t6-artifacts-v1`、`t6-per-level-mean-v1` 及 `t6-per-level-irt-v1`。
+新版本須用對應 metadata 重新生成合成資料或清理相符的實收資料，再重建特徵及分折、重新訓練並校準難度。相同 seed 可能在兩版產生相同 session ID，資料目錄及 artifact manifest 仍須依題庫和出題表綁定。新 metadata 使用既有型別、欄位和產物形狀，故當時沿用 `m1-v2`、`m2-v1`、`t6-config-v4`、`t6-artifacts-v1`、`t6-per-level-mean-v1` 及 `t6-per-level-irt-v1`。
+
+後續 A1 已將現行訓練設定升為 `t6-config-v5`；v4 僅歷史工程重現，見 T6 節。
 
 ## T4 特徵版本與指紋
 
@@ -48,6 +50,14 @@ Checkpoint B 的 `t6-config-v2` 引入三種基準模型的固定參數與單一
 M3.1 的 current default 為 `t6-config-v5`（ftol 1e-13），歷史工程重現使用 `t6-config-v4`（1e-12）。研究訓練只接受 v5，並沿用完整研究資格門檻。重載比對原始版本固定 profile、設定指紋及 fold 診斷。版本與 ftol 均參與設定、模型及 run identity；七項輸入指紋只依資料與切分計算。參數已含完整 profile，既有資料、特徵與產物 schema 足以表達兩版。
 
 IRT 實作版號為 `t6-irt-v1`，參數 schema 為 `t6-per-level-irt-v1`。重載核對 NumPy 和 SciPy 版本、五個難度、固定 profile、設定指紋和同折 manifest 內的難度診斷。SciPy 為直接依賴 `>=1.15.3,<2`，本次沿用 1.15.3。
+
+## T7 評估設定及產物版本
+
+T7 的 `t7-config-v1` 固定 engineering protocol 與 sequential 指標政策，Full／Smoke profile 共用計算規則。解析後的設定納入實際模型集合、purpose、profile 與 mode。相同模型集合的輸入順序及預設選擇等同於明示全部已訓練模型。
+
+`t7-artifacts-v1` 以 canonical JSON 對各表排序後的完整列計算語意指紋，再將表指紋納入 `t7-sequential-v1` run identity。身分另外綁定 bank、plans、T4 schema／dataset、T5 split、T6 resolved config／run／fold／OOF 身分、T7 resolved config 及 Python、NumPy、SciPy、scikit-learn 版本。原檔 SHA-256 另存於 manifest。輸出路徑、執行時間、絕對路徑與 report raw hash 均排除於語意身分。
+
+接受符合各自 T6 版本契約的 v4 及 v5 工程產物。已發布的 T6 檔案保留原始 bytes，T4／T5 輸入核對 T6 訓練時保存的 SHA-256。歷史 v0.4.2 與現行 v0.5.0 各自綁定原 metadata、特徵與切分。
 
 ## 更新時要改哪些地方
 

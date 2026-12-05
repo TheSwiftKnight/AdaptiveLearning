@@ -1,0 +1,108 @@
+"""Write canonical evaluation tables and record their input and output identities."""
+
+from collections import Counter
+from importlib.metadata import version
+from operator import itemgetter
+from platform import python_version
+
+from ..data.ingest import fingerprint
+from ..models.artifacts import raw_sha256, write_json, write_jsonl
+from ..models.registry import REGISTRY
+from .metrics import METRIC_DIRECTIONS
+
+
+ARTIFACT_VERSION = "t7-artifacts-v1"
+IMPLEMENTATION_VERSION = "t7-sequential-v1"
+SCOPE_KEY = ("scenario", "k", "scope", "scope_id")
+MODEL_KEY = (*SCOPE_KEY, "model_id")
+TABLE_KEYS = {
+    "sequential_metrics.jsonl": (*MODEL_KEY, "metric", "statistic"),
+    "paired_comparisons.jsonl": (*SCOPE_KEY, "left_model_id", "right_model_id", "metric"),
+    "calibration_bins.jsonl": (*MODEL_KEY, "bin_id"),
+    "probability_histogram.jsonl": (*MODEL_KEY, "bin_id"),
+    "entity_summaries.jsonl": MODEL_KEY,
+}
+
+
+def _write_tables(stage, tables):
+    metadata = {}
+    for name, rows in tables.items():
+        fields = TABLE_KEYS[name]
+        key = itemgetter(*fields)
+        ordered = sorted(({"schema_version": ARTIFACT_VERSION, **row} for row in rows), key=key)
+        if len({key(row) for row in ordered}) != len(ordered):
+            raise ValueError(f"Duplicate evaluation table key: {name}")
+        path = stage / name
+        write_jsonl(path, ordered)
+        metadata[name] = {"schema_version": ARTIFACT_VERSION, "primary_key": list(fields),
+                          "ordering": "ascending_primary_key", "row_count": len(ordered),
+                          "semantic_fingerprint": fingerprint(ordered)}
+    return metadata
+
+
+def _summary(inputs, xgboost):
+    run = inputs.training_report["run"]
+    provenance = inputs.split.report["input_provenance"]
+    responses = len(inputs.responses)
+    six_model_coverage = set(inputs.models) == REGISTRY.keys()
+    eligibility = ["research_protocol_pending_team_decisions"]
+    if not provenance["formal_research_eligible"]:
+        eligibility.append("source_not_formal_research_eligible")
+    if not six_model_coverage:
+        eligibility.append("evaluation_model_subset")
+    return {
+        "status": "completed", "requested_scope_complete": True, "six_model_coverage": six_model_coverage,
+        "training_comparison_complete": run["comparison_complete"], "training_test_only": run["test_only"],
+        "source_formal_research_eligible": provenance["formal_research_eligible"], "formal_evaluation_eligible": False,
+        "eligibility_reasons": eligibility, "training_budget": run["budget"], "training_purpose": run["purpose"],
+        "model_ids": list(inputs.models), "training_model_ids": run["completed_models"],
+        "outer_fold_count": run["actual_fold_count"],
+        "verified_fold_model_count": sum(map(len, inputs.manifest["model_training_identities"].values())),
+        "evaluated_oof_count": responses * len(inputs.models),
+        "verified_training_oof_count": responses * len(run["completed_models"]),
+        "oof_count_by_model": dict.fromkeys(inputs.models, responses),
+        "xgboost_shared_policy_verified": xgboost is not None and xgboost["shared_policy_verified"],
+    }
+
+
+def write_evaluation(stage, inputs, config, tables, unrequested, xgboost):
+    table_metadata = _write_tables(stage, tables)
+    provenance = dict(inputs.split.report["input_provenance"])
+    provenance.pop("input_artifact_sha256")
+    training_keys = ("schema_version", "configuration_fingerprint", "training_run_fingerprint",
+                     "model_training_identities", "oof_fingerprints")
+    identity = {
+        "schema_version": ARTIFACT_VERSION, "implementation_version": IMPLEMENTATION_VERSION,
+        "dataset": provenance, "split": inputs.split.report["fingerprints"],
+        "training": {key: inputs.manifest[key] for key in training_keys},
+        "evaluation_configuration": config.document(), "evaluation_configuration_fingerprint": config.fingerprint,
+        "dependency_versions": {
+            "python": python_version(), **{name: version(name) for name in ("numpy", "scipy", "scikit-learn")},
+        },
+        "table_semantic_fingerprints": {name: item["semantic_fingerprint"] for name, item in table_metadata.items()},
+    }
+    identity_fingerprint = fingerprint(identity)
+    support = inputs.split.report["dataset_summary"]
+    summary = {
+        **_summary(inputs, xgboost), "schema_version": ARTIFACT_VERSION,
+        "evaluation_profile": config.profile, "mode": config.mode,
+        "support": {key: support[key] for key in ("child_count", "session_count", "response_count",
+                                                  "correct_count", "incorrect_count")},
+        "evaluation_run_fingerprint": identity_fingerprint,
+    }
+    metrics = tables["sequential_metrics.jsonl"]
+    undefined = Counter(row["reason"] for row in metrics if row["reason"] is not None)
+    write_json(stage / "evaluation_config.json", config.document())
+    write_json(stage / "evaluation_report.json", {
+        **summary, "metric_definitions": {key: {"direction": direction, "ideal_value": ideal}
+                                          for key, (direction, ideal) in METRIC_DIRECTIONS.items()},
+        "unrequested_comparisons": unrequested, "undefined_metric_counts": dict(undefined),
+        "xgboost_comparison": xgboost,
+    })
+    paths = (*tables, "evaluation_config.json", "evaluation_report.json")
+    write_json(stage / "manifest.json", {
+        "schema_version": ARTIFACT_VERSION, "evaluation_run_fingerprint": identity_fingerprint,
+        "semantic_identity": identity, "tables": table_metadata,
+        "artifact_raw_sha256": {name: raw_sha256(stage / name) for name in paths},
+    })
+    return summary
