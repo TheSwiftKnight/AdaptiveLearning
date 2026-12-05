@@ -1,6 +1,6 @@
 {
-  "model_version": "mock-v3-difficulty-redesign",
-  "bank_version": "prototype-0.4.2",
+  "model_version": "mock-v4-nine-grid-bridge",
+  "bank_version": "prototype-0.5.0",
   "difficulty_by_level": {
     "1": -1.8,
     "2": -1.1,

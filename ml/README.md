@@ -21,6 +21,7 @@
 | B | Per-level Mean、Logistic Regression 和 Random Forest。 | Completed |
 | C | Static XGBoost 和 Optimized XGBoost。 | Completed |
 | D | Per-level IRT。 | Completed |
+| M3.1 | 九宮格題庫相容性與歷史回歸。工程驗收及本機人工驗收均為 PASS，merge commit 與整合至 `model-opt` 待辦。 | In Progress |
 
 ## 2. File Structure
 
@@ -59,6 +60,8 @@ ml/
 │       └── xgboost_models.py          # 執行兩版 XGBoost 的分組選輪、完整重訓與重載
 └── tests/
     ├── conftest.py                   # 提供共用題庫、出題計畫與作答測試資料
+    ├── fixtures/metadata/prototype-0.4.2/ # 歷史題庫、出題計畫與來源紀錄
+    ├── test_bank_compatibility.py    # 核對新版工程資料及兩版的隔離行為
     ├── test_cli.py                   # 測試生成、匯入及驗證指令如何傳遞和檢查資料
     ├── test_current_metadata.py      # 測試預設題庫與出題計畫的定位、版本及題型檢查
     ├── test_feature_dataset.py       # 測試特徵資料集建立、場次資格和輸入版本檢查
@@ -128,10 +131,10 @@ python -c "import numpy, scipy, sklearn, joblib, xgboost; print(numpy.__version_
 
 ### 3.3 Synthetic Data Pipeline
 
-使用已安裝的 CLI 和預設題庫，以 seed 42 生成 140 位幼兒的作答，再依序匯入、驗證、建立特徵及分折。合成資料僅供工程驗收。
+使用已安裝的 CLI 和 `prototype-0.5.0` 預設題庫，以 seed 42 生成 140 位幼兒的作答，再依序匯入、驗證、建立特徵及分折。合成資料僅供工程驗收。
 
 ```powershell
-$run = "data/processed/synthetic/run-" + [guid]::NewGuid().ToString("N")
+$run = Join-Path $env:TEMP ("m31-manual-" + [guid]::NewGuid().ToString("N"))
 adaptive-ml generate --children 140 --seed 42 --out "$run/generated"
 if ($LASTEXITCODE -ne 0) { throw "generate failed" }
 adaptive-ml ingest --source-kind synthetic `
@@ -180,7 +183,7 @@ python -m pytest ml -q -p no:cacheprovider --basetemp "$testDir/all"
 if ($LASTEXITCODE -ne 0) { throw "ML regression failed" }
 ```
 
-預期摘要為 `465 passed`，結束代碼為 0。驗收後，在同一個 PowerShell 工作階段清除本次測試目錄。
+預期摘要為 `480 passed`，結束代碼為 0。驗收後，在同一個 PowerShell 工作階段清除本次測試目錄。
 
 ```powershell
 $cleanup = Get-Item -LiteralPath $testDir -ErrorAction Stop
@@ -194,7 +197,7 @@ if ($cleanup.Parent.FullName -eq (Get-Item ([IO.Path]::GetTempPath())).FullName.
 
 ### 3.6 T1–T5 Manual Acceptance
 
-先完成 3.3，在同一個 PowerShell 工作階段沿用該次的 `$run`。下列固定數值與 Fingerprint 只適用於 `prototype-0.4.2`、140 位合成幼兒、seed 42 的驗收批次。
+先完成 3.3，在同一個 PowerShell 工作階段沿用該次的 `$run`。下列固定數值與 Fingerprint 只適用於 `prototype-0.5.0`、140 位合成幼兒、seed 42 的驗收批次。
 
 #### Generate & Ingest
 
@@ -207,7 +210,7 @@ $ingestion = Get-Content "$run/raw/ingestion_summary.json" -Raw | ConvertFrom-Js
 $ingestion | Format-List sessions_read, responses_read, responses_skipped, input_failed
 ```
 
-**預期結果**　題庫 prototype-0.4.2、seed 42、140 位幼兒。讀入 140 場、1,400 筆作答，responses_skipped 為 0，input_failed 為 False。
+**預期結果**　題庫 prototype-0.5.0、seed 42、140 位幼兒。讀入 140 場、1,400 筆作答，responses_skipped 為 0，input_failed 為 False。
 
 #### Validate
 
@@ -222,7 +225,7 @@ $quality.responses | Format-List valid, correct, incorrect
 $quality.formal_round1_eligible_sessions
 ```
 
-**預期結果**　有效幼兒 140 位、場次 140 場、作答 1,400 筆（791 對、609 錯）。拒絕、待確認、正式研究合格場次皆為 0。
+**預期結果**　有效幼兒 140 位、場次 140 場、作答 1,400 筆（787 對、613 錯）。拒絕、待確認、正式研究合格場次皆為 0。
 
 #### Features
 
@@ -249,7 +252,7 @@ $firstQuestionNullCounts = foreach ($field in $schema.nullable_fields) {
 $firstQuestionNullCounts | Format-Table -AutoSize
 ```
 
-**預期結果**　共 1,400 列，Static 10 欄、Optimized 15 欄，含 5 個歷史特徵。history_count 0–9 各有 140 筆。140 筆首題的 history_count 皆為 0，四個歷史彙總欄位各有 140 筆 null，全部出現在首題。
+**預期結果**　共 1,400 列，Static 10 欄、Optimized 15 欄，含 5 個歷史特徵。`n_options` 固定為 9，`type_hybrid` 固定為 0。history_count 0–9 各有 140 筆。140 筆首題的 history_count 皆為 0，四個歷史彙總欄位各有 140 筆 null，全部出現在首題。
 
 #### Split
 
@@ -279,8 +282,8 @@ $splitReport.integrity_checks | Format-List
 
 | 驗收項目 | 預期 Fingerprint |
 |---|---|
-| Feature Dataset | `67949c3f5917fe7a0f2bea25f3bbad23280c04b5ac97ec8b65d88b676a442616` |
-| Split | `3a6942dece4d2e880e37ecacc294a1747781bf23bab9d8f193f324023349bb14` |
+| Feature Dataset | `f04b8e3562fb5bb457f239c47d97dd06af5fb5921e609a5251a81cf284528bbc` |
+| Split | `499bc82c052460cd578286c3c3b0c6bc3e4f897b5dfd62c5a63a3c52e33be567` |
 
 #### Optional Reproducibility Check
 
@@ -306,7 +309,7 @@ Compare-Object $originalFolds.fingerprints.PSObject.Properties $repeatedFolds.fi
 沿用 3.3 的 `$run`，或指定既有合成批次。讀取特徵與分折並驗證指紋。
 
 ```powershell
-if (-not $run) { $run = "data/processed/synthetic/manual_test_v042_140" }
+if (-not $run) { throw "Set $run to the verified output from section 3.3" }
 python -c "import sys; from adaptive_ml.data.split import load_splits; r = load_splits(sys.argv[1], sys.argv[2]).report['dataset_summary']; print(r['child_count'], r['response_count'])" "$run/features" "$run/folds"
 ```
 
@@ -314,7 +317,7 @@ python -c "import sys; from adaptive_ml.data.split import load_splits; r = load_
 
 #### Model Training
 
-使用已核對的輸入和 full-budget 設定，預設訓練六個模型並寫入新目錄。快速確認流程時，可改用 `ml/configs/training_smoke.json` 並另外指定新輸出目錄。兩種 IRT 預算均要求每折訓練資料涵蓋五關。
+使用已核對的輸入和 full-budget 設定，預設訓練六個模型並寫入新目錄。快速確認流程時，可改用 `ml/configs/training_smoke.json` 並另外指定新輸出目錄。兩種預算共用 IRT `optimizer_ftol=1e-13`，均要求每折訓練資料涵蓋五關。
 
 ```powershell
 $models = @("per_level_mean", "logistic_regression", "random_forest", "xgboost_static", "xgboost_optimized", "per_level_irt")
@@ -328,7 +331,7 @@ adaptive-ml train @t6Inputs --purpose engineering --out "$out"
 if ($LASTEXITCODE -ne 0) { throw "Model training failed" }
 ```
 
-成功時結束代碼為 0，模型和訓練報告位於 `$out`。
+成功時結束代碼為 0，模型和訓練報告位於 `$out`。v0.5.0、seed 42 的 full／smoke 六模型工程驗收均通過。逐折診斷見 [Development Progress](../docs/ml/DEVELOPMENT_PROGRESS.md)。
 
 #### Output Verification
 
@@ -381,6 +384,10 @@ foreach ($model in @("xgboost_static", "xgboost_optimized")) {
             final_training_response_count, fallback_used, fallback_reason
     }
 }
+$cfg = Get-Content "$out/training_config.json" -Raw | ConvertFrom-Json
+$cfg.schema_version
+$cfg.model_settings.per_level_irt.optimizer_ftol
+$report.folds.per_level_irt[3].training_diagnostics | Format-List final_objective, gradient_infinity_norm
 $report.folds.per_level_irt | ForEach-Object {
     $_ | Format-List fold_id, reload_max_abs_probability_difference, theta_reload_max_abs_difference, se_reload_max_abs_difference
     $_.training_diagnostics | Format-List estimated_b, optimizer_success, gradient_infinity_norm, b_local_sd, `
@@ -427,10 +434,10 @@ if ($LASTEXITCODE -ne 2 -or (Test-Path -LiteralPath $blocked)) { throw "Research
 
 | Item | Value |
 |---|---|
-| Question Bank Version | `prototype-0.4.2` |
+| Question Bank Version | `prototype-0.5.0` |
 | Validation Policy | `m1-v2` |
 | Feature Schema | `m2-v1` |
-| Training Config Version | `t6-config-v4` |
+| Training Config Version | `t6-config-v5` |
 | Training Artifact Version | `t6-artifacts-v1` |
 | Per-level Mean Parameter Schema | `t6-per-level-mean-v1` |
 | Python Requirement | >=3.11 |

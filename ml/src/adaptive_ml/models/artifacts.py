@@ -101,6 +101,11 @@ def load_fold_model(run_dir, model_id, fold_id, *, expected_dataset, expected_sp
     for key, expected in (("feature_dataset_fingerprint", expected_dataset), ("split_fingerprint", expected_split)):
         if fold.get(key) != expected or run.get(key) != expected:
             raise ValueError(f"Training artifact {key} mismatch")
+    config_bytes = artifact_path(run_dir, "training_config.json").read_bytes()
+    if (run.get("artifact_raw_sha256", {}).get("training_config.json") != sha256(config_bytes).hexdigest()
+            or canonical(_read_object(config_bytes)) != canonical(fold["configuration"])
+            or fingerprint(fold["configuration"]) != run.get("configuration_fingerprint")):
+        raise ValueError("Fold configuration fingerprint mismatch")
     if fold.get("serialization_format") != spec.codec.format:
         raise ValueError("Unknown or incompatible serialization format")
     artifact = artifact_path(run_dir, fold["artifact_path"])
@@ -125,6 +130,13 @@ def load_fold_model(run_dir, model_id, fold_id, *, expected_dataset, expected_sp
     model = spec.codec.load(artifact)
     if spec.codec.validate_loaded is not None:
         spec.codec.validate_loaded(model, fold)
+    identities = run.get("model_training_identities", {}).get(model_id, [])
+    if fold_id >= len(identities) or identities[fold_id] != fold["model_training_identity"]:
+        raise ValueError("Run and fold model training identity mismatch")
+    semantic_fields = {key: value for key, value in run.items()
+                       if key not in ("artifact_raw_sha256", "training_run_fingerprint")}
+    if fingerprint(semantic_fields) != run.get("training_run_fingerprint"):
+        raise ValueError("Training run fingerprint mismatch")
     return model
 
 

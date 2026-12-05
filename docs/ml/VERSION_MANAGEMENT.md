@@ -1,5 +1,11 @@
 # 題庫與出題表的版本管理
 
+## M3.1 題庫與模擬模型版本
+
+題庫與出題表由 `prototype-0.4.2` 同步至 `prototype-0.5.0`，前端模擬模型由 `mock-v3-difficulty-redesign` 更新至 `mock-v4-nine-grid-bridge`。Mock 的五個難度值沿用前版，新版正式題一律為九格。v0.4.2 快照保存在 ML 測試 fixture，來源、用途與指紋見該目錄的 README。
+
+新版本須用對應 metadata 重新生成合成資料或清理相符的實收資料，再重建特徵及分折、重新訓練並校準難度。相同 seed 可能在兩版產生相同 session ID，資料目錄及 artifact manifest 仍須依題庫和出題表綁定。新 metadata 使用既有型別、欄位和產物形狀，故沿用 `m1-v2`、`m2-v1`、`t6-config-v4`、`t6-artifacts-v1`、`t6-per-level-mean-v1` 及 `t6-per-level-irt-v1`。
+
 ## T4 特徵版本與指紋
 
 `m2-v1` 對應固定欄位定義、順序與歷史語意。更動已發布欄位的型別、順序、計算或維度時升 schema 版本，保留既有模型需要的順序與相容性。CLI 的特徵產物保存來源、驗證政策、題庫及出題表的 canonical 指紋。正式 `real` 只接受 `current` 模式與當前政策，並要求題庫及出題表同版同指紋。覆寫 metadata 可供 fixture 或 synthetic 使用，報告保留其原版本與來源。
@@ -24,7 +30,7 @@ T3 report 保存 `bank_fingerprints` 與 `plan_fingerprints`，以版本為鍵�
 
 ## T6 設定與訓練產物版本
 
-Checkpoint B 的 `t6-config-v2` 引入三種基準模型的固定參數與單一 `reload_atol`。Checkpoint C 的 `t6-config-v3` 加入兩版 XGBoost 的固定分組驗證、輪數與 estimator 設定，並將 `reload_atol` 改為模型 ID 對照及 default。Checkpoint D 升為 `t6-config-v4`，因為兩份設定都需具備固定 IRT profile。啟動新訓練時，v1–v3 會提示使用 repo 的 v4 full 或 smoke 設定，可再指定模型子集。Research 要求 master seed 42。未知欄位及 feature set override 遭拒，欄序和輸入由 registry 與 T4 決定。既有 `t6-artifacts-v1` 產物的設定仍參與原本的 identity 計算。
+Checkpoint B 的 `t6-config-v2` 引入三種基準模型的固定參數與單一 `reload_atol`。Checkpoint C 的 `t6-config-v3` 加入兩版 XGBoost 的固定分組驗證、輪數與 estimator 設定，並將 `reload_atol` 改為模型 ID 對照及 default。Checkpoint D 升為 `t6-config-v4`，因為兩份設定都需具備固定 IRT profile。啟動新訓練時，v1–v3 會提示使用 repo 的 current full 或 smoke 設定，可再指定模型子集。Research 要求 master seed 42。未知欄位及 feature set override 遭拒，欄序和輸入由 registry 與 T4 決定。既有 `t6-artifacts-v1` 產物的設定仍參與原本的 identity 計算。
 
 | 指紋 | 內容 |
 |---|---|
@@ -38,6 +44,8 @@ Checkpoint B 的 `t6-config-v2` 引入三種基準模型的固定參數與單一
 語意指紋沿用 UTF-8 canonical JSON，排序 object keys，使用固定分隔符號，拒絕 NaN。時間、絕對目錄、暫存路徑和模型執行順序不影響語意指紋。原檔 SHA-256 用於完整性檢查。Mean、LR、RF、IRT 的重載容差為 `atol=1e-12, rtol=0`，兩版 XGBoost 為 `atol=1e-7, rtol=0`。IRT 的 OOF 指紋包含答前能力診斷。模型 identity 綁定完整配置，因此相同 IRT 校準放在不同的模型集合中仍會有不同 identity。跨平台的模型位元檔可不同。
 
 `t6-artifacts-v1` 的重載要求可信的 dataset 與 split 指紋、registry 對應格式、run 目錄內的合法相對路徑，以及相同的必要套件版本。LR／RF 另核對 pipeline 步驟、型別及 fitted 欄數。XGBoost 的 `t6-xgboost-v1` 實作依賴 `xgboost==3.2.0`，原生 JSON 另核對模型及折 ID、欄序、欄數、二元 logistic objective 及最終輪數。只從可信本機訓練產物載入模型。SHA-256 用於確認檔案內容與記錄相符。
+
+M3.1 的 current default 為 `t6-config-v5`（ftol 1e-13），歷史工程重現使用 `t6-config-v4`（1e-12）。研究訓練只接受 v5，並沿用完整研究資格門檻。重載比對原始版本固定 profile、設定指紋及 fold 診斷。版本與 ftol 均參與設定、模型及 run identity；七項輸入指紋只依資料與切分計算。參數已含完整 profile，既有資料、特徵與產物 schema 足以表達兩版。
 
 IRT 實作版號為 `t6-irt-v1`，參數 schema 為 `t6-per-level-irt-v1`。重載核對 NumPy 和 SciPy 版本、五個難度、固定 profile、設定指紋和同折 manifest 內的難度診斷。SciPy 為直接依賴 `>=1.15.3,<2`，本次沿用 1.15.3。
 
