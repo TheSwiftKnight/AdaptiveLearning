@@ -1,6 +1,6 @@
 # Phase 2 研究決策紀錄
 
-2026-12-02（Asia/Taipei）。本頁記錄團隊提供的最新研究方向。研究決策與 SPEC Draft v0.4 不一致時，本次 ML 規劃依下表執行。欄位證據見 [DATA_SCHEMA.md](DATA_SCHEMA.md)，實作與驗收見 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)。
+2026-12-02（Asia/Taipei）。本頁記錄團隊提供的最新研究方向。本頁保留已核准的 ML 研究決策；與 SPEC 的歷史差異見下方分工表。新衝突須由團隊確認。欄位證據見 [DATA_SCHEMA.md](DATA_SCHEMA.md)，實作與驗收見 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)。
 
 ## 已確認的研究設計
 

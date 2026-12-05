@@ -1,19 +1,8 @@
 # 施測資料契約與離線分析欄位
 
-| 稽核項目 | 快照 |
-|---|---|
-| Audit Date | 2026-12-02（Asia/Taipei） |
-| Git Branch / Commit | `model-opt` / `8661ce295e36437765b28b3040d1a2065eeed6a6` |
-| Working Tree Status | 開始稽核時 clean，文件描述產出前的 HEAD。後續 session 先比對 HEAD、工作樹及引用檔案。 |
-| SPEC Version | Draft v0.4（2026-11-23） |
-| Question Bank Version | M3.1 工程驗收的 bank 與 plans 均為 `prototype-0.5.0`。歷史 M2.1／M3 回歸使用 `prototype-0.4.2` 快照。 |
-| Model Version | 稽核快照為 `mock-v2-five-stages`，M3.1 工程版為 `mock-v4-nine-grid-bridge`。離線訓練產物及參數版號見 T6。 |
-| Actual Data Availability | 使用者回報 Round 1 已開始收案。本機資料目錄僅有 synthetic fixture，未發現授權的真實 JSON export。 |
-| Unverified Components | 實際部署版本與 Rules、真實樣本數與資料品質、Round 2 正式資料、實機與 Emulator 整合、完整 baseline 重訓均為 UNVERIFIED。 |
+> `archive/` 不納入 Git；本文提及的本機快照僅供歷史追溯，其他組員不必取得。需要歷史版本時可查 Git history。現行開發與驗收不依賴 archive。
 
-**證據標記**　SOURCE 代表此 commit 的程式路徑，SPEC 代表研究要求，VERIFIED 代表本次實際檢查，INFERENCE 代表推論，UNKNOWN 代表缺乏證據。功能表中的 UNVERIFIED 表示尚無法驗證。行號以此 commit 為準。
-
-**Inspected Files**　`web/src/types/index.ts`、`web/src/main.ts`、`web/src/{setup/{view,plans},game/audio,adaptive/irt,session/{local,tester-log},firebase/index}.ts`、`web/src/setup/question-plans.json`、`web/scripts/{validate-bank,generate-plans}.ts`、`content/question_bank.json`、`models/item_params_mock_v1.json`、兩份 database.rules.json 與 Firebase 設定、SPEC §4–7、data/synthetic/completed_session.json、web/tests/、docs/google-sheets/、models/baseline/baseline.py 與 outputs/。研究目的、模型狀態及測試紀錄另見 [AUDIT_REPORT.md](AUDIT_REPORT.md)。
+當前 ML 產物以 T4–T7 各節為準。§1–19 的前端／RTDB 來源證據主要來自 2026-12-02 audit (`8661ce295e36437765b28b3040d1a2065eeed6a6`)，及後續相容性補驗；SOURCE 行號、VERIFIED/UNKNOWN 均按原稽核時點解讀，不是本次重新驗證。當前題庫 `prototype-0.5.0`，正式題皆 9 選項；歷史版本分開。原快照與範例見 歷史資料契約（選用本機參考：`archive/2026-12-05/snapshot/docs/ml/DATA_SCHEMA.md`）。精確驗證規則見 [Validation Policy](VALIDATION_POLICY.md)，研究資格另見 [Research Decisions](RESEARCH_DECISIONS.md)。
 
 ## 1. Firebase RTDB Structure
 
@@ -176,76 +165,7 @@ SOURCE：`web/src/session/local.ts:73`、`web/src/session/tester-log.ts:5 Tester
 
 ## 14. Synthetic JSON Examples
 
-下例為**完全虛構**的已上傳 R1 root snapshot，匿名鍵與時間專為示例建立。十題依目前第一份 plan，刻意每題選索引 0，保留題庫決定的正誤。R1 兩個 null 欄以匯出時缺鍵呈現。
-
-```json
-{
-  "children": {"DEMOAA": {"created_at": 1800000097000}},
-  "sessions": {
-    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
-      "child_id": "DEMOAA", "age_month": 48, "round": 1, "condition": "R1",
-      "started_at": 1800000000000, "ended_at": 1800000096000, "uploaded_at": 1800000097100,
-      "bank_version": "prototype-0.3.3", "app_version": "0.1.0", "device": "Synthetic Tablet",
-      "responses": {
-        "1": {"seq_num":1,"question_id":"level1_01","question_difficulty":1,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":true,"response_time":1.25,"audio_replays":0,"presented_at":1800000000002},
-        "2": {"seq_num":2,"question_id":"level1_02","question_difficulty":1,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000010002},
-        "3": {"seq_num":3,"question_id":"level1_03","question_difficulty":1,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000020002},
-        "4": {"seq_num":4,"question_id":"level2_01","question_difficulty":2,"question_type":"color","n_options":6,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000030002},
-        "5": {"seq_num":5,"question_id":"level2_02","question_difficulty":2,"question_type":"shape","n_options":6,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000040002},
-        "6": {"seq_num":6,"question_id":"level3_01","question_difficulty":3,"question_type":"color","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000050002},
-        "7": {"seq_num":7,"question_id":"level3_02","question_difficulty":3,"question_type":"shape","n_options":3,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000060002},
-        "8": {"seq_num":8,"question_id":"level4_01","question_difficulty":4,"question_type":"color","n_options":9,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000070002},
-        "9": {"seq_num":9,"question_id":"level4_02","question_difficulty":4,"question_type":"shape","n_options":9,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000080002},
-        "10": {"seq_num":10,"question_id":"level5_01","question_difficulty":5,"question_type":"size","n_options":9,"selected_option":0,"selected_option_id":"A","is_correct":false,"response_time":1.25,"audio_replays":0,"presented_at":1800000090002}
-      }
-    }
-  }
-}
-```
-
-以下為題庫層的 Item 範例，以虛構題號組成合法的 L1 顏色題。實際 lookup 必須使用對應版本的已收錄題號。
-
-```json
-{
-  "item_id": "example_color_01",
-  "level": 1,
-  "question_type": "color",
-  "prompt_text": "一起來找找看，紅色的在哪裡呢？",
-  "audio_ref": "audio/red.mp3",
-  "target_features": {
-    "color": "red"
-  },
-  "options": [
-    {
-      "option_id": "A",
-      "features": {
-        "color": "red",
-        "shape": "rabbit",
-        "size": "medium"
-      }
-    },
-    {
-      "option_id": "B",
-      "features": {
-        "color": "blue",
-        "shape": "rabbit",
-        "size": "medium"
-      }
-    },
-    {
-      "option_id": "C",
-      "features": {
-        "color": "green",
-        "shape": "rabbit",
-        "size": "medium"
-      }
-    }
-  ],
-  "correct_option_id": "A",
-  "n_options": 3,
-  "is_anchor": false
-}
-```
+範例移至 原資料契約 §14（選用本機參考：`archive/2026-12-05/snapshot/docs/ml/DATA_SCHEMA.md#14-synthetic-json-examples`）。不要以歷史範例代替當前 metadata。
 
 ## 15. Potential Static Features
 

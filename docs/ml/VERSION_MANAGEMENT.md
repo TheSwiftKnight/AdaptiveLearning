@@ -4,7 +4,9 @@
 
 題庫與出題表由 `prototype-0.4.2` 同步至 `prototype-0.5.0`，前端模擬模型由 `mock-v3-difficulty-redesign` 更新至 `mock-v4-nine-grid-bridge`。Mock 的五個難度值沿用前版，新版正式題一律為九格。v0.4.2 快照保存在 ML 測試 fixture，來源、用途與指紋見該目錄的 README。
 
-新版本須用對應 metadata 重新生成合成資料或清理相符的實收資料，再重建特徵及分折、重新訓練並校準難度。相同 seed 可能在兩版產生相同 session ID，資料目錄及 artifact manifest 仍須依題庫和出題表綁定。新 metadata 使用既有型別、欄位和產物形狀，故沿用 `m1-v2`、`m2-v1`、`t6-config-v4`、`t6-artifacts-v1`、`t6-per-level-mean-v1` 及 `t6-per-level-irt-v1`。
+新版本須用對應 metadata 重新生成合成資料或清理相符的實收資料，再重建特徵及分折、重新訓練並校準難度。相同 seed 可能在兩版產生相同 session ID，資料目錄及 artifact manifest 仍須依題庫和出題表綁定。新 metadata 使用既有型別、欄位和產物形狀，故當時沿用 `m1-v2`、`m2-v1`、`t6-config-v4`、`t6-artifacts-v1`、`t6-per-level-mean-v1` 及 `t6-per-level-irt-v1`。
+
+後續 A1 已將現行訓練設定升為 `t6-config-v5`；v4 僅歷史工程重現，見 T6 節。
 
 ## T4 特徵版本與指紋
 

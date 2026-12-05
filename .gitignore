@@ -47,3 +47,6 @@ database-debug.log*
 /.ml-test-*/
 /.pytest-*/
 /.pytest_cache/
+
+# Legacy ML Development Docs
+/docs/ml/archive

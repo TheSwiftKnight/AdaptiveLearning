@@ -17,11 +17,6 @@
 
 | Checkpoint | Description | Status |
 |---|---|---|
-| A | 共用訓練框架、分折預測及模型保存與重載。 | Completed |
-| B | Per-level Mean、Logistic Regression 和 Random Forest。 | Completed |
-| C | Static XGBoost 和 Optimized XGBoost。 | Completed |
-| D | Per-level IRT。 | Completed |
-| M3.1 | 九宮格題庫相容性與歷史回歸。 | Completed |
 | T7 A+B | Sequential OOF 工程評估及本機人工驗收。 | Completed |
 | T7 C+D | Cold-start、幼兒層級 bootstrap、區間與 HTML 報告。 | Pending |
 
