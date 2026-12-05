@@ -21,7 +21,7 @@
 | B | Per-level Mean、Logistic Regression 和 Random Forest。 | Completed |
 | C | Static XGBoost 和 Optimized XGBoost。 | Completed |
 | D | Per-level IRT。 | Completed |
-| M3.1 | 九宮格題庫相容性與歷史回歸。工程驗收及本機人工驗收均為 PASS，merge commit 與整合至 `model-opt` 待辦。 | In Progress |
+| M3.1 | 九宮格題庫相容性與歷史回歸。 | Completed |
 
 ## 2. File Structure
 

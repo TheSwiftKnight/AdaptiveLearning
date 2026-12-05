@@ -663,3 +663,21 @@ IRT 外折 3 的 full 與 smoke 結果相同。Objective 從 763.1729166094627 �
 Git Diff Review 確認無未解衝突，`git diff --check` 與 `git diff --cached --check` 均通過。分支為 `feat/ml-bank-v050-compat`，HEAD 為 `1c8f0e8`，MERGE_HEAD 為 `ee6cd1e`。
 
 M3 與 T6 維持 Completed，M3.1 工程驗收與本機人工驗收均為 PASS。M3.1 merge commit 與整合至 `model-opt` 均為 Pending。T7 Engineering Readiness 為 **CONDITIONAL GO**，待 Git 整合及使用者批准。Formal Research Readiness 為 **Pending Team Decisions**。T7–T10 維持 Pending。
+
+## M3.1 · Final Integration — Completed
+
+2026-12-05，M3.1 相容性分支合併 M3 整合提交 `1c8f0e8` 與 upstream `ee6cd1e`，產生 Compatibility Commit `d6807f3`。Integration Commit `eee60dc` 將相容性分支併入本機 `model-opt`。結案時最新的 `model-opt` 尚未推送。
+
+| 回歸驗收 | 結果 | 耗時 |
+| --- | --- | --- |
+| Codex Engineering Regression | 480 passed | 103.69 秒 |
+| Local Manual Regression | 480 passed | 76.84 秒 |
+| Post-merge Regression | 480 passed | 65.09 秒 |
+
+首次執行 Post-merge Regression 時，`pytest --basetemp` 的父目錄尚未建立，結果為 148 passed、332 項出現 `FileNotFoundError`。建立專屬暫存父目錄後重跑，480 項全數通過。原因為測試指令的環境初始化，處理過程未修改 ML 原始碼或測試。
+
+Git 祖先驗證確認 `feat/ml-bank-v050-compat` 與 `ee6cd1e` 均為 `model-opt` 的祖先，兩次 `git merge-base --is-ancestor` 的結束碼均為 0。`git diff --check` 通過。
+
+責任範圍核對使用 `git diff --name-status ee6cd1e model-opt -- content/ web/ models/`，唯一差異為 `M web/tests/firebase.integration.ts`，即先前已驗收的 Firebase 整合測試修正。`content/`、前端 production source 與 `models/` 均與 upstream 一致。
+
+M1、M2、M2.1、M3、M3.1 及 T1–T6 均為 Completed。T7–T10 維持 Pending。T7 Engineering Readiness 為 **GO**，實作待使用者批准。Formal Research Readiness 為 **Pending Team Decisions**。

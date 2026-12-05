@@ -202,7 +202,9 @@ EAP 在相同 161 點以 log prior 加 prefix log likelihood 正規化，回 pos
 
 整合 `ee6cd1e` 的題庫、出題表、音訊引用與 mock IRT。以固定 v0.4.2 fixture 保留歷史回歸，另以 repo 預設 metadata 驗收 v0.5.0。驗收涵蓋 T1–T5 獨立重建、跨版本拒絕、兩種預算的 T6 訓練與重載、跨語言 parity、前端和 RTDB Emulator。沿用 T1–T6 的契約與研究限制。
 
-2026-12-05 A1 工程驗收 **PASS**。Codex 完成 v5 六模型 full／smoke、獨立 full 重跑與 540 案例 parity，ML 回歸 480 passed（103.69 秒）。使用者本機人工驗收 **PASS**，ML 回歸 480 passed（76.84 秒）。M3 與 T6 維持 Completed。M3.1 merge commit 與整合至 `model-opt` 均為 Pending。T7 Engineering Readiness 為 **CONDITIONAL GO**，待 Git 整合及使用者批准。Formal Research Readiness 為 Pending Team Decisions。T7–T10 維持 Pending。
+2026-12-05 A1 工程驗收 **PASS**。Codex 完成 v5 六模型 full／smoke、獨立 full 重跑與 540 案例 parity，ML 回歸 480 passed（103.69 秒）。使用者本機人工驗收 **PASS**，ML 回歸 480 passed（76.84 秒）。
+
+**M3.1 已結案（Completed）。** 相容性合併提交 `d6807f3` 已整合至 `model-opt`（`eee60dc`），合併後回歸 480 passed（65.09 秒）。M1、M2、M2.1、M3 及 T1–T6 均為 Completed。T7–T10 維持 Pending。T7 Engineering Readiness 為 **GO**，實作待使用者批准。Formal Research Readiness 為 **Pending Team Decisions**。
 
 ## Milestone 4 · Evaluation & Delivery
 
