@@ -200,4 +200,13 @@ SOURCE／INFERENCE：create-only 與固定 session_id 能防同鍵覆寫；child
 
 `9e417f2` 將 `models/baseline/baseline.py` 改為免訓練的 Rule-based Predictor。它會拒絕 `knowledge`／`logic`，省略 `n_options` 時會把 Level 3 推導為 3 個選項，而 `prototype-0.4.2` 的 Level 3 為 9 個。其評估 CLI 仍可用 `--split_file` 讀取含 `test` 幼兒清單的 `child_split.json`，此介面與 T5 GroupKFold 產物各自獨立。
 
+## M3.1 · Upstream `ee6cd1e` Audit
+
+- v0.5.0 全部 60 題正式題換成 `v5_level` ID，練習 `practice_01` 保留單格。L1–2 重整單特徵與動物特徵，L3 使用低近似干擾的 AND，L4 增加近似干擾，L5 保留原難度概念並換 ID。140 份 Round 1 出題表的順序採 upstream，全部涵蓋五關和三題 anchor。Round 2 A 維持兩題一關，B 排除 A 保留題和已作答題，現有前端回歸覆蓋順序與隔離。
+- SPEC.md 是唯一三方衝突。保留九格遊戲與前端 mock 設計，融入 T1–T6、已完成的六模型和 per-level IRT 契約。三種替代 IRT 候選及正式研究決策標為待確認。§5.3 的毀損文字依 ingestion、validation 與 artifact 原始實作修復。
+- `test_acceptance_140_children` 原本由當前路徑讀取題庫，卻斷言 v0.4.2 指紋。用固定 Git 快照及測試範圍的 repo 根路徑注入重建原本 `current` provenance。工程 override 另在跨版本測試覆蓋，保留驗證及研究資格規則。
+- Emulator 4.11.2 實際讀回含 `null` 的 index 0，原九格斷言失敗。整合測試忽略該表示形式的佔位值，驗證 keys 1–10、逐筆 `seq_num` 和 `n_options = 9`。本機 demo 重跑通過，RTDB Rules 與 renderer／upload adapter 皆沿用上游版本。
+- Legacy predictor 維持獨立，直接執行已確認 `knowledge`／`logic` 和五關九格預設。歷史 3／6 格以明示 `n_options` 呼叫。ML 訓練的 baseline registry 與特徵表維持原本契約。
+- 新版 per-level IRT 外折 3 在 full／smoke 皆觸發既有梯度拒絕。相同輸入獨立重建仍可重現，訓練未發布六模型輸出。後續 A1 已解決此 blocker，v5 外折 3 梯度範數 5.45e-7，兩種預算均完成驗收。逐折數值及影響見 [Development Progress](DEVELOPMENT_PROGRESS.md)。
+
 正式 T4 使用自身的 m2-v1 schema、候選題資料與投影。上游整合後的 `KeyError: 'NUM_FEATURES'` 發生於回歸測試讀取舊常數，詳細修正見開發進度紀錄。

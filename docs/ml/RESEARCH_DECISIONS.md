@@ -67,7 +67,7 @@ Checkpoint A 核准共用訓練基礎設施。Checkpoint B 核准 Per-level Mean
 
 - 每個外折獨立估 L1–L5 的共享難度。鑑別度 1，猜測下限為各題實際選項數的倒數。以 N(0,1) 定義能力尺度，在 `[-8, 8]` 上使用間距 0.1 的 161 點，離散權重總和為 1。同幼兒的條件 log likelihood 合併後再用 logsumexp 積分。使用 float64、`log_expit` 及 `logaddexp` 保留極端機率的 log likelihood。
 - 難度採獨立 N(0,3²) 先驗。最佳化目標是各幼兒負邊際 log likelihood 的總和加 `Σ b²/18`。解析梯度按幼兒後驗權重加總各題導數，再加 `b/9`。答對項導數使用 log-space 的 `−(1−c)σ(z)σ(−z)/p`，答錯項為 `σ(z)`，其中 `z=θ−b`。
-- Full 和 smoke 都以零向量為初始值，使用 SciPy 無有限 bounds 的 L-BFGS-B。固定 `maxiter=500`、`ftol=1e-12`、`gtol=1e-6`，其餘採 SciPy 預設。接受條件包含成功狀態、有限值、目標無數值惡化，以及最終梯度無窮範數 ≤1e-4。缺整關或校準失敗時中止發布。非遞增順序、單類關卡照實記錄。整折只有一類時，工程訓練記弱識別警示，正式研究拒絕。 [SciPy L-BFGS-B](https://docs.scipy.org/doc/scipy-1.15.3/reference/optimize.minimize-lbfgsb.html)
+- Full 和 smoke 都以零向量為初始值，使用 SciPy 無有限 bounds 的 L-BFGS-B。固定 `maxiter=500`、`ftol=1e-13`（歷史 v4 為 1e-12）、`gtol=1e-6`，其餘採 SciPy 預設。接受條件包含成功狀態、有限值、目標無數值惡化，以及最終梯度無窮範數 ≤1e-4。缺整關或校準失敗時中止發布。非遞增順序、單類關卡照實記錄。整折只有一類時，工程訓練記弱識別警示，正式研究拒絕。 [SciPy L-BFGS-B](https://docs.scipy.org/doc/scipy-1.15.3/reference/optimize.minimize-lbfgsb.html)
 - 在解附近以步長 1e-4 對解析梯度做中央差分並對稱化 Hessian。矩陣有限、正定且條件數 ≤1e10 時，以線性方程求逆矩陣對角線，再開根號為 `b_local_sd`。不可靠時保留診斷及警示，`b_local_sd` 為 null。這是懲罰目標的局部高斯近似。能力 SE 則是給定固定 b 的後驗 SD，預測評估的不確定性留待 T7。
 - 場次第一題的 θ=0、SE=1。後續用同場嚴格答前歷史在相同網格更新後驗，將 EAP θ 代入候選題的反應公式。每題在新增作答前輸出預測與答前能力。測試資料只更新場次內能力。Python 與 TypeScript 共用相同的先驗和機率語意，Python 對後驗採 logsumexp 正規化。
 
@@ -82,6 +82,14 @@ Checkpoint A 核准共用訓練基礎設施。Checkpoint B 核准 Per-level Mean
 |SPEC §7.2–7.3 包含獨立測驗與效度／效率比較|無獨立參考測驗。此次交付以 Round 1 預測評估為主；Round 2 正式分析待施測設計確認後另定。|
 
 ML 負責 ingestion、validation、cleaning、synthetic generator、features、校準／訓練、驗證比較、實驗報告、模型匯出、推論、測試及文件。題庫設計、遊戲與前端開發、招募、收案及參考測驗設計均在其他分工。正式原始作答、個別識別碼、憑證與逐筆產物留在受控目錄。
+
+## M3.1 工程基準與研究界線
+
+外折 3 的 v4 相對目標改善為 3.12612e-13，先觸發函數容差，當時梯度範數 1.89745e-4 超過門檻。A1 僅收緊 ftol，沿用相同模型、初值、導數與梯度驗收門檻。候選診斷僅使用外折訓練作答。正式採用後另以 production factory、SciPy、參數 codec 與逐場重播完成工程驗收。
+
+工程題庫及出題表同步至 `prototype-0.5.0`。歷史資料和題目參數繼續綁定各自的 metadata，分析時分開處理。`m2-v1` 保留 `n_options` 和 `type_hybrid`，新版正式資料中兩欄各固定為 9 和 0。工程比較集合沿用六模型，per-level IRT 維持固定 `c = 1/n_options`，因此此版正式題使用 `c = 1/9`。
+
+LLTM、階層式 IRT 與無猜測 Rasch 為尚未實作的替代研究候選。正式 R1 cohort 題庫、跨遊戲能力預測、cold-start 評估目標、IRT 比較範圍及部署模型均待團隊決定。工程 cold-start 規劃仍以 `k = 0/3/5` 共用 Q6–Q10，模型選擇排在 T7 比較之後。
 
 ## 待團隊確認
 

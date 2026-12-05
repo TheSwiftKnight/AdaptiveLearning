@@ -19,7 +19,7 @@ PARAMETER_VERSION = "t6-per-level-irt-v1"
 FIT_DIAGNOSTICS_REF = "fold_manifest.json#training_diagnostics"
 LEVELS = (1, 2, 3, 4, 5)
 OPTION_COUNTS = (3, 6, 9)
-PROFILE = MappingProxyType({
+HISTORICAL_PROFILE = MappingProxyType({
     "discrimination": 1.0,
     "guessing_policy": "reciprocal_n_options",
     "ability_prior_mean": 0.0,
@@ -40,6 +40,26 @@ PROFILE = MappingProxyType({
     "prediction_policy": "eap_plugin",
     "history_policy": "sequential_predict_then_observe",
 })
+CONFIG_VERSION = "t6-config-v5"
+PROFILE = MappingProxyType({**HISTORICAL_PROFILE, "optimizer_ftol": 1e-13})
+PROFILES = MappingProxyType({"t6-config-v4": HISTORICAL_PROFILE, CONFIG_VERSION: PROFILE})
+
+
+def approved_profile(profile):
+    for candidate in PROFILES.values():
+        if canonical(dict(candidate)) == canonical(profile):
+            return candidate
+    raise ValueError("Unsupported IRT profile")
+
+
+def configured_profile(configuration):
+    version = configuration["schema_version"]
+    profile = approved_profile(configuration["model_settings"][MODEL_ID])
+    if profile is not PROFILES.get(version):
+        raise ValueError("Unsupported IRT profile for configuration version")
+    return profile
+
+
 THETA = np.linspace(PROFILE["theta_min"], PROFILE["theta_max"], PROFILE["theta_grid_size"])
 LOG_PRIOR = -0.5 * THETA**2
 LOG_PRIOR -= logsumexp(LOG_PRIOR)
@@ -196,12 +216,12 @@ def estimate_eap(b, history):
     return theta, float(np.sqrt(weights @ (THETA - theta)**2))
 
 
-def _fit_difficulties(counts):
+def _fit_difficulties(counts, profile=PROFILE):
     initial = np.zeros(len(LEVELS), dtype=np.float64)
     initial_objective, _ = objective(initial, counts)
     result = minimize(
-        objective, initial, args=(counts,), method=PROFILE["optimizer"], jac=True,
-        options={key: PROFILE[f"optimizer_{key}"] for key in ("maxiter", "ftol", "gtol")},
+        objective, initial, args=(counts,), method=profile["optimizer"], jac=True,
+        options={key: profile[f"optimizer_{key}"] for key in ("maxiter", "ftol", "gtol")},
     )
     if (not result.success or not np.isfinite(result.x).all()
             or not np.isfinite(result.fun) or not np.isfinite(result.jac).all()):
@@ -211,7 +231,7 @@ def _fit_difficulties(counts):
     gradient_norm = float(np.linalg.norm(gradient, ord=np.inf))
     if (not isfinite(initial_objective) or not isfinite(final_objective)
             or final_objective > initial_objective + 1e-10
-            or not isfinite(gradient_norm) or gradient_norm > PROFILE["gradient_acceptance_atol"]):
+            or not isfinite(gradient_norm) or gradient_norm > profile["gradient_acceptance_atol"]):
         raise ValueError(f"IRT optimization acceptance failed ({result.status}): {result.message}; "
                          f"objective {initial_objective} -> {final_objective}, gradient norm {gradient_norm}")
     penalty = float(b @ b / (2 * DIFFICULTY_VARIANCE))
@@ -219,7 +239,7 @@ def _fit_difficulties(counts):
         "initial_b": _by_level(initial.tolist()), "estimated_b": _by_level(b.tolist()),
         "initial_objective": initial_objective, "final_objective": final_objective,
         "marginal_negative_log_likelihood": final_objective - penalty, "regularization_penalty": penalty,
-        "optimizer_method": PROFILE["optimizer"], "optimizer_success": bool(result.success),
+        "optimizer_method": profile["optimizer"], "optimizer_success": bool(result.success),
         "optimizer_status": int(result.status), "optimizer_message": str(result.message),
         "optimizer_iterations": int(result.nit), "objective_evaluations": int(result.nfev),
         "gradient_evaluations": int(result.njev), "final_gradient": _by_level(gradient.tolist()),
@@ -242,7 +262,8 @@ def _validate_sessions(candidates):
 
 
 class PerLevelIRT:
-    def __init__(self, purpose="engineering", config_fingerprint=None, difficulty=None):
+    def __init__(self, purpose="engineering", config_fingerprint=None, difficulty=None, *, profile=PROFILE):
+        self.profile = approved_profile(dict(profile))
         self.purpose = purpose
         self.config_fingerprint = config_fingerprint
         self.difficulty = difficulty
@@ -266,7 +287,7 @@ class PerLevelIRT:
             if self.purpose == "research":
                 raise ValueError("Research IRT cannot fit a single-class training fold")
             warnings.append("Weak identification: entire IRT training fold is single-class")
-        b, diagnostics = _fit_difficulties(counts)
+        b, diagnostics = _fit_difficulties(counts, self.profile)
         local = uncertainty(estimate_hessian(lambda value: objective(value, counts)[1], b))
         if local["uncertainty_warning"]:
             warnings.append(local["uncertainty_warning"])
@@ -277,7 +298,7 @@ class PerLevelIRT:
         self.difficulty = b
         return {
             **diagnostics, **local, "warnings": warnings, "parameter_schema_version": PARAMETER_VERSION,
-            "profile": dict(PROFILE), "train_session_count": len(sessions),
+            "profile": dict(self.profile), "train_session_count": len(sessions),
             "response_counts_by_level": _by_level(by_level.sum(axis=1).tolist()),
             "correct_counts_by_level": _by_level(by_level[:, 1].tolist()),
             "incorrect_counts_by_level": _by_level(by_level[:, 0].tolist()),
@@ -328,12 +349,13 @@ def replay(model, records):
 
 
 def make_model(configuration, seed):
-    return PerLevelIRT(configuration["purpose"], fingerprint(configuration))
+    profile = configured_profile(configuration)
+    return PerLevelIRT(configuration["purpose"], fingerprint(configuration), profile=profile)
 
 
 def save_model(model, path):
     path.write_bytes(canonical({
-        "schema_version": PARAMETER_VERSION, "model_id": MODEL_ID, "profile": dict(PROFILE),
+        "schema_version": PARAMETER_VERSION, "model_id": MODEL_ID, "profile": dict(model.profile),
         "difficulty_by_level": _by_level(model.difficulty.tolist()),
         "configuration_fingerprint": model.config_fingerprint,
         "fit_diagnostics_ref": FIT_DIAGNOSTICS_REF,
@@ -354,19 +376,22 @@ def load_model(path):
         "fit_diagnostics_ref",
     } or document["schema_version"] != PARAMETER_VERSION or document["model_id"] != MODEL_ID):
         raise ValueError("Invalid IRT parameter schema or model ID")
-    if canonical(document["profile"]) != canonical(dict(PROFILE)):
-        raise ValueError("Unsupported IRT profile")
+    profile = approved_profile(document["profile"])
     if document["fit_diagnostics_ref"] != FIT_DIAGNOSTICS_REF:
         raise ValueError("Invalid IRT fit diagnostics reference")
     config_id = document["configuration_fingerprint"]
     if type(config_id) is not str or len(config_id) != 64 or any(char not in "0123456789abcdef" for char in config_id):
         raise ValueError("Invalid IRT configuration fingerprint")
-    return PerLevelIRT(config_fingerprint=config_id, difficulty=_difficulty_vector(document["difficulty_by_level"]))
+    difficulty = _difficulty_vector(document["difficulty_by_level"])
+    return PerLevelIRT(config_fingerprint=config_id, profile=profile, difficulty=difficulty)
 
 
 def validate_loaded_model(model, fold):
     diagnostics = fold["training_diagnostics"]
-    if (model.config_fingerprint != fingerprint(fold["configuration"])
+    configuration = fold["configuration"]
+    expected = configured_profile(configuration)
+    if (model.profile != expected or canonical(diagnostics["profile"]) != canonical(dict(expected))
+            or model.config_fingerprint != fingerprint(fold["configuration"])
             or diagnostics["parameter_schema_version"] != PARAMETER_VERSION
             or _by_level(model.difficulty.tolist()) != diagnostics["estimated_b"]):
         raise ValueError("IRT parameters disagree with the fold manifest")

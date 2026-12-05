@@ -49,8 +49,18 @@ try {
   await uploadSession('integration-complete', session, false)
   const stored = await admin('sessions/integration-complete')
   assert.equal(stored.child_id, session.child_id)
-  assert.ok(Object.values(stored.responses).some((r: any) => r?.n_options === 6))
-  assert.equal(Object.values(stored.responses).filter(Boolean).length, 10)
+  const responses = stored.responses
+  assert.ok(responses !== null && typeof responses === 'object')
+  // RTDB can encode the numeric response keys as an array with an unused index 0.
+  const keys = Object.keys(responses)
+  if (Array.isArray(responses) && responses[0] === null) keys.shift()
+  const expectedKeys = Array.from({ length: 10 }, (_, index) => String(index + 1))
+  assert.deepEqual(keys, expectedKeys)
+  for (const key of expectedKeys) {
+    const response = responses[Number(key)]
+    assert.equal(response?.seq_num, Number(key))
+    assert.equal(response.n_options, 9)
+  }
   assert.equal(typeof stored.uploaded_at, 'number')
   await assert.rejects(uploadSession('integration-complete', session, false))
   await assert.rejects(uploadSession('integration-incomplete', { ...session, responses: {} }, false))

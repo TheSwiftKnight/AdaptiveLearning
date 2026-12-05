@@ -422,3 +422,244 @@ scale   10.123468,1.476298,2.528117,2.872281,.463873,.337674,.328683,1,.223391,.
 - 本次使用合成資料進行工程驗收，報告為 `purpose=engineering`、`status=completed`、`comparison_complete=false`、`formal_research_eligible=false`、`test_only=false`。
 
 **T7 Readiness — GO**。T7 維持 Pending，須完成 Checkpoint D 的 Git commit 與 branch integration，並取得使用者另行授權後才可開始實作。
+
+## M3.1 — Question Bank v0.5.0 Compatibility
+
+2026-12-05。工程驗收 **PARTIAL**。M3 與 T6 實作維持 **Completed**。M3.1 本機人工驗收、merge commit 與回整合到 `model-opt` 均為 **Pending**。T7 工程 readiness 為 **NO-GO**，待新版六模型驗收完整通過。正式研究評估待團隊確認。
+
+### 合併與實作
+
+工作分支 `feat/ml-bank-v050-compat` 起始及最終 HEAD 為 `1c8f0e80459aa47b5f5e1c5ff7f74033c396d871`，MERGE_HEAD 為 `ee6cd1ee954aa8e6399b88bc39b4aaa3e06b1b5a`，共同祖先為 `9e417f24f54a02b3748b7ef82e838dc922a8fecb`。使用者已執行 `git merge --no-ff --no-commit main`。預檢只有 SPEC.md 衝突，Checkpoint A／B／C／D 的 `0a48dea`、`82a663e`、`b3ada69`、`ad17516` 均存在。SPEC.md 合併九格遊戲規格、六模型與 per-level IRT 實作契約，修復 §5.3 毀損文字，列明待確認的研究候選與決策。
+
+已 stage 的上游變更包含 `content/question_bank.json`、`content/tts-scripts.tsv`、`models/baseline/baseline.py`、`models/item_params_mock_v1.json`、`web/scripts/validate-bank.ts`、`web/src/setup/question-plans.json`、`web/tests/core.test.ts` 和 `web/tests/firebase.integration.ts`。已 stage 的衝突解法為 `SPEC.md`。未 stage 的驗收變更包括 `ml/tests/conftest.py`、`ml/tests/test_training.py`、`ml/tests/test_irt.py`、`web/tests/firebase.integration.ts`、`ml/README.md` 及 `docs/ml/` 下六份文件。新增 `ml/tests/test_bank_compatibility.py` 和 `ml/tests/fixtures/metadata/prototype-0.4.2/` 下的來源說明及兩份 JSON。起始工作樹沒有其他使用者 untracked 檔案。合併仍由使用者提交，兩個既有分支指標及遠端維持原狀。
+
+原定驗收為歷史回歸及新版全六模型、540 案例 parity、前端與 Emulator。實作依舊 metadata 的查找路徑保留歷史指紋。新版外折 3 被現行 IRT 收斂門檻拒絕後，另跑五模型與逐折 IRT，記錄可重現的完成範圍。生產訓練契約、數學及設定沿用原版。
+
+### T1–T5 與跨版本隔離
+
+v0.5.0 的 61 題含 60 題九格正式題（L1–L5 每關 12 題、全為 `v5_level` ID）及單格 `practice_01`。正式題型 color／shape／size／hybrid／knowledge／logic 分別為 7／7／6／0／4／36。140 份 R1 出題表各 10 題、涵蓋五關、保留三題 anchor 及固定順序。1,400 筆作答的 L1–L5 exposure 為 336／196／336／196／336，題型依前述順序為 244／120／104／0／64／868。前端 regression 驗證 R2 A、B 排題隔離及施測順序。
+
+以下命令在兩個不同的任務專屬暫存目錄獨立執行，`$run` 為各次的新目錄。
+
+```powershell
+adaptive-ml generate --children 140 --seed 42 --out "$run/generated"
+adaptive-ml ingest --source-kind synthetic --input "$run/generated/round1.json" --manifest "$run/generated/round1.manifest.json" --out "$run/raw"
+adaptive-ml validate --input "$run/raw" --out "$run/clean"
+adaptive-ml features --source-kind synthetic --input "$run/clean" --out "$run/features"
+adaptive-ml split --input "$run/features" --out "$run/folds"
+```
+
+T1 保留原始 bank、題號、session／child identity，成功綁定原始檔與 manifest。新版兩次原始 JSON SHA-256 為 `0824c67e86989ee6dbb9a79a491637a97e6656ae5ac528b8eecee583f00e4359`，manifest SHA-256 為 `5db48891c925891f4144ac29b7e4f62022729057c951333ef7cca8d5cfbb40a6`。Manifest 的 bank／plans bytes SHA-256 及 T5 內三份 T4 輸入 raw SHA-256 皆與原檔核對。不同路徑的 feature report bytes 含來源路徑，raw SHA-256 分別按當次來源驗證。
+
+T3（`m1-v2`）有 140 位幼兒、140 場、1,400 筆合格作答，787 對、613 錯；拒絕、待確認、正式研究合格與 warnings 均為 0。7,280 項 structural missing 是 R1 不適用的欄位記錄。T4（`m2-v1`）為 1,400 列、10／15 欄，`n_options = 9`，`type_hybrid = 0`。`history_count` 的 0–9 各 140 列，四個歷史彙總欄位各有 140 筆首題 null。同場答前特徵測試涵蓋當題與未來資料隔離。兩次輸出比對逐筆標籤、觀測、特徵及 child／response assignment 一致。T5 五折各為 112／28 人、1,120／280 筆 train／test，幼兒及作答重疊為 0，七項完整性檢查皆通過。
+
+| 語意指紋 | v0.5.0 |
+|---|---|
+| Bank | `dc01f733d78c579b30e4cc523b9d736b1e9ff3943cf81b3f57a970deb63213dc` |
+| Plans | `b6e4420c4c02f07d60a7b6546a485e7ecce24c84ed2472cb62d6ed44a91d8091` |
+| Feature schema | `fc72d54b51cd68ef080fc1656267d6c6ccc41d81a973c2e5591ebf2a24b5fea2` |
+| Feature dataset | `f04b8e3562fb5bb457f239c47d97dd06af5fb5921e609a5251a81cf284528bbc` |
+| Child assignment | `7c20caceefb42f0e0631ca461ef7201c3f660f0510cfd165a6b7423f7049dbcf` |
+| Response assignment | `7c92fa77983dd93f52524013a605764d849da1b6f2ee65785a9dd8288fa516ff` |
+| Split | `499bc82c052460cd578286c3c3b0c6bc3e4f897b5dfd62c5a63a3c52e33be567` |
+
+兩版資料各用配對 metadata 得到 140 場 valid，以另一版驗證則各 140 場 rejected、0 列清理資料，理由皆為 `unknown_bank_version`。錯誤標籤、選項索引／ID 不一致及選項數與 metadata 不符均遭拒。合成來源的正式研究資格仍為零。
+
+### 歷史 v0.4.2 回歸
+
+Git 快照來自共同祖先的原始 bank／plans。語意指紋依序為 `187acfb44350d83c6223682233595328f54fb23d8cec9bdcf579db3fb22d114f`、`6e890e4c819349b299118362b2ad3a97e8f259233cc38c5279e03a4bab0b4e69`。既有 `test_acceptance_140_children` 以測試限定的 metadata 根路徑重建原始 `current` 模式，保留原先兩個替身的覆蓋、五折計數及完整性斷言。140 人、140 場、1,400 筆，791 對、609 錯，dataset／split 是 `67949c3f5917fe7a0f2bea25f3bbad23280c04b5ac97ec8b65d88b676a442616`／`3a6942dece4d2e880e37ecacc294a1747781bf23bab9d8f193f324023349bb14`，與先前基準相符。另從這次重建資料走公開 CLI 訓練歷史六模型 full budget，得到 30 個 fold models、每模型 1,400 筆 OOF、合計 8,400 筆。十項 integrity checks 全為 true，run 指紋為 `2a9f79e148cb9a1051c3bc71cbd0ca51dabc40e640e0e7fa62a9969ef22a2c04`。原始本機歷史產物未參與此次驗收。
+
+### 新版 T6
+
+```powershell
+adaptive-ml train --input "$run/features" --folds "$run/folds" --config ml/configs/training_full.json --purpose engineering --out "$run/models-six"
+adaptive-ml train --input "$run/features" --folds "$run/folds" --config ml/configs/training_smoke.json --purpose engineering --out "$run/models-six-smoke"
+```
+
+預設六模型的 full／smoke 皆由 `per_level_irt` 在外折 3（零起算）回傳 exit 2，兩次重建結果相同，沒有發布六模型產物、8,400 筆 OOF 或完整 run manifest。該折 optimizer status 為 0，停止原因為 `RELATIVE REDUCTION OF F <= FACTR*EPSMCH`。Objective 從 763.172916609 降至 714.970754757，梯度無窮範數仍為 `1.897450352e-4`，高於 `1e-4`；改用單執行緒 BLAS 重跑仍相同。四次重跑的 full 為 10.6／12.4 秒、smoke 為 12.6／8.2 秒。
+
+另用 `--models per_level_mean logistic_regression random_forest xgboost_static xgboost_optimized` 對同一兩份新版資料執行。各預算皆 completed、engineering、comparison_complete=false、formal_research_eligible=false、test_only=false。每次 5 模型 × 5 折、25 個 fold models、每模型 1,400 筆 OOF、共 7,000 筆，所有 fold models 成功重載。九項通用檢查皆通過（child_ids_match、cross_model_alignment、fold_ids_match、labels_match、model_reload_verification、oof_complete_coverage、train_test_isolation、unique_keys、valid_probabilities）。第十項 irt_sequential_integrity 於五模型 run 不適用。兩次 full 訓練耗時 19.9／16.4 秒，兩次 smoke 為 11.1／5.6 秒。兩次同預算的 OOF bytes、逐折訓練診斷、模型 identity 及 run 指紋完全一致，重現比較排除時間與路徑。
+
+| Budget | Configuration fingerprint | Run semantic fingerprint |
+|---|---|---|
+| Full 五模型 | `505f1891e80640a3296b5cfc769c305561d53eac50647ffefe5dbe249ff5de19` | `cf8ef76f38fc526a50b1174ee2b1fb3e0fe420a1071100dedf6db8d4575c7e4b` |
+| Smoke 五模型 | `9bf643179f628464e8f6b1f257e43c0edc86c5af8be4a6ed1c2e297cec8d2541` | `3d262b27934efa474eb3a65ff5ebd522e5d59c22352b10b0cb84d891f65739ea` |
+
+| 模型 | Full fold identity 清單指紋 | Smoke fold identity 清單指紋 |
+|---|---|---|
+| logistic_regression | `2afc81e3819c5640a8231a15c054390dab2c2dd00cfcac634dc7d0b5da884202` | `f30d5b19a5891bd88c85f07501d4a0b704d3069fcca63a59ae8e2ccfa824acaa` |
+| per_level_mean | `247c11143dc90c36dfb26b2000e479d4fca114ecf8d369cc9ee3c3b7d69fa59a` | `58e8be8c4468955155ab0068f8091dda166875250a6ba911090f9a2739bdcd5f` |
+| random_forest | `8cbbbcbc9917f32495260e2dd3d9db3f99491422d0e3eab200aefe4483bc7ea4` | `fda2eeb1f0de1341aab2b932845f81190f55d682844a668027901259f906b6a1` |
+| xgboost_optimized | `b77c93d000e217dd1d070242d59462442e017477c0d7a2a4c4de49e5a168dc2f` | `999f44291edc2df0cb4fe3c6bb4c17ee99ece7a80fca66fb43b02439d3189d78` |
+| xgboost_static | `73c8b8028c77930652b199137b4974f15524d308e2a51f12848b4918845d9263` | `653423bee9639931c70adf8230c4d3649774c8f4edc2b8a1577fdb85edf9707d` |
+
+### XGBoost 逐折診斷
+
+每折皆為 112／28 名 outer train／test、89／23 名 inner train／validation（890／230 筆），seed 為 42 加 fold ID。兩種模型和預算在同一折使用相同內切。每折 final refit 使用完整 1,120 筆 outer training，沒有 eval_set 或 early stopping。全表 fallback 皆無，重載最大絕對差皆為 0。
+
+
+| Fold | Inner split fingerprint |
+|---:|---|
+| 0 | `35676e72a019db2c36f2595bf902a9b25194e320542fcb56d255a75bbc81915b` |
+| 1 | `dce08624fbbd3e891217b5d2e113cd900ca57d5b4586ba82b0ef0e2ace32149d` |
+| 2 | `9537474d02c189fa48bf09d192771d198eeb1f316a72eb7c4e6d301d18d5b4b1` |
+| 3 | `0de57c4e077e3bc2f293fc8642ae2e3c996c21c8933d3f5fc65cabf758e1a57f` |
+| 4 | `a312c015b0ed1f0a496cc9c725bae6269ed226d5a0c13156584a65ebf48339a6` |
+
+| Budget | Fold | Feature set | Best iteration | Selected | Exploration | Final | Best validation log loss |
+|---|---:|---|---:|---:|---:|---:|---:|
+| full | 0 | static | 32 | 33 | 63 | 33 | 0.647467532 |
+| full | 0 | optimized | 48 | 49 | 79 | 49 | 0.640371843 |
+| full | 1 | static | 43 | 44 | 74 | 44 | 0.635188642 |
+| full | 1 | optimized | 36 | 37 | 67 | 37 | 0.636009918 |
+| full | 2 | static | 16 | 17 | 47 | 17 | 0.649522563 |
+| full | 2 | optimized | 23 | 24 | 54 | 24 | 0.641917735 |
+| full | 3 | static | 167 | 168 | 198 | 168 | 0.620428959 |
+| full | 3 | optimized | 59 | 60 | 90 | 60 | 0.621194114 |
+| full | 4 | static | 49 | 50 | 80 | 50 | 0.649462634 |
+| full | 4 | optimized | 41 | 42 | 72 | 42 | 0.655300899 |
+| smoke | 0 | static | 18 | 19 | 20 | 19 | 0.649980614 |
+| smoke | 0 | optimized | 19 | 20 | 20 | 20 | 0.648287647 |
+| smoke | 1 | static | 19 | 20 | 20 | 20 | 0.641917450 |
+| smoke | 1 | optimized | 19 | 20 | 20 | 20 | 0.640715102 |
+| smoke | 2 | static | 16 | 17 | 20 | 17 | 0.649522563 |
+| smoke | 2 | optimized | 17 | 18 | 20 | 18 | 0.643287902 |
+| smoke | 3 | static | 19 | 20 | 20 | 20 | 0.643823053 |
+| smoke | 3 | optimized | 19 | 20 | 20 | 20 | 0.636810995 |
+| smoke | 4 | static | 19 | 20 | 20 | 20 | 0.654335286 |
+| smoke | 4 | optimized | 19 | 20 | 20 | 20 | 0.657678907 |
+
+### Per-level IRT 逐折診斷
+
+對兩次新版獨立資料逐折用同一 production model 實作及設定診斷。每折用 1,120 筆九格的 outer training 觀測與固定 `c=1/9`。外折 3 在驗收前終止，因此沒有可接受的 b、Hessian、重載或 OOF。其餘四折的參數、局部不確定性與預測在兩次診斷中逐值相同。
+
+| Fold | b1–b5 | b_local_sd | Objective 初始 → 最終 | Marginal NLL／penalty | Iterations／grad ∞ | Hessian 條件數／最小特徵值 |
+|---:|---|---|---|---|---|---|
+| 0 | −0.919092, −0.709302, 0.159479, 0.566865, 0.970281 | 0.183718, 0.221786, 0.181291, 0.232872, 0.200942 | 758.326041 → 712.812070 | 712.665622／0.146447 | 10／1.55514e−6 | 3.215742／12.699059 |
+| 1 | −1.005165, −0.916176, 0.159744, 0.376166, 1.009327 | 0.186230, 0.229901, 0.181378, 0.223230, 0.201367 | 758.162413 → 706.578469 | 706.409830／0.168639 | 9／1.45849e−6 | 3.161651／12.729059 |
+| 2 | −1.174848, −0.853558, 0.028121, 0.373153, 0.870203 | 0.188503, 0.225650, 0.179162, 0.229591, 0.195973 | 755.138815 → 703.327211 | 703.160204／0.167006 | 10／3.24694e−7 | 3.215598／12.744725 |
+| 3 | 拒絕 | — | 763.172917 → 714.970755 | — | —／1.89745e−4 | — |
+| 4 | −1.101851, −0.781678, 0.124741, 0.513806, 1.061667 | 0.188344, 0.222618, 0.179879, 0.229777, 0.206027 | 764.215110 → 708.523104 | 708.343560／0.179544 | 10／6.02399e−7 | 3.186889／12.689848 |
+
+成功四折 optimizer 均通過，估得原始 b 皆按關卡遞增，無警告，舊版門檻與重載容差均沿用。每折測試的 280 筆循序預測與 28 筆 cold start 通過，共 1,120 筆與 112 筆，各首題 θ=0、SE=1。重載的 p／θ／SE 最大差各為 0。修改 held-out 作答時，該題和其他場次的預測維持一致。全版 140 筆首題的 fitted IRT 驗收待外折 3 通過。
+
+### Python／TypeScript、回歸與環境
+
+Node 直接呼叫 `web/src/adaptive/irt.ts` 的 `estimateAbility` 及 `probability`，使用 6 種既有歷史情形 × 5 關 × 3 種選項數。先用 `mock-v4-nine-grid-bridge`（b = −1.8, −1.1, −0.4, 0.3, 1.0）和新題庫四組通過的 fitted b，450 案例最大 θ／SE／p 絕對差為 1.33e−15／4.44e−16／4.44e−16。剩餘 90 個新版案例待第 3 折擬合通過。另用當前 mock 與本次重建的五組 v0.4.2 fitted b 跑完 540 案例，最大差為 2.00e−15／5.55e−16／3.89e−16。用新版實際題庫與出題表 replay 同一幼兒的兩個十題九格 session，測試 20 次答前預測、20 次更新及場次 reset，最大差為 3.11e−15／5.55e−16／5.55e−16。各已執行比較均低於 `atol=1e-6, rtol=0`。
+
+ML 全套 **473 passed、0 failed、0 skipped，65.15 秒**。保留歷史 465 個案例，更新既有 140 人驗收的綁定，新增七個題庫測試案例和一個九格 replay。CLI 保護測試涵蓋未知／非法模型選擇與設定、輸入目錄及現有輸出保護、合成資料的研究資格、研究設定要求和 dataset/split 指紋不符。驗證保留 exit code、既有 manifest 和原子輸出的契約。
+
+題庫、39 份語音文字、音檔與兩輪出題表驗證通過。Frontend **16 passed、0 failed、0 skipped**，在暫存副本依 lockfile 離線安裝，使用現有 Python 3.13.2 的 `python3` launcher。Node 22.22.2 可跑完測試，安裝時 Firebase 套件回報建議 Node ≥24.12.0 的 engine 警告。本機 Firebase RTDB Emulator **PASS**，Java 25.0.2、RTDB Emulator 4.11.2，`demo-shape-hunt` at `127.0.0.1:9000`。首次執行重現 readback 的 index 0 為 null，修正後 10 筆九格作答、test-mode no-op、時間戳與禁止覆寫／不完整場次／讀取／刪除皆通過。驗收後已辨識並停止殘留且屬於本任務的 Java 程序，9000 埠停止監聽。
+
+ML 環境為 Python 3.13.2、pytest 8.2.2、NumPy 2.1.3、SciPy 1.15.3、scikit-learn 1.8.0、joblib 1.5.3、XGBoost 3.2.0。Schema、模型集合、正式研究保護及依賴契約沿用上一版。README 只替換當前 checkpoint、測試數、驗收批次及指紋，保留四個主章節和 §3.1–3.7。其他更新在 SPEC、Audit、Implementation Plan、Research Decisions、Data Schema 與 Version Management。
+
+## M3.1 · Numerical Convergence Resolution / Final Engineering Acceptance
+
+2026-12-05，Candidate A1。以先前驗證的 T4／T5 輸入、相同 seed 和正式 registry 執行 full、smoke 及獨立 full 重跑。既有 M3.1 重建的 v0.4.2／v4 full 產物另以新版 loader 重載 30 個模型，核對 8,400 筆 OOF 及十項 integrity。其七個輸入指紋與歷史基準一致。v0.5.0 的 140 場、1,400 題含 787 筆答對及 613 筆答錯，正式題全為九格，靜態／完整特徵為 10／15。兩版的輸入指紋見本文件先前驗收紀錄。
+
+### 設定與校準
+
+v4 與 v5 都從零開始單次 L-BFGS-B。v4 在外折 3 的第 9 次迭代以相對函數改善停止，梯度 1.89745035e-4 觸發拒絕。v5 的 ftol 1e-13 使同折走到第 11 次迭代及第 12 次函數／梯度評估，以 projected gradient 停止。最終 objective 714.9707547557068，梯度 5.45015e-7。梯度驗收仍為 1e-4。
+
+既有診斷在零向量、v4 終點及擾動點以中央差分核對 analytical gradient。初值使用步長 1e-5 時的最大絕對差為 8.52e-9 以內。v4 終點 Hessian 正定，條件數 3.17538。A1／A2／A3 分別使用 ftol 1e-13／1e-14／1e-15，在該環境均於第 11 次迭代得到相同目標及梯度。採用已批准的最小調整 A1。正式 factory 從已驗證設定取得 profile，模型保存同一份 profile；重載核對設定檔與 fold、參數、訓練診斷、run identity 及 SHA-256。
+
+以下 20 折皆使用 production v5 校準。表中所有 SciPy status 為 0、Hessian 均正定。G 表示 projected gradient tolerance，F 表示 relative reduction of F。SD 為各關的局部難度標準差。末欄列出未遞增的相鄰關卡，其餘折無警示。
+
+| 題庫／seed／fold | b₁ 至 b₅ | 初始 → 最終 objective | 停止／迭代 | 梯度 ∞ 範數 | Hessian 條件數／最小特徵值 | SD₁ 至 SD₅ | 順序警示 |
+|---|---|---|---|---:|---|---|---|
+| 0.4.2／42／0 | -0.6938287, -0.6289088, 0.2749652, 0.6761654, 1.2595158 | 726.234471992 → 684.530987418 | G／10 | 1.677477e-07 | 3.097543／11.967964 | 0.2142148, 0.2329647, 0.1831823, 0.2378872, 0.2119569 | 無 |
+| 0.4.2／42／1 | -0.9063550, -0.8315788, 0.1666968, 0.5987480, 1.0789992 | 717.284736612 → 674.625485969 | G／10 | 3.367166e-07 | 3.153998／12.019196 | 0.2175633, 0.2401900, 0.1819861, 0.2311330, 0.2028888 | 無 |
+| 0.4.2／42／2 | -0.9706994, -0.8016610, 0.2350386, 0.7820997, 1.0220567 | 720.594413079 → 675.765722062 | G／10 | 6.004284e-07 | 3.214714／11.925402 | 0.2166663, 0.2367554, 0.1812900, 0.2421278, 0.2006957 | 無 |
+| 0.4.2／42／3 | -0.9867135, -0.7861223, 0.0275140, 0.4103246, 0.9142891 | 716.654187699 → 679.747769340 | G／9 | 3.632487e-07 | 3.160009／12.242741 | 0.2171039, 0.2335805, 0.1813578, 0.2295914, 0.1973064 | 無 |
+| 0.4.2／42／4 | -0.9279501, -0.8641476, 0.0886325, 0.7318965, 1.0157816 | 723.391848960 → 680.010055415 | F／10 | 1.308054e-06 | 3.241934／12.028494 | 0.2183333, 0.2353684, 0.1795429, 0.2372771, 0.2022652 | 無 |
+| 0.5.0／42／0 | -0.9190919, -0.7093015, 0.1594795, 0.5668650, 0.9702812 | 758.326040668 → 712.812069875 | F／10 | 1.555144e-06 | 3.215742／12.699059 | 0.1837178, 0.2217856, 0.1812907, 0.2328716, 0.2009419 | 無 |
+| 0.5.0／42／1 | -1.0051652, -0.9161759, 0.1597437, 0.3761660, 1.0093268 | 758.162412700 → 706.578468589 | F／9 | 1.458494e-06 | 3.161651／12.729059 | 0.1862296, 0.2299013, 0.1813778, 0.2232299, 0.2013666 | 無 |
+| 0.5.0／42／2 | -1.1748480, -0.8535576, 0.0281209, 0.3731535, 0.8702027 | 755.138815494 → 703.327210504 | G／10 | 3.246943e-07 | 3.215598／12.744725 | 0.1885032, 0.2256498, 0.1791622, 0.2295907, 0.1959731 | 無 |
+| 0.5.0／42／3 | -0.9334071, -0.8255814, 0.2160801, 0.6016454, 0.9341335 | 763.172916609 → 714.970754756 | G／11 | 5.450149e-07 | 3.175379／12.670995 | 0.1838259, 0.2226527, 0.1828137, 0.2340287, 0.1983175 | 無 |
+| 0.5.0／42／4 | -1.1018507, -0.7816783, 0.1247410, 0.5138063, 1.0616667 | 764.215109956 → 708.523103566 | G／10 | 6.023986e-07 | 3.186889／12.689848 | 0.1883439, 0.2226183, 0.1798795, 0.2297775, 0.2060271 | 無 |
+| 0.5.0／41／0 | -1.0520211, -0.4517929, 0.2510958, 0.2106769, 1.1232451 | 741.056256789 → 691.121707109 | G／11 | 3.605372e-07 | 3.077170／12.703513 | 0.1871106, 0.2244122, 0.1840549, 0.2267756, 0.2022827 | [[3, 4]] |
+| 0.5.0／41／1 | -0.8664132, -0.2793630, 0.2800328, 0.6371832, 1.1046821 | 747.366111924 → 703.656637960 | G／10 | 9.241039e-07 | 3.190400／12.502981 | 0.1848845, 0.2194667, 0.1829938, 0.2389338, 0.2023065 | 無 |
+| 0.5.0／41／2 | -1.0935320, -0.4809845, 0.0379566, 0.3814766, 0.9923436 | 734.246440643 → 687.684501700 | F／10 | 1.755431e-06 | 3.166358／12.709277 | 0.1892471, 0.2211847, 0.1805871, 0.2312291, 0.1985884 | 無 |
+| 0.5.0／41／3 | -0.8408620, -0.4858934, 0.1635887, 0.2312104, 1.0435470 | 740.727646467 → 701.704103576 | G／10 | 2.424858e-07 | 3.177152／12.762469 | 0.1840871, 0.2222950, 0.1820095, 0.2284773, 0.2005001 | 無 |
+| 0.5.0／41／4 | -1.0761547, -0.4049374, 0.0863850, 0.4966201, 1.1795801 | 741.381351956 → 688.916427590 | G／10 | 3.371709e-07 | 3.157413／12.631521 | 0.1883135, 0.2205110, 0.1815305, 0.2306955, 0.2083147 | 無 |
+| 0.5.0／43／0 | -0.8456002, -0.7243860, 0.1385671, 0.2764422, 0.9505363 | 737.079135883 → 697.248799195 | F／9 | 2.087213e-06 | 3.125890／12.804888 | 0.1852824, 0.2248544, 0.1827177, 0.2260002, 0.1948756 | 無 |
+| 0.5.0／43／1 | -0.9027000, -0.7666928, 0.1273179, 0.3966685, 0.8915748 | 738.912222920 → 697.511631468 | F／10 | 1.518127e-06 | 3.153973／12.707530 | 0.1845300, 0.2256044, 0.1829739, 0.2302494, 0.1941691 | 無 |
+| 0.5.0／43／2 | -1.0063023, -0.8330974, -0.0480244, 0.3697727, 0.7621904 | 732.336018484 → 691.969161504 | F／9 | 1.905512e-06 | 3.208247／12.740365 | 0.1875842, 0.2283060, 0.1800620, 0.2268781, 0.1918460 | 無 |
+| 0.5.0／43／3 | -0.8121153, -0.7244281, -0.0380509, 0.3402175, 0.9147704 | 743.380134743 → 705.389151785 | F／9 | 2.441788e-06 | 3.207902／12.796817 | 0.1824551, 0.2217412, 0.1819362, 0.2300686, 0.1947820 | 無 |
+| 0.5.0／43／4 | -0.6751061, -0.7463474, -0.0913542, 0.2633401, 0.8890254 | 732.219884183 → 699.968984564 | G／10 | 5.705401e-08 | 3.234083／12.793434 | 0.1835077, 0.2243595, 0.1804658, 0.2272104, 0.1956243 | [[1, 2]] |
+
+seed 42 的 v5 − v4 差異如下。v4 失敗折的終點取自先前保留的 SciPy 診斷，並再次用 production v4 重現拒絕。
+
+| 題庫／fold | Δ objective | max abs Δb | Δ 梯度範數 | Δ 迭代 |
+|---|---:|---:|---:|---:|
+| 0.4.2／0 | -8.412826e-12 | 5.503523e-07 | -1.529629e-05 | 1 |
+| 0.4.2／1 | 0.000000e+00 | 0.000000e+00 | 0.000000e+00 | 0 |
+| 0.4.2／2 | 0.000000e+00 | 0.000000e+00 | 0.000000e+00 | 0 |
+| 0.4.2／3 | 0.000000e+00 | 0.000000e+00 | 0.000000e+00 | 0 |
+| 0.4.2／4 | 0.000000e+00 | 0.000000e+00 | 0.000000e+00 | 0 |
+| 0.5.0／0 | 0.000000e+00 | 0.000000e+00 | 0.000000e+00 | 0 |
+| 0.5.0／1 | 0.000000e+00 | 0.000000e+00 | 0.000000e+00 | 0 |
+| 0.5.0／2 | 0.000000e+00 | 0.000000e+00 | 0.000000e+00 | 0 |
+| 0.5.0／3 | -9.597443e-10 | 5.659457e-06 | -1.892000e-04 | 2 |
+| 0.5.0／4 | 0.000000e+00 | 0.000000e+00 | 0.000000e+00 | 0 |
+
+Seed 41 與 43 各完成 5／5 折，最大梯度分別為 1.755431e-6、2.441788e-6。每折 objective 均下降。兩次順序反轉依既有規則報告。
+
+### 六模型、重載及獨立重跑
+
+Full、smoke 各 30 個 fold models，每模型 1,400 筆 OOF，共 8,400 筆。兩者均 completed、engineering、test_only=false、comparison_complete=false、formal_research_eligible=false，十項 integrity 全數為 true。每個 budget 逐一比對先前五模型的 7,000 列 OOF，檔案位元組相同，最大機率差 0。欄序、超參數、各折訓練診斷、XGBoost 內切與輪數相同。兩個 budget 的 IRT OOF、五組 b 與診斷相同。每個 budget 的 IRT 先預測再更新，1,400 筆預測、140 次場次重置，140 筆首題皆 θ=0、SE=1。
+
+| Budget | Configuration fingerprint | Run semantic fingerprint |
+|---|---|---|
+| full | `1a32394c0c612f3547d2fef776da9f0628dd390e512c9aa38d6e4a80e58eae70` | `fe301a2aeb78bd1b4ff0ba890736babd77e8544881e4f50a45a5dd1eede06f5e` |
+| smoke | `c5dd7abfed68283300c6d2c10f0f90eb40c75b078778fee670781ac5aeade5b3` | `480cec43115ec90615bf1991c5e429d34bb0ff4d38c21c389467b48779ddaf8e` |
+| repeat | `1a32394c0c612f3547d2fef776da9f0628dd390e512c9aa38d6e4a80e58eae70` | `fe301a2aeb78bd1b4ff0ba890736babd77e8544881e4f50a45a5dd1eede06f5e` |
+
+獨立 full 重跑逐一核對六個模型的 30 項 fold identities、六份 OOF 指紋與內容，以及所有逐折訓練診斷和重載結果。完整 fold identities、七項輸入指紋及 OOF 指紋分別保存在各 run 的 manifest.json 與 training_report.json。
+
+| Budget | Static XGBoost 輪數（折 0–4） | Optimized XGBoost 輪數 | 最大重載機率差（全部模型） |
+|---|---|---|---:|
+| full | 33, 44, 17, 168, 50 | 49, 37, 24, 60, 42 | 0 |
+| smoke | 19, 20, 17, 20, 20 | 20, 20, 18, 20, 20 | 0 |
+
+XGBoost 每折共用 89／23 人的內切並各自選輪，fallback 次數為 0。IRT 重載的 θ／SE 最大差均為 0。
+
+### 跨語言與工程邊界
+
+Production TypeScript estimateAbility、probability 與 Python 比對 mock 和目前五折 b、六種歷史、五個關卡及 3／6／9 選項，共 540 案例。θ／SE／機率最大差為 1.332268e-15／4.440892e-16／4.440892e-16。另以外折 3 的擬合參數與兩場實際生成作答重播 20 次九格答前預測，最大差為 5.551115e-16／5.551115e-16／2.220446e-16。既有兩場 mock 重播亦通過。
+
+前端以目前工作樹的來源副本搭配先前 lockfile 安裝的依賴重跑，16 passed。題庫、audio、plans 與 Firebase Emulator 沿用先前 PASS。研究資料與最終部署模型待團隊決議。人工驗收、merge commit 及 model-opt 整合 Pending，T7 為 conditional go。
+
+完整 ML 回歸 480 passed、0 failed、0 skipped，103.69 秒。保留原有 473 案例，另增 7 案例，涵蓋兩版 SciPy options／codec、兩項非法數值設定、run／fold 綁定、實際外折 3 與六模型 parity，以及梯度拒絕時的原子發布。歷史 140 人驗收顯式指定 v4。正式 CLI 實測未知版本、雙向 ftol 錯配、非法 optimizer、v4 外折 3 梯度拒絕都回傳 2，輸出目錄均未建立。
+
+歷史重建另外比較了兩種 metadata provenance。明示 override 的 v0.4.2 資料得到相同 OOF，但 feature dataset 與 split 指紋不同，故排除於歷史 identity 驗收。以 fixture 重建歷史預設查找環境，使用其 T4／T5 資料與 v4 full 重訓六模型，30 個 fold identities、6 份 OOF 指紋及 run 指紋 `2a9f79e148cb9a1051c3bc71cbd0ca51dabc40e640e0e7fa62a9969ef22a2c04` 均與先前重建產物相符。
+
+## M3.1 · User Local Manual Acceptance — PASS
+
+2026-12-05，使用者在本機執行 `manual-acceptance.ps1` 至 Git Diff Review，全程無錯誤。驗收目錄為 `C:\Users\user\AppData\Local\Temp\m31-manual-ba912364f374448a9c6b964032ed3609`。
+
+| ML 回歸驗收 | 結果 | 耗時 |
+| --- | --- | --- |
+| Codex Engineering Acceptance | 480 passed，0 failed，0 skipped | 103.69 秒 |
+| User Local Manual Acceptance | 480 passed，0 failed，0 skipped | 76.84 秒 |
+
+540-case parity、20-fold stress calibration 與 Firebase Emulator 的 PASS 均來自先前的 Codex 工程驗收。本機歷史／現行相容性定向測試為 3 passed、48 deselected，耗時 4.29 秒。48 項由 pytest `-k` 篩選排除，未計入 skipped 或 failed。
+
+本機環境為 Python 3.13.2、NumPy 2.1.3、SciPy 1.15.3、scikit-learn 1.8.0、XGBoost 3.2.0、joblib 1.5.3。
+
+題庫 `prototype-0.5.0`，seed 42。140 名兒童共 140 場、1,400 筆作答，其中 787 筆答對、613 筆答錯。有效場次 140、拒收 0、待處理 0，structural missing 7,280，outer folds 5。
+
+| 本機驗收項目 | 指紋 |
+| --- | --- |
+| Feature Dataset | `f04b8e3562fb5bb457f239c47d97dd06af5fb5921e609a5251a81cf284528bbc` |
+| Split | `499bc82c052460cd578286c3c3b0c6bc3e4f897b5dfd62c5a63a3c52e33be567` |
+| Full Configuration | `1a32394c0c612f3547d2fef776da9f0628dd390e512c9aa38d6e4a80e58eae70` |
+| Smoke Configuration | `c5dd7abfed68283300c6d2c10f0f90eb40c75b078778fee670781ac5aeade5b3` |
+
+Full 與 smoke 均使用 `t6-config-v5`、`optimizer_ftol=1e-13`。每種 budget 各完成六種模型、30 個 fold models 與 8,400 筆 OOF predictions，並通過全部十項 integrity checks 及所有 fold model reload checks。
+
+IRT 外折 3 的 full 與 smoke 結果相同。Objective 從 763.1729166094627 降至 714.9707547557068，梯度無窮範數為 5.45014902930685e-7。Optimizer 回報 `CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL`。估計的 b 為 `[-0.933407086342436, -0.8255814144783845, 0.21608014585633994, 0.6016453645711475, 0.9341335080175225]`。
+
+Git Diff Review 確認無未解衝突，`git diff --check` 與 `git diff --cached --check` 均通過。分支為 `feat/ml-bank-v050-compat`，HEAD 為 `1c8f0e8`，MERGE_HEAD 為 `ee6cd1e`。
+
+M3 與 T6 維持 Completed，M3.1 工程驗收與本機人工驗收均為 PASS。M3.1 merge commit 與整合至 `model-opt` 均為 Pending。T7 Engineering Readiness 為 **CONDITIONAL GO**，待 Git 整合及使用者批准。Formal Research Readiness 為 **Pending Team Decisions**。T7–T10 維持 Pending。

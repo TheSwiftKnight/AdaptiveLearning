@@ -6,12 +6,11 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ..data.ingest import canonical, fingerprint
-from .irt import MODEL_ID as IRT_MODEL_ID, PROFILE as IRT_PROFILE
+from .irt import CONFIG_VERSION, MODEL_ID as IRT_MODEL_ID, PROFILES
 from .registry import REGISTRY, model_specs
 from .xgboost_models import MODEL_FEATURE_SETS, approved_settings
 
 
-CONFIG_VERSION = "t6-config-v4"
 SEED_POLICY = "master_plus_fold_uint32"
 UINT32 = 2**32
 POLICIES = MappingProxyType({
@@ -70,9 +69,11 @@ class TrainingConfig:
     master_seed: int
     models: tuple[str, ...]
 
+    schema_version: str = CONFIG_VERSION
+
     def document(self):
         return {
-            "schema_version": CONFIG_VERSION,
+            "schema_version": self.schema_version,
             "purpose": self.purpose,
             "budget": self.budget,
             "master_seed": self.master_seed,
@@ -82,7 +83,7 @@ class TrainingConfig:
             "model_settings": {
                 **baseline_settings(self.budget),
                 **{model_id: approved_settings(self.budget) for model_id in MODEL_FEATURE_SETS},
-                IRT_MODEL_ID: dict(IRT_PROFILE),
+                IRT_MODEL_ID: dict(PROFILES[self.schema_version]),
             },
             "reload_atol": dict(RELOAD_ATOL),
         }
@@ -96,6 +97,8 @@ class TrainingConfig:
 
 
 def validate_config(config, specs, *, test_run):
+    if config.schema_version not in tuple(PROFILES):
+        raise ValueError("Unsupported training configuration schema")
     if config.purpose not in ("engineering", "research"):
         raise ValueError("Invalid training purpose")
     if config.budget not in ("full", "smoke"):
@@ -104,6 +107,8 @@ def validate_config(config, specs, *, test_run):
         raise ValueError("master_seed must be a uint32 integer")
     selected = _models(config.models, specs)
     if config.purpose == "research":
+        if config.schema_version != CONFIG_VERSION:
+            raise ValueError("Research requires the current training configuration")
         if test_run:
             raise ValueError("Research requires the production model registry")
         if config.budget != "full" or set(selected) != REGISTRY.keys():
@@ -125,7 +130,7 @@ def load_training_config(path, *, purpose, models=None, _test_registry=None):
         )
     if type(document) is not dict or document.keys() != keys:
         raise ValueError("Training configuration has unknown or missing keys")
-    if document["schema_version"] != CONFIG_VERSION:
+    if document["schema_version"] not in tuple(PROFILES):
         raise ValueError("Unsupported training configuration schema")
     if document["seed_policy"] != SEED_POLICY:
         raise ValueError("Unsupported seed policy")
@@ -135,7 +140,7 @@ def load_training_config(path, *, purpose, models=None, _test_registry=None):
     selected = configured if models is None else _models(models, specs)
     if not set(selected).issubset(configured):
         raise ValueError("Requested models must be a subset of the configured models")
-    config = TrainingConfig(purpose, document["budget"], document["master_seed"], selected)
+    config = TrainingConfig(purpose, document["budget"], document["master_seed"], selected, document["schema_version"])
     validate_config(config, specs, test_run=_test_registry is not None)
     # Canonical JSON compares types as well as values (for example true versus 1).
     approved = config.document()

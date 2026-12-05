@@ -1,11 +1,12 @@
 from copy import deepcopy
 from dataclasses import replace
 from hashlib import sha256
-from shutil import copytree
+from shutil import copyfile, copytree
 
 import numpy as np
 import pytest
 
+from adaptive_ml import cli
 from adaptive_ml.data import split as split_module
 from adaptive_ml.data.split import load_splits
 from adaptive_ml.features.schema import feature_names
@@ -13,6 +14,7 @@ from adaptive_ml.models.artifacts import raw_sha256
 from adaptive_ml.models.config import TrainingConfig
 from adaptive_ml.models.inputs import positive_class_probabilities, project_matrix, targets
 from adaptive_ml.models.train import run_training, validate_oof
+from conftest import HISTORICAL_BANK, HISTORICAL_PLANS
 from test_split import _rewrite_valid_derivative, _run
 from training_support import (MODEL_IDS, REGISTRY, ProbabilityDouble, pipeline, read_json, read_jsonl,
                               training_inputs)
@@ -174,15 +176,29 @@ def test_invalid_oof_with_aligned_second_model(oof, mutation, message):
         validate_oof({"test_static": mutated, "test_optimized": other}, split)
 
 
-def test_acceptance_140_children(tmp_path):
+def test_acceptance_140_children(tmp_path, monkeypatch):
+    # Recreate the old default lookup to retain the original metadata_mode in the fingerprints.
+    snapshot = tmp_path / "historical-repo"
+    for source, relative in ((HISTORICAL_BANK, "content/question_bank.json"),
+                             (HISTORICAL_PLANS, "web/src/setup/question-plans.json")):
+        destination = snapshot / relative
+        destination.parent.mkdir(parents=True)
+        copyfile(source, destination)
+    monkeypatch.setattr(cli, "_repository_root", lambda: snapshot)
     features, folds = pipeline(tmp_path, children=140)
     split = load_splits(features, folds)
+    for field in ("child_count", "session_count"):
+        assert split.report["dataset_summary"][field] == 140
+    assert split.report["dataset_summary"]["response_count"] == 1400
     assert split.report["dataset_summary"]["correct_count"] == 791
     assert split.report["dataset_summary"]["incorrect_count"] == 609
     out = tmp_path / "accepted"
-    full = replace(config(), budget="full")
+    full = replace(config(), budget="full", schema_version="t6-config-v4")
     run_training(features, folds, full, out, _test_registry=REGISTRY)
     report = read_json(out / "training_report.json")
+    assert report["inputs"]["bank_version"] == "prototype-0.4.2"
+    assert report["inputs"]["bank_fingerprint"] == "187acfb44350d83c6223682233595328f54fb23d8cec9bdcf579db3fb22d114f"
+    assert report["inputs"]["plans_fingerprint"] == "6e890e4c819349b299118362b2ad3a97e8f259233cc38c5279e03a4bab0b4e69"
     assert report["inputs"]["feature_dataset_fingerprint"] == "67949c3f5917fe7a0f2bea25f3bbad23280c04b5ac97ec8b65d88b676a442616"
     assert report["inputs"]["split_fingerprint"] == "3a6942dece4d2e880e37ecacc294a1747781bf23bab9d8f193f324023349bb14"
     assert report["inputs"]["formal_round1_eligible_sessions"] == 0

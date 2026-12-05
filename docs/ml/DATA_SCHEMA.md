@@ -6,8 +6,8 @@
 | Git Branch / Commit | `model-opt` / `8661ce295e36437765b28b3040d1a2065eeed6a6` |
 | Working Tree Status | 開始稽核時 clean，文件描述產出前的 HEAD。後續 session 先比對 HEAD、工作樹及引用檔案。 |
 | SPEC Version | Draft v0.4（2026-11-23） |
-| Question Bank Version | 稽核時為 `prototype-0.3.3`；M1.2 驗收為 `prototype-0.4.1`，M2.1 自動驗收的 bank 與 plans 均為 `prototype-0.4.2` |
-| Model Version | 前端 `mock-v2-five-stages`；離線 baseline 未定義研究版本號，booster 檔內 XGBoost 格式版本為 3.2.0 |
+| Question Bank Version | M3.1 工程驗收的 bank 與 plans 均為 `prototype-0.5.0`。歷史 M2.1／M3 回歸使用 `prototype-0.4.2` 快照。 |
+| Model Version | 稽核快照為 `mock-v2-five-stages`，M3.1 工程版為 `mock-v4-nine-grid-bridge`。離線訓練產物及參數版號見 T6。 |
 | Actual Data Availability | 使用者回報 Round 1 已開始收案。本機資料目錄僅有 synthetic fixture，未發現授權的真實 JSON export。 |
 | Unverified Components | 實際部署版本與 Rules、真實樣本數與資料品質、Round 2 正式資料、實機與 Emulator 整合、完整 baseline 重訓均為 UNVERIFIED。 |
 
@@ -68,7 +68,7 @@ SOURCE：`web/src/types/index.ts:30 Setup,57 SessionDraft,66 CompletedSession`�
 | question_id | string | 呈題的 item_id。與 bank_version 合成查表鍵 | 必有 string |
 | question_difficulty | int 1–5 | 題庫 level 的快照，離散設計關卡 | 無 |
 | question_type | string，color/size/shape/hybrid/knowledge/logic | 題庫 question_type | 核對允許的正式題型 |
-| n_options | int 3/6/9 | 呈題時選項數，推論 c=1/n | 必有 3/6/9 |
+| n_options | int 3/6/9 | 呈題時選項數，推論 c=1/n | 目前正式題為 9，歷史資料依配對題庫可為 3／6／9 |
 | selected_option | int 0…n_options−1 | 首擊在原始 options 陣列的位置 | 無 |
 | selected_option_id | string，題內 ID | 被點選的 options[index].option_id | 無 |
 | is_correct | boolean | selected_option_id 與 correct_option_id 相等 | 必有 boolean |
@@ -105,7 +105,7 @@ SOURCE：`web/src/types/index.ts:30 Setup,57 SessionDraft,66 CompletedSession`�
 | features.shape | 同上 | circle、square、triangle、star、heart、rabbit、watering_can、fish、umbrella |
 | features.size | 同上 | small、medium、large；大小題只用 small/large，唯一最大或最小 |
 | correct_option_id | 必填 string | 符合題目條件的唯一選項 ID，T3 依此與實際選項核對標籤 |
-| n_options | 必填 int | 當前 L0–5 依序 1、3、6、9、9、9 |
+| n_options | 必填 int | `prototype-0.5.0` 的 L1–5 都是 9，L0 練習為 1。歷史正式題仍依相符版本使用 3／6／9。 |
 | is_anchor | 必填 boolean | 跨 R1 計畫的共同校準題，練習必為 false |
 
 VERIFIED 執行含音檔存在／非空檢查的 validator 成功，版本一致。本批正式研究使用的版本見 §19。
@@ -320,7 +320,7 @@ train_records, test_records, train_children, test_children = split.get_fold(0)
 
 | 路徑 | `t6-artifacts-v1` 契約 |
 |---|---|
-| `training_config.json` | 解析後的 `t6-config-v4`，含 purpose、已選模型的固定排序、budget、master seed、seed policy、共用政策、六模型固定設定及重載容差對照。 |
+| `training_config.json` | 解析後的 `t6-config-v5`（歷史產物保留 v4），含 purpose、已選模型的固定排序、budget、master seed、seed policy、共用政策、六模型固定設定及重載容差對照。 |
 | `training_report.json` | `run` 保存用途、預算、請求和完成模型、折數、完成狀態、config 指紋及比較資格。 `inputs` 保存來源、資料資格、場數、T4/T5 身分及原檔雜湊。 `environment` 保存實測 Python、套件、OS、CPU、Git revision 及 thread 環境變數。 `models` 保存欄位、設定、警示、路徑及筆數。 `folds` 保存各折計數、標籤分布、seed、耗時及 fit 診斷。 `integrity` 保存 OOF、隔離、跨模型對齊及重載檢查。 |
 | `manifest.json` | 記錄 `test_only`、資料集與 split 指紋、設定指紋、各模型逐折 identity、各 OOF 語意指紋、run 語意指紋和產物 SHA-256。 |
 | `<model_id>/fold_<fold_id>/fold_manifest.json` | 保存 schema version、模型和折 ID、資料集和 split 綁定、訓練 identity、輸入契約及 feature set、固定欄序和欄數、seed、train/test 幼兒與作答數、設定、實作版本及所需套件版本、codec 格式、run-relative 路徑、模型原檔 SHA-256 及診斷。結構化輸入可使用 `null` 欄序與欄數。 |
