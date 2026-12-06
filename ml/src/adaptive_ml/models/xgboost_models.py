@@ -30,6 +30,11 @@ def approved_settings(budget):
     }
 
 
+def validate_refit_rounds(rounds, settings):
+    if type(rounds) is not int or not 1 <= rounds <= settings["max_rounds"]:
+        raise ValueError(f"Refit boosting rounds must be an integer in [1, {settings['max_rounds']}]")
+
+
 def _classifier():
     from xgboost import XGBClassifier, __version__
 
@@ -127,12 +132,16 @@ class XGBoostFoldModel:
             raise ValueError("Invalid XGBoost feature matrix")
         return matrix
 
-    def fit(self, inputs):
+    def _training_data(self, inputs, scope):
         matrix = self._matrix(inputs.values)
         labels = binary_training_labels(inputs.targets, len(matrix))
         distribution = _label_counts(labels)
         if not all(distribution.values()):
-            raise ValueError(f"Single-class outer training labels: {distribution}")
+            raise ValueError(f"Single-class {scope} training labels: {distribution}")
+        return matrix, labels
+
+    def fit(self, inputs):
+        matrix, labels = self._training_data(inputs, "outer")
         if type(inputs.fold_id) is not int or inputs.fold_id < 0:
             raise ValueError("XGBoost training requires a valid outer fold ID")
         settings = self.settings
@@ -149,13 +158,6 @@ class XGBoostFoldModel:
             best, score, executed = _early_stop(classifier, params, settings, matrix, labels, train, validation)
             rounds = best + 1
 
-        final = classifier(**params, n_estimators=rounds)
-        final.fit(matrix, labels, verbose=False)
-        booster = final.get_booster()
-        booster.feature_names = self.names
-        booster.set_attr(adaptive_ml_model_id=self.model_id, adaptive_ml_fold_id=str(inputs.fold_id))
-        self.estimator = final
-        self._validate_final(inputs.fold_id, rounds)
         return {
             **diagnostics,
             "max_rounds": settings["max_rounds"],
@@ -166,17 +168,46 @@ class XGBoostFoldModel:
             "early_stopped": 0 < executed < settings["max_rounds"],
             "fallback_used": reason is not None, "fallback_reason": reason,
             "exploration_fit_skipped": reason is not None,
+            **self._fit_fixed_rounds(classifier, params, matrix, labels, inputs, rounds),
+        }
+
+    def fit_full_data(self, inputs, *, rounds):
+        if inputs.fold_id is not None:
+            raise ValueError("Full-data XGBoost refit cannot carry an outer fold ID")
+        validate_refit_rounds(rounds, self.settings)
+        matrix, labels = self._training_data(inputs, "full-data")
+        params = {**self.settings["estimator"], "random_state": self.fold_seed}
+        return {
+            "selected_rounds": rounds,
+            **self._fit_fixed_rounds(_classifier(), params, matrix, labels, inputs, rounds),
+        }
+
+    def _fit_fixed_rounds(self, classifier, params, matrix, labels, inputs, rounds):
+        final = classifier(**params, n_estimators=rounds)
+        final.fit(matrix, labels, verbose=False)
+        booster = final.get_booster()
+        booster.feature_names = self.names
+        fold_attribute = None if inputs.fold_id is None else str(inputs.fold_id)
+        booster.set_attr(adaptive_ml_model_id=self.model_id, adaptive_ml_fold_id=fold_attribute)
+        self.estimator = final
+        self._validate_final(inputs.fold_id, rounds)
+        return {
             "final_training_child_count": len(set(inputs.groups)),
             "final_training_response_count": len(labels),
             "final_boosted_rounds": booster.num_boosted_rounds(),
             "final_fit_used_eval_set": False, "final_fit_used_early_stopping": False,
         }
 
+    def validate_full_data(self, rounds):
+        """Verify a fitted full-data booster using the shared native model contract."""
+        self._validate_final(None, rounds)
+
     def _validate_final(self, fold_id, rounds):
         booster = self.estimator.get_booster()
+        fold_attribute = None if fold_id is None else str(fold_id)
         if booster.attr("adaptive_ml_model_id") != self.model_id or booster.attr(
             "adaptive_ml_fold_id"
-        ) != str(fold_id):
+        ) != fold_attribute:
             raise ValueError("Native XGBoost model or fold ID mismatch")
         if booster.num_features() != len(self.names) or booster.feature_names != self.names:
             raise ValueError("Native XGBoost feature dimension or ordering mismatch")
@@ -219,4 +250,7 @@ def validate_loaded_model(model, manifest):
     rounds = diagnostics["selected_rounds"]
     if diagnostics["final_boosted_rounds"] != rounds:
         raise ValueError("Inconsistent final XGBoost round diagnostics")
-    model._validate_final(manifest["fold_id"], rounds)
+    fold_id = manifest["fold_id"]
+    if type(fold_id) is not int or fold_id < 0:
+        raise ValueError("Native XGBoost fold ID must be a nonnegative integer")
+    model._validate_final(fold_id, rounds)

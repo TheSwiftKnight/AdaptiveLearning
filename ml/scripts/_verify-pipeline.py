@@ -585,6 +585,45 @@ def verify_repeat(original, repeated):
     print("Sequential, Cold-start, bootstrap and offline report artifacts are byte-identical.")
 
 
+def verify_bundle(root, budget):
+    path = root / f"engineering-bundle-{budget}"
+    logs = root / "logs"
+    manifest = document(path / "manifest.json")
+    version = manifest["model_version"]
+    assert set(manifest["models"]) == MODELS
+    assert manifest["status"] == "complete" and manifest["purpose"] == "engineering"
+    assert manifest["formal_research_eligible"] is False
+    assert manifest["input_provenance"]["source_kind"] == "synthetic"
+    hashes = manifest["artifact_raw_sha256"]
+    assert relative_files(path) == hashes.keys() | {"manifest.json"}
+    assert all(sha256(path / name) == digest for name, digest in hashes.items())
+    for name, digest in manifest["input_raw_sha256"].items():
+        assert sha256(root / "features" / name) == digest
+    config = document(path / "refit_config.json")
+    assert config["training_configuration"]["budget"] == budget
+    assert config["xgboost_rounds"] == {"xgboost_static": 2, "xgboost_optimized": 3}
+    summary = document(path / "training_summary.json")
+    features = document(root / "features/feature_report.json")
+    for key in ("child_count", "session_count", "response_count"):
+        assert summary[key] == features[key], key
+    refit = json.loads((logs / f"Refit-{budget}.log").read_text(encoding="utf-8-sig"))
+    assert refit["prediction_parity"] == "passed"
+    assert refit["model_version"] == version and set(refit["models"]) == MODELS
+    for stage in ("Validate-Bundle", "Reload-Bundle"):
+        receipt = json.loads((logs / f"{stage}-{budget}.log").read_text(encoding="utf-8-sig"))
+        assert receipt["status"] == "passed" and receipt["model_version"] == version
+        assert set(receipt["models"]) == MODELS
+    print(f"Verified six-model {budget} Engineering Bundle: T4 binding, hashes, reload and prediction parity.")
+
+
+def verify_bundle_repeat(original, repeated):
+    files = relative_files(original)
+    assert relative_files(repeated) == files
+    for name in files:
+        assert (original / name).read_bytes() == (repeated / name).read_bytes(), name
+    print("Engineering Bundle manifest and all artifacts are byte-identical after an independent refit.")
+
+
 def main():
     if sys.flags.optimize:
         raise SystemExit("Run the artifact verifier without Python optimization to enable integrity checks.")
@@ -602,11 +641,21 @@ def main():
     repeat = commands.add_parser("repeat")
     repeat.add_argument("original", type=Path)
     repeat.add_argument("repeated", type=Path)
+    bundle = commands.add_parser("bundle")
+    bundle.add_argument("root", type=Path)
+    bundle.add_argument("budget", choices=("full", "smoke"))
+    bundle_repeat = commands.add_parser("bundle-repeat")
+    bundle_repeat.add_argument("original", type=Path)
+    bundle_repeat.add_argument("repeated", type=Path)
     args = parser.parse_args()
     if args.command == "dataset":
         verify_dataset(args.root, args.children, args.seed)
     elif args.command == "repeat":
         verify_repeat(args.original, args.repeated)
+    elif args.command == "bundle":
+        verify_bundle(args.root, args.budget)
+    elif args.command == "bundle-repeat":
+        verify_bundle_repeat(args.original, args.repeated)
     else:
         verify_evaluation(args.root, args.budget, args.path, subset=args.command == "subset")
 

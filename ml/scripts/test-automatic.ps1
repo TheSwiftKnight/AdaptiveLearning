@@ -22,7 +22,7 @@ $retention = @{
     Requested = !$KeepTemp; Status = 'SKIPPED'; Acceptance = 'FAIL'; Retention = 'complete'
     Reason = $(if ($KeepTemp) { 'keep_temp_requested' })
     Allowlist = @('pytest-temp'); Removed = [Collections.Generic.List[string]]::new()
-    SuccessRetention = 'evidence_only'; PytestAliases = $true
+    SuccessRetention = 'evidence_only'
 }
 
 exit (Invoke-Run 'test-automatic' 'repository' 'regression' 'all ML tests' $OutputDir @(
@@ -39,22 +39,48 @@ exit (Invoke-Run 'test-automatic' 'repository' 'regression' 'all ML tests' $Outp
     Invoke-Step 'Regression' {
         $xmlPath = Join-Path $run.Directory 'junit.xml'
         $countPath = Join-Path $run.Logs 'collected.txt'
+        $progressPath = Join-Path $run.Logs 'pytest-progress.txt'
         $testTemp = Join-Path $run.Directory 'pytest-temp'
         $launcher = @'
 import sys
 from pathlib import Path
 import pytest
 
-class CollectionReport:
-    def pytest_collection_finish(self, session):
-        Path(sys.argv[1]).write_text(str(session.testscollected or len(session.items)), encoding="utf-8")
+class RegressionProgress:
+    def __init__(self):
+        self.total = self.done = self.passed = self.failed = self.errors = 0
+        self.reports = {}
 
-sys.exit(pytest.main(sys.argv[2:], plugins=[CollectionReport()]))
+    def snapshot(self):
+        with Path(sys.argv[2]).open("a", encoding="ascii") as stream:
+            stream.write(f"{self.done} {self.total} {self.passed} {self.failed} {self.errors}\n")
+
+    def pytest_collection_finish(self, session):
+        self.total = session.testscollected or len(session.items)
+        Path(sys.argv[1]).write_text(str(self.total), encoding="utf-8")
+        self.snapshot()
+
+    def pytest_runtest_logreport(self, report):
+        self.reports.setdefault(report.nodeid, []).append(report)
+
+    def pytest_runtest_logfinish(self, nodeid):
+        reports = self.reports.pop(nodeid, ())
+        failed = any(report.failed and report.when == "call" for report in reports)
+        errors = any(report.failed and report.when != "call" for report in reports)
+        skipped = any(report.skipped for report in reports)
+        self.done += 1
+        self.failed += failed
+        self.errors += errors
+        self.passed += not (failed or errors or skipped)
+        self.snapshot()
+
+sys.exit(pytest.main(sys.argv[3:], plugins=[RegressionProgress()]))
 '@
         $failure = $null
         try {
-            Invoke-Logged 'Regression' python @('-', $countPath, 'ml/tests', '-q',
-                '-p', 'no:cacheprovider', '--basetemp', $testTemp, "--junitxml=$xmlPath") -InputText $launcher
+            Invoke-Logged 'Regression' python @('-', $countPath, $progressPath, 'ml/tests', '-q',
+                '-p', 'no:cacheprovider', '--basetemp', $testTemp, "--junitxml=$xmlPath") `
+                -InputText $launcher -ProgressFile $progressPath
         } catch { $failure = $_ }
         if (Test-Path -LiteralPath $xmlPath -PathType Leaf) {
             [xml]$results = Get-Content -LiteralPath $xmlPath -Raw -Encoding UTF8

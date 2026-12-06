@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Generate a fresh Round 1 dataset and verify T1 through Sequential and Cold-start T7 in engineering mode.
+Generate a fresh Round 1 dataset and verify T1 through T8 in engineering mode.
 .PARAMETER Children
 Number of generated children. Defaults to 140. Formal split needs at least five.
 .PARAMETER Seed
@@ -10,13 +10,13 @@ Full (default), smoke, or both. Both shares the same generated data, features an
 .PARAMETER SkipProtection
 Skip the CLI guard checks and legal evaluation subset.
 .PARAMETER SkipReproducibility
-Skip byte-for-byte repeat evaluation of each selected budget.
+Skip byte-for-byte repeat evaluation and Engineering Bundle refit of each selected budget.
 .PARAMETER SkipGitChecks
 Skip read-only verification of protected repository paths.
 .PARAMETER OutputDir
 New run directory under an existing parent. Defaults to data/report/synthetic/.
 .PARAMETER Cleanup
-Retain evaluation and acceptance evidence, then remove rebuildable data and training bundles.
+Retain evaluation, Engineering Bundles and acceptance evidence, then remove rebuildable intermediates.
 .EXAMPLE
 .\ml\scripts\run-synthetic.ps1 -Budget both
 #>
@@ -32,12 +32,100 @@ if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 
 $profiles = @(if ($Budget -eq 'both') { 'full'; 'smoke' } else { $Budget.ToLowerInvariant() })
 $modelStages = foreach ($profile in $profiles) { "Train-$profile"; "Evaluate-$profile"; "Verify-$profile" }
+$bundleStages = foreach ($profile in $profiles) { "Refit-$profile"; "Validate-Bundle-$profile"; "Reload-Bundle-$profile"; "Verify-Bundle-$profile" }
+$bundleRepeatStages = foreach ($profile in $profiles) { "Repeat-Refit-$profile"; "Verify-Bundle-Repeat-$profile" }
 $repeatStages = @('Repeat-Evaluation', 'Verify-Repeat')
 if ($profiles.Count -gt 1) { $repeatStages += @('Repeat-Evaluation-smoke', 'Verify-Repeat-smoke') }
+$repeatStages += $bundleRepeatStages
 $protectionStages = @('Research-Training', 'Research-Evaluation', 'Output-Protection',
     'Invalid-Model', 'Invalid-Mode', 'Research-Cold-Start', 'Alternate-Split', 'Wrong-Training-Binding',
     'Alternate-Generate', 'Alternate-Ingest', 'Alternate-Validate', 'Alternate-Features', 'Wrong-Dataset-Split',
-    'Evaluate-Subset', 'Verify-Subset', 'Protection-Integrity')
+    'Evaluate-Subset', 'Verify-Subset', 'Protection-Integrity', 'Research-Refit', 'Invalid-Refit-Rounds',
+    'Invalid-Refit-Config', 'Refit-Output-Protection', 'Untrusted-Bundle', 'Wrong-Bundle-Version',
+    'Tampered-Bundle', 'Bundle-Protection-Integrity')
+
+$bundleModels = @('per_level_mean', 'logistic_regression', 'random_forest', 'xgboost_static',
+    'xgboost_optimized', 'per_level_irt')
+
+function Get-RefitArgs($Profile, $Destination) {
+    # Explicit engineering acceptance settings only.
+    @('refit', '--input', "$($run.Directory)/features", '--config', "ml/configs/training_$Profile.json",
+        '--purpose', 'engineering', '--out', $Destination, '--xgboost-rounds', 'xgboost_static=2',
+        '--xgboost-rounds', 'xgboost_optimized=3', '--models') + $bundleModels
+}
+
+function Get-BundleBinding($Destination, $Version) {
+    @('--input', $Destination, '--expected-model-version', $Version, '--trusted-local')
+}
+
+function Invoke-BundleAcceptance($Profile) {
+    $out = $run.Directory
+    $destination = "$out/engineering-bundle-$Profile"
+    $before = @(Get-ArtifactSnapshot @("$out/features"))
+    Invoke-Cli "Refit-$Profile" (Get-RefitArgs $Profile $destination)
+    $receipt = Read-Artifact "$($run.Logs)/Refit-$Profile.log"
+    $binding = Get-BundleBinding $destination $receipt.model_version
+    Invoke-Cli "Validate-Bundle-$Profile" (@('validate-bundle') + $binding)
+    Invoke-Cli "Reload-Bundle-$Profile" (@('reload-bundle') + $binding)
+    Invoke-Step "Verify-Bundle-$Profile" {
+        Invoke-Logged "Verify-Bundle-$Profile" python @('ml/scripts/_verify-pipeline.py', 'bundle', $out, $Profile)
+        if (Compare-Object -ReferenceObject $before -DifferenceObject @(Get-ArtifactSnapshot @("$out/features"))) {
+            throw 'Refit modified the T4 input.'
+        }
+        $run.Summary.Add("Engineering Bundle ${Profile}: $destination | $($receipt.model_version) | six models, Prediction Parity passed")
+    }
+    if (!$SkipReproducibility) {
+        $repeat = "$out/engineering-bundle-repeat-$Profile"
+        $folders = @("$out/features", $destination)
+        $before = @(Get-ArtifactSnapshot $folders)
+        Invoke-Cli "Repeat-Refit-$Profile" (Get-RefitArgs $Profile $repeat)
+        Invoke-Step "Verify-Bundle-Repeat-$Profile" {
+            Invoke-Logged "Verify-Bundle-Repeat-$Profile" python @('ml/scripts/_verify-pipeline.py', 'bundle-repeat', $destination, $repeat)
+            if (Compare-Object -ReferenceObject $before -DifferenceObject @(Get-ArtifactSnapshot $folders)) {
+                throw 'Repeat refit modified the T4 input or primary Bundle.'
+            }
+            Add-LogSummary "Verify-Bundle-Repeat-$Profile"
+        }
+    }
+}
+
+function Invoke-BundleProtection($Profile) {
+    $out = $run.Directory
+    $bundle = "$out/engineering-bundle-$Profile"
+    $protection = [IO.Directory]::CreateDirectory("$out/protection").FullName
+    $folders = @("$out/features", $bundle)
+    $before = @(Get-ArtifactSnapshot $folders)
+    $receipt = Read-Artifact "$($run.Logs)/Refit-$Profile.log"
+    $invalidOut = "$protection/research-refit"
+    $research = @(Get-RefitArgs $Profile $invalidOut)
+    $research[[Array]::IndexOf($research, '--purpose') + 1] = 'research'
+    Invoke-Cli 'Research-Refit' $research 'Research refit is pending' $invalidOut
+    $invalidOut = "$protection/invalid-refit-rounds"
+    $invalid = @(Get-RefitArgs $Profile $invalidOut)
+    $invalid[[Array]::IndexOf($invalid, 'xgboost_static=2')] = 'xgboost_static=0'
+    Invoke-Cli 'Invalid-Refit-Rounds' $invalid 'boosting rounds' $invalidOut
+    $invalidConfig = "$protection/invalid-refit-config.json"
+    $invalidOut = "$protection/invalid-refit-config-bundle"
+    [IO.File]::WriteAllText($invalidConfig, '{"schema_version":"invalid"}')
+    $invalid = @(Get-RefitArgs $Profile $invalidOut)
+    $invalid[[Array]::IndexOf($invalid, '--config') + 1] = $invalidConfig
+    Invoke-Cli 'Invalid-Refit-Config' $invalid 'Training configuration has unknown or missing keys' $invalidOut
+    Invoke-Cli 'Refit-Output-Protection' (Get-RefitArgs $Profile $bundle) 'Bundle output already exists'
+    Invoke-Cli 'Untrusted-Bundle' @('reload-bundle', '--input', $bundle, '--expected-model-version', $receipt.model_version) 'trusted_local'
+    Invoke-Cli 'Wrong-Bundle-Version' (@('reload-bundle') + (Get-BundleBinding $bundle ('t8-eng-' + ('0' * 64)))) 'model_version'
+    $tampered = "$protection/tampered-bundle"
+    Invoke-Step 'Tampered-Bundle' {
+        Copy-Item -LiteralPath $bundle -Destination $tampered -Recurse
+        [IO.File]::AppendAllText("$tampered/training_summary.json", ' ')
+        Invoke-Logged 'Tampered-Bundle' python (@('-m', 'adaptive_ml.cli', 'reload-bundle') +
+            (Get-BundleBinding $tampered $receipt.model_version)) 'SHA-256'
+    }
+    Invoke-Step 'Bundle-Protection-Integrity' {
+        if (Compare-Object -ReferenceObject $before -DifferenceObject @(Get-ArtifactSnapshot $folders)) {
+            throw 'Bundle protection checks modified the T4 input or primary Bundle.'
+        }
+    }
+}
 
 function Invoke-SyntheticData($Destination, $Count, $DataSeed, $Prefix = '') {
     Invoke-Cli "${Prefix}Generate" @('generate', '--children', "$Count", '--seed', "$DataSeed", '--out', "$Destination/generated")
@@ -112,9 +200,10 @@ $retention = @{
     Requested = [bool]$Cleanup; Status = 'SKIPPED'; Acceptance = 'FAIL'; Retention = 'complete'
     Reason = $(if (!$Cleanup) { 'not_requested' })
     Allowlist = @('generated', 'raw', 'clean', 'features', 'folds', 'models-full', 'models-smoke',
-        'protection', 'evaluation-repeat-full', 'evaluation-repeat-smoke')
+        'protection', 'evaluation-repeat-full', 'evaluation-repeat-smoke',
+        'engineering-bundle-repeat-full', 'engineering-bundle-repeat-smoke')
     Removed = [Collections.Generic.List[string]]::new()
-    SuccessRetention = 'evidence_only'
+    SuccessRetention = 'evidence_and_engineering_bundles'
     SaveEvidence = {
         Assert-PlainPath $run.Directory
         $null = @(Get-SafeRunItems $run.Directory)
@@ -144,7 +233,7 @@ $retention = @{
         }
         $inventory | Set-Content -LiteralPath "$root/evidence/provenance.txt" -Encoding UTF8
         $verification = [IO.Directory]::CreateDirectory("$root/evidence/verification").FullName
-        $checks = foreach ($stage in @('Verify-Data') + $modelStages + $protectionStages + $repeatStages) {
+        $checks = foreach ($stage in @('Verify-Data') + $modelStages + $bundleStages + $protectionStages + $repeatStages) {
             if ($run.Stages[$stage]) { "$stage $($run.Stages[$stage])" }
         }
         $checks | Set-Content -LiteralPath "$verification/checks.txt" -Encoding UTF8
@@ -153,7 +242,7 @@ $retention = @{
 
 exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvariant()) $OutputDir (@(
     'Inputs', 'Environment', 'Dependencies', 'Generate', 'Ingest', 'Validate', 'Features', 'Split', 'Verify-Data'
-) + $modelStages + $protectionStages + $repeatStages + @('Git-Checks')) {
+) + $modelStages + $bundleStages + $protectionStages + $repeatStages + @('Git-Checks')) {
     if ($SkipProtection) {
         foreach ($stage in $protectionStages) { $run.Stages[$stage] = 'SKIPPED (selected by user)' }
     }
@@ -175,8 +264,12 @@ exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvar
         Add-LogSummary 'Verify-Data'
     }
     foreach ($profile in $profiles) { Invoke-ModelEvaluation $profile -Verify }
+    foreach ($profile in $profiles) { Invoke-BundleAcceptance $profile }
     $primary = $profiles[0]
-    if (!$SkipProtection) { Invoke-ProtectionChecks $primary }
+    if (!$SkipProtection) {
+        Invoke-ProtectionChecks $primary
+        Invoke-BundleProtection $primary
+    }
     if (!$SkipReproducibility) {
         foreach ($profile in $profiles) {
             $suffix = if ($profile -eq $primary) { '' } else { "-$profile" }

@@ -40,11 +40,14 @@ T7 為 In Progress。Checkpoint A–D 共用 `run_evaluation(features_dir, folds
 
 ### T8　指定模型重訓與匯出
 
-Frozen Model Bundle。先建置重訓與匯出機制，團隊實驗選模後以選定配置及完整合格資料重訓，凍結前處理、特徵契約、適用的 IRT 參數與版本資訊。
+先以 Synthetic／Fixture 驗收 Engineering Bundle 產出機制。正式選模與 Research Bundle 保留 Pending，須有完整合格的當前真實 R1 資料、收案與品質確認、團隊核准的模型配置及相應的比較證據。
 
-- **相依／檔案**：T6 訓練器、T7 比較結果、完整符合 T3 政策的 Round 1 dataset、團隊明確選定的 model/config；`delivery/export.py`。介面 `refit_export(dataset, selection, run_manifest)`。重新 fit 全量前處理及 estimator；XGB 正式樹數依預先約定規則（如各 inner 最佳輪數中位數），寫入選定 config。比較流程到報告即止，收到 selection 才能產正式 artifact。
-- **Bundle**：model_version、bank_version、feature schema／順序／缺值規則、fitted preprocessing、模型、推論範例、train manifest。記錄來源類型、輸入與配置 hash、程式 commit 與 dirty 狀態、依賴版本、seed、fold 檔指紋、政策版本、人場題數及收案完成／選模紀錄。部署格式待確認，候選方案包括 Mean 用 JSON，XGB 用 native JSON + 前處理，Logistic／RF 用同版本 sklearn pipeline 的 joblib（限可信本機 artifact）；IRT 用 `item_params_vX.json`，鍵為 model_version、bank_version、difficulty_by_level（字串 "1".."5" → finite float），診斷／SD 另檔。
-- **驗收**：逐一測六類匯出／載入，用空與非空歷史 golden cases 比對存檔前後 p（建議絕對誤差 ≤1e−6）。檢查 IRT schema 與現有 mock JSON 相容。synthetic 只寫 synthetic run 目錄，manifest 與版號標示 smoke；正式模式拒 synthetic/fixture、漏 selection、不完整或來源混合。使用新 run 目錄與完成標記，失敗的半成品不供載入。
+| Checkpoint | 範圍與驗收 |
+|---|---|
+| A · Full-data Refit Infrastructure | 驗證 T4 產物，依明示的 T6 版本化配置及模型集合重新 fit 全量前處理與模型。六模型沿用 T6 訓練器與資料限制，T5 folds、T6 fold models 和 T7 OOF 評分不作重訓輸入。工程 XGBoost 每模型須明示 1 至所用 profile `max_rounds` 的整數，固定輪數 fit 並停用 early stopping。正式 rounds 來源與決定規則 **[TBD]**，Pending 期間封鎖 research。回傳記憶體模型、診斷、配置與輸入身分。 |
+| B · Model Bundle Export | 將新工程模型、fitted preprocessing、特徵欄序及缺值規則、模型／題庫版本、來源／配置指紋、執行環境與推論範例寫入有工程標記的新目錄。沿用適用 codec，綁定雜湊及完成狀態。正式部署格式與研究核准證據仍待確認。 |
+| C · Model Reload & Validation | 驗證完整性、用途、版本及可信本機檔案後重載。對六類模型核對空／非空歷史的存檔前後機率，IRT 另核對五關參數、能力診斷及與前端 mock 的契約相容性。 |
+| D · CLI & Unified Acceptance | 串接既有 CLI／驗收腳本，驗證 Synthetic／Fixture 的重訓、匯出、重載，以及不合格來源、配置或身分的拒絕路徑。 |
 
 ### T9　本機 inference
 

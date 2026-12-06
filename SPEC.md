@@ -303,6 +303,16 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 
 待團隊確認的替代研究模型 **[TBD]** 包括 LLTM（以規則類型和近似干擾數描述難度。新版格數與視覺變化維度固定）、階層式 IRT（題目難度向關卡均值收縮）及無猜測參數的 Rasch。三者均未實作。是否納入正式比較、IRT 最終比較範圍、正式 R1 cohort 題庫、cold-start 評估目標、跨遊戲能力預測可行性及最終部署模型均待確認。
 
+### T8 指定模型全量重訓
+
+工程重訓使用已驗證的 Synthetic／Fixture Round 1 特徵，依明示的模型及版本化設定，重新擬合完整資料的前處理與模型。兩版 XGBoost 各需明示工程 boosting rounds，最終 fit 使用固定輪數。折模型及 held-out OOF 留在比較流程。正式選模與 Research Bundle 待完整合格的當前真實資料、團隊核准配置及正式 XGBoost 輪數政策 **[TBD]**。
+
+Engineering Bundle 以新目錄原子發布，記錄模型版本、來源與訓練身分、特徵契約、fitted model 與前處理、合計訓練摘要及逐檔 SHA-256。推論範例由綁定題庫及虛構場次建立。匯出格式供本機 Python 使用，正式部署格式 **[TBD]**。
+
+ML 統一驗收腳本在終端顯示已完成的測試或階段及耗時。執行中的階段在沒有內部計數時定期更新耗時。進度通道獨立於 CLI JSON、原始日誌、報告與 JUnit XML。
+
+Automatic 把本次 pytest 產物隔離在 `pytest-temp/`，成功後可整目錄清理。正式驗收報告、日誌與 JUnit 位於該目錄之外。Synthetic 成功後可清理明列的可重建目錄，並保留正式證據、評估產物及主 Engineering Bundle。Real 保留本機產物。
+
 ### 非 ML 基準
 - 固定選題（條件 A）
 - 規則式調難度：例如答對兩題升一關、答錯一題降一關（模擬比較用）

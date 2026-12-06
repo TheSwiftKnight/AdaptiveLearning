@@ -7,9 +7,8 @@ $reportRoot = Join-Path $repo 'data/report'
 function Assert-PlainPath($Path) {
     for ($current = $Path; $current; $current = Split-Path -Parent $current) {
         $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop
-        if ($item.PSProvider.Name -ne 'FileSystem' -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw "Unsafe filesystem path: $current"
-        }
+        if ($item.PSProvider.Name -ne 'FileSystem') { throw "Path is outside the FileSystem provider: $current" }
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Path fails reparse-point rule: $current" }
     }
 }
 
@@ -83,7 +82,9 @@ function Test-PytestAlias($Item, $PytestTemp) {
 function Get-SafeRunItems($Directory, $PytestTemp) {
     foreach ($item in (Get-ChildItem -LiteralPath $Directory -Force)) {
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-            if (!(Test-PytestAlias $item $PytestTemp)) { throw "Reparse point in run directory: $($item.FullName)" }
+            if (!(Test-PytestAlias $item $PytestTemp)) {
+                throw "Cleanup blocked by reparse-point rule: $($item.FullName)"
+            }
             $item
             continue
         }
@@ -97,6 +98,24 @@ function Get-RunSize($Directory, $PytestTemp) {
         Measure-Object -Property Length -Sum).Sum)
 }
 
+function Test-RetainedOutputName($Name) {
+    return $Name -in @('report.txt', 'logs', 'junit.xml', 'evidence', 'evaluation-full',
+        'evaluation-smoke', 'evaluation-subset', 'engineering-bundle-full', 'engineering-bundle-smoke')
+}
+
+function Get-CleanupTargetItems($Path, $PytestTemp) {
+    $items = @(Get-SafeRunItems $Path $PytestTemp)
+    # Automatic publishes evidence alongside pytest-temp. Everything inside it
+    # belongs to pytest, including mock acceptance runs.
+    if ($Path -ne $PytestTemp) {
+        $retained = @($items | Where-Object { Test-RetainedOutputName $_.Name })
+        if ($retained.Count) {
+            throw "Cleanup blocked by retained-output rule: $($retained.FullName -join '; ')"
+        }
+    }
+    $items
+}
+
 function Invoke-RunCleanup($RunDirectory, [string[]]$Targets, [string[]]$Allowlist, $Cleanup) {
     if (!$run.Directory -or $RunDirectory -ne $run.Directory) { throw 'Cleanup requires the current run directory.' }
     Assert-PlainPath $RunDirectory
@@ -107,30 +126,36 @@ function Invoke-RunCleanup($RunDirectory, [string[]]$Targets, [string[]]$Allowli
         }
     }
 
-    $pytestTemp = if ($Cleanup.PytestAliases) { Join-Path $RunDirectory 'pytest-temp' }
+    if ($run.Category -notin @('automatic', 'synthetic')) {
+        throw "Cleanup blocked by run-category rule: $RunDirectory ($($run.Category))"
+    }
+    $pytestTemp = if ($run.Category -eq 'automatic') { Join-Path $RunDirectory 'pytest-temp' }
     $paths = foreach ($target in $Targets) {
-        if ($target -notmatch '^[a-z][a-z0-9-]+$' -or $target -cnotin $Allowlist -or $target -in @('logs', 'evidence')) {
+        if ($target -cnotmatch '\A[a-z][a-z0-9-]+\z' -or $target -cnotin $Allowlist) {
             throw "Cleanup target is outside the allowlist: $target"
         }
         $path = Join-Path $RunDirectory $target
+        if (Test-RetainedOutputName $target) { throw "Cleanup blocked by retained-output rule: $path" }
+        if ($pytestTemp -and $path -ne $pytestTemp) { throw "Cleanup blocked by pytest-temp boundary rule: $path" }
         if ($path -eq $RunDirectory -or !(Test-Within $path $RunDirectory)) { throw 'Cleanup target escapes the run.' }
         if (!(Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue)) { continue }
         Assert-PlainPath $path
         if (!(Test-Path -LiteralPath $path -PathType Container)) { throw "Cleanup target is not a directory: $path" }
-        if (Get-SafeRunItems $path $pytestTemp | Where-Object Name -in @('report.txt', 'logs', 'junit.xml', 'evidence')) {
-            throw "Cleanup target contains retained evidence: $path"
-        }
+        $null = @(Get-CleanupTargetItems $path $pytestTemp)
         $path
     }
     $Cleanup.Before = Get-RunSize $RunDirectory $pytestTemp
+    $failure = $null
     try {
         foreach ($path in $paths) {
             Assert-PlainPath $path
-            $items = @(Get-SafeRunItems $path $pytestTemp)
+            $items = @(Get-CleanupTargetItems $path $pytestTemp)
             $Cleanup.Attempted = $true
             foreach ($alias in $items | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) {
                 $currentAlias = Get-Item -LiteralPath $alias.FullName -Force
-                if (!(Test-PytestAlias $currentAlias $pytestTemp)) { throw 'pytest alias changed during cleanup.' }
+                if (!(Test-PytestAlias $currentAlias $pytestTemp)) {
+                    throw "Cleanup blocked by pytest-alias rule after recheck: $($alias.FullName)"
+                }
                 # Delete the link itself without recursively opening its destination.
                 [IO.Directory]::Delete($alias.FullName, $false)
             }
@@ -138,8 +163,12 @@ function Invoke-RunCleanup($RunDirectory, [string[]]$Targets, [string[]]$Allowli
             if (Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue) { throw "Cleanup target remains: $path" }
             $Cleanup.Removed.Add((Split-Path -Leaf $path))
         }
+    } catch {
+        $failure = $_
+        throw
     } finally {
-        $Cleanup.After = Get-RunSize $RunDirectory $pytestTemp
+        try { $Cleanup.After = Get-RunSize $RunDirectory $pytestTemp }
+        catch { if (!$failure) { throw } }
     }
 }
 
@@ -167,6 +196,9 @@ function Invoke-Run($Name, $Source, $Purpose, $Profile, $Destination, [string[]]
     $run = @{
         Directory = $null; Stages = [ordered]@{}; Summary = [Collections.Generic.List[string]]::new()
         Private = $Source -eq 'real'; Overall = 'FAIL'; Started = [DateTimeOffset]::Now
+        Activity = $Name; Category = $Category
+        Interactive = $Host.Name -eq 'ConsoleHost' -and ![Console]::IsOutputRedirected -and
+            $ProgressPreference -notin @('SilentlyContinue', 'Ignore')
     }
     $run.Stages['Output'] = 'BLOCKED'
     foreach ($stage in $Stages) { $run.Stages[$stage] = 'BLOCKED' }
@@ -197,7 +229,7 @@ function Invoke-Run($Name, $Source, $Purpose, $Profile, $Destination, [string[]]
                 $Cleanup.Status = 'PASS'
                 $Cleanup.Retention = $Cleanup.SuccessRetention
                 if ($Category -eq 'synthetic') {
-                    $run.Summary.Add('Training bundles removed. Retained evidence supports metrics review. Model reload, training-run validation and cold-start reuse require rebuilt artifacts.')
+                    $run.Summary.Add('Primary Engineering Bundles remain available for reload and T9 reuse. Fold models require rebuilding.')
                 }
             }
         }
@@ -247,31 +279,91 @@ function Invoke-Run($Name, $Source, $Purpose, $Profile, $Destination, [string[]]
     return 1
 }
 
+function Show-AcceptanceProgress($Stage, $Timer, $ProgressFile, [switch]$Completed, [switch]$Text) {
+    if ($Completed) {
+        if ($run.Interactive) { Write-Progress -Id 1 -Activity $run.Activity -Completed }
+        return
+    }
+    $finished = 0
+    $skipped = 0
+    foreach ($name in $run.Stages.Keys) {
+        if ($name -eq $Stage) { continue }
+        if ($run.Stages[$name] -match '^(PASS|FAIL|EXPECTED_REJECTION)\b') { $finished++ }
+        elseif ($run.Stages[$name] -match '^SKIPPED\b') { $skipped++ }
+    }
+    $elapsed = $Timer.Elapsed.ToString('hh\:mm\:ss')
+    $status = "$Stage | $finished/$($run.Stages.Count) stages completed, $skipped skipped | elapsed $elapsed"
+    $percent = -1
+    if ($ProgressFile) {
+        # The launcher writes complete records to a sidecar, independent of pytest output.
+        $latest = Get-Content -LiteralPath $ProgressFile -Tail 1 -ErrorAction SilentlyContinue
+        if ($latest -match '^(\d+) (\d+) (\d+) (\d+) (\d+)$') {
+            $done, $total, $passed, $failed, $errors = $Matches[1..5]
+            $status += " | $done/$total tests completed, $passed passed, $failed failed, $errors errors"
+            if ([int]$total -gt 0) {
+                $percent = [int][Math]::Floor(100 * [int]$done / [int]$total)
+                $status += " ($percent%)"
+            }
+        }
+    }
+    if ($run.Interactive) {
+        Write-Progress -Id 1 -Activity $run.Activity -Status $status -PercentComplete $percent
+    } elseif ($Text) {
+        Write-Host $status
+    }
+}
+
 function Invoke-Step($Stage, [scriptblock]$Operation) {
-    Write-Host "Running $Stage"
-    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $currentStage = $Stage
+    $stepTimer = [Diagnostics.Stopwatch]::StartNew()
     $run.Stages[$Stage] = 'FAIL'
+    Show-AcceptanceProgress $Stage $stepTimer -Text
     try {
         $status = & $Operation
         $run.Stages[$Stage] = if ($status -eq 'EXPECTED_REJECTION') { $status } else { 'PASS' }
     } finally {
-        $run.Stages[$Stage] += " ($($timer.Elapsed.TotalSeconds.ToString('F2')) s)"
+        $run.Stages[$Stage] += " ($($stepTimer.Elapsed.TotalSeconds.ToString('F2')) s)"
+        Show-AcceptanceProgress $Stage $stepTimer -Completed
     }
 }
 
-function Invoke-Logged($Stage, $Command, [string[]]$Arguments, $ExpectedError, $FailureOutput, $InputText) {
+function Invoke-Logged($Stage, $Command, [string[]]$Arguments, $ExpectedError, $FailureOutput, $InputText, $ProgressFile) {
     $log = Join-Path $run.Logs "$Stage.log"
     $executable = Get-Command $Command -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (!$executable) { throw "$Stage requires $Command on PATH." }
-    [IO.File]::WriteAllText($log, '')
-    $ErrorActionPreference = 'Continue'
-    & {
-        if ($InputText) { $InputText | & $executable.Source @Arguments 2>&1 }
-        else { & $executable.Source @Arguments 2>&1 }
-    } | ForEach-Object { "$_" } |
-        Add-Content -LiteralPath $log -Encoding UTF8 -ErrorAction Stop
-    $code = $LASTEXITCODE
-    $ErrorActionPreference = 'Stop'
+    $worker = [PowerShell]::Create()
+    $progressStage = if ($currentStage) { $currentStage } else { $Stage }
+    $timer = if ($stepTimer) { $stepTimer } else { [Diagnostics.Stopwatch]::StartNew() }
+    $nextText = $timer.Elapsed.TotalSeconds + 10
+    try {
+        # Keep the native PowerShell pipeline running while the caller renders progress.
+        $null = $worker.AddScript({
+            param($Executable, [string[]]$NativeArgs, $LogPath, $Stdin, $WorkingDirectory)
+            $ErrorActionPreference = 'Stop'
+            Set-Location -LiteralPath $WorkingDirectory
+            [IO.File]::WriteAllText($LogPath, '')
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+            & {
+                if ($Stdin) { $Stdin | & $Executable @NativeArgs 2>&1 }
+                else { & $Executable @NativeArgs 2>&1 }
+            } | ForEach-Object { "$_" } |
+                Add-Content -LiteralPath $LogPath -Encoding UTF8 -ErrorAction Stop
+            $LASTEXITCODE
+        }.ToString()).AddArgument($executable.Source).AddArgument($Arguments).
+            AddArgument($log).AddArgument($InputText).AddArgument((Get-Location).ProviderPath)
+        $pending = $worker.BeginInvoke()
+        while (!$pending.AsyncWaitHandle.WaitOne(1000)) {
+            $textDue = $timer.Elapsed.TotalSeconds -ge $nextText
+            Show-AcceptanceProgress $progressStage $timer $ProgressFile -Text:$textDue
+            if ($textDue) { $nextText += 10 }
+        }
+        $codes = $worker.EndInvoke($pending)
+        $code = if ($codes.Count -eq 1) { [int]$codes[0] }
+        if ($ProgressFile) { Show-AcceptanceProgress $progressStage $timer $ProgressFile -Text }
+    } finally {
+        $worker.Dispose()
+    }
     $raw = [string](Get-Content -LiteralPath $log -Raw)
     if ($ExpectedError) {
         if ($code -ne 2 -or $raw -notmatch $ExpectedError) {
