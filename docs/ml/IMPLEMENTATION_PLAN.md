@@ -25,7 +25,7 @@ M3.1 已完成；現行 v0.5.0/v5，歷史 v0.4.2/v4 隔離。不得用 outer te
 
 ### T7　評估與配對比較
 
-T7 為 In Progress。Checkpoint A／B 已通過工程及本機人工驗收，可使用 `run_evaluation(features_dir, folds_dir, training_dir, config, out)` 或 `adaptive-ml evaluate`。Checkpoint C 固定前綴預測與 Checkpoint D 幼兒層級 bootstrap、區間、HTML 和最終整合維持 Pending。正式研究須先取得團隊決議。 [Development Progress](DEVELOPMENT_PROGRESS.md)
+T7 為 In Progress。Checkpoint A–C 可使用 `run_evaluation(features_dir, folds_dir, training_dir, config, out)` 或 `adaptive-ml evaluate`。Checkpoint D 的幼兒層級 bootstrap、區間、HTML 和最終整合仍待實作。正式研究須先取得團隊決議。 [Development Progress](DEVELOPMENT_PROGRESS.md)
 
 日常工程操作與驗收請見 [ML README](../../ml/README.md#3-usage--acceptance) 及 [Development Progress](DEVELOPMENT_PROGRESS.md)。
 
@@ -33,7 +33,7 @@ T7 為 In Progress。Checkpoint A／B 已通過工程及本機人工驗收，可
 - **指標**：一般逐題（持續更新）OOF 為主。輸出 pooled、per-fold、per-level 的 ROC-AUC、Log Loss、Brier、ECE、calibration intercept/slope 及 accuracy（threshold .5）。Log Loss 與 logit 計算採固定 epsilon=1e−6，保留原始 p 作其他指標。校準擬合 logit(E[y])=α+β logit(p)，理想值 0/1；單類無 AUC、常數預測／完全分離／不收斂無可識別斜率時用 NA 與原因。此回歸僅作診斷。
 - **Checkpoint A／B 校準表**：全體與逐折至多 10 個等頻 bins，每關至多 5 個。同 p 保持在同箱，常數機率採一箱。另保存固定十箱的機率直方圖。校準圖與區間屬 Checkpoint D 規劃。
 - **不確定性**：列有效 fold 數、fold 平均 ± SD。建議固定 seed、按 child 整群有放回抽樣 1000 次，同次抽樣對所有模型共用，報 pooled metrics 與 Optimized 減 Static 的 paired Δ、percentile 95% CI，以及無法計算的次數。每次保留被重抽孩子的全部列及重數，圖的區間可固定原箱邊界按相同群集重抽。此區間條件於既有 OOF fits，未包含完整重訓／選模不確定性。
-- **Cold-start 提案**：held-out 每場分別凍結前 k=0/3/5 筆，剩餘題不再更新。主比較皆預測原序 **6–10** 的相同五題，保留同一候選題／題序，只改所有模型可見的 prefix。另可報各 k 的完整後綴 k+1..10，分母不同，僅描述。列每個 k 的人／題／level、按 level/seq 分層，靜態模型各 k 應完全相同。此分析衡量既有固定題序後五題的資訊效益，不能外推至所有關卡。一般 OOF 仍逐題更新。
+- **Checkpoint C**：依 T5 test fold 重載 T6 模型。每場分別凍結前 k=0/3/5 筆，以相同候選題與題序預測 Q6–Q10。驗證各模型／k 的唯一鍵、折次、幼兒、標籤、有限機率及共同覆蓋。Per-level Mean 與 Static XGBoost 的逐題機率須跨 k 完全相同。沿用七個指標，提供 pooled、各折、難度 1–5、題序 6–10 及分折平均／樣本標準差。每一分層保留幼兒、場次及作答數。此分析衡量固定題序後五題的資訊效益。CLI 的 `cold-start` 與 `both` 使用既有 Full／Smoke 設定範本；預設 `sequential`。
 - **Checkpoint B 輸出**：原子發布 canonical 指標、校準與直方圖、幼兒及場次加總、十組配對點估計、resolved config、report 及 manifest。以 M3.1 Full／Smoke 與歷史 v0.4.2 驗證，並比對重跑指紋。Round 2 A 的外部預測與 B 的選題分布差異留待後續研究。
 
 ### T8　指定模型重訓與匯出

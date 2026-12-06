@@ -289,3 +289,14 @@ from adaptive_ml.models.train import run_training
 | `entity_summaries.jsonl` | `model_id` | `scope=child` 或 `session`。 `child_id` 記錄所屬幼兒，`row_count` 為實際作答數，`session_count` 為實際場數。 `brier_sum`、`log_loss_sum` 為有限浮點加總，`correct_prediction_count` 為整數。此表可重組 additive loss 的分子與分母，留在受控的評估目錄。 |
 
 Reliability 表的 `child_count` 與 `positive_count` 為箱內分母。其 `row_count` 及 `session_count`／`negative_count` 來自整個 scope。所有 JSONL 採主鍵升冪及 canonical JSON。 `manifest.json` 保存 schema、逐表主鍵、列數、canonical 語意指紋，以及每個輸出檔的 raw SHA-256。 `evaluation_config.json` 保存實際解析後的模型集合與政策。 `evaluation_report.json` 保存 scope 或六模型覆蓋狀態、來源及正式評估資格、未請求配對、undefined 計數及 XGBoost 各折 seed、內切 diagnostic、fallback 與選輪。 `status=completed` 表示此次 sequential request 完成。
+
+### Cold-start 評估
+
+`--mode cold-start` 發布下列兩張表，`--mode both` 同時發布 Sequential 表。兩表沿用 `t7-artifacts-v1`、canonical JSONL 與 manifest 雜湊，固定 `scenario="cold-start"`、`k=0/3/5`。
+
+| 檔名 | 主鍵 | 其餘欄位與語意 |
+| --- | --- | --- |
+| `cold_start_predictions.jsonl` | `scenario, k, model_id, session_id, seq_num` | `seq_num=6..10`。每個模型與 k 完整涵蓋相同的 held-out keys，`fold_id`、`child_id`、`level`、`y_true` 對應 T4／T5；`p_predicted` 為有限的 [0,1] 機率。IRT 的 `theta_before`、`se_before` 為固定前綴的 EAP 結果，k=0 為 (0,1)；其他模型兩欄為 null。逐題表留在受控評估目錄。 |
+| `cold_start_metrics.jsonl` | `scenario, k, scope, scope_id, model_id, metric, statistic` | 欄位同 Sequential 指標表。每個 k 各有 pooled、fold、level、fold_summary 及 `scope=seq`（`scope_id=6..10`）。逐題序 ECE 使用至多五個等頻箱，其餘 scope 沿用 Sequential 的箱數與規則。 |
+
+報告的 `cold_start` 記錄前綴長度、目標題序、逐 k 共同分母、預測總列數、共同覆蓋及通過跨 k 檢查的靜態模型。`evaluated_oof_count` 計入的仍是 Sequential 預測，Cold-start 列數另記於 `cold_start.prediction_count`。

@@ -1,4 +1,4 @@
-"""Run sequential evaluation and publish a complete output directory once."""
+"""Run evaluation and publish a complete output directory once."""
 
 import os
 from dataclasses import replace
@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from ..models.artifacts import publish_directory
+from .cold_start import cold_start_tables
 from .comparison import xgboost_diagnostics
 from .config import validate_evaluation_config
 from .inputs import load_evaluation_inputs
@@ -14,7 +15,7 @@ from .sequential import sequential_tables
 
 
 def run_evaluation(features_dir, folds_dir, training_dir, config, out):
-    """Evaluate an existing T6 run using its validated held-out predictions."""
+    """Evaluate an existing T6 run using the requested held-out evaluation modes."""
     validate_evaluation_config(config)
     sources = tuple(Path(directory).resolve() for directory in (features_dir, folds_dir, training_dir))
     out = Path(out)
@@ -27,7 +28,11 @@ def run_evaluation(features_dir, folds_dir, training_dir, config, out):
     inputs = load_evaluation_inputs(*sources, config)
     resolved = replace(config, models=inputs.models)
     xgboost = xgboost_diagnostics(inputs)
-    tables, unrequested = sequential_tables(inputs)
+    tables, unrequested = {}, []
+    if config.mode != "cold-start":
+        tables, unrequested = sequential_tables(inputs)
+    if config.mode != "sequential":
+        tables.update(cold_start_tables(inputs, sources[2]))
 
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent, prefix=".t7-") as temporary:

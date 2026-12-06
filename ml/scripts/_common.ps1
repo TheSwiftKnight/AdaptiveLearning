@@ -374,10 +374,11 @@ function Invoke-FeatureSplit($Source, $SplitMode) {
     $run.Summary.Add("Split fingerprint: $($split.fingerprints.split_fingerprint)")
 }
 
-function Get-EvaluationArgs($Budget, $Destination) {
+function Get-EvaluationArgs($Budget, $Destination, $Mode = 'both') {
     $out = $run.Directory
     @('evaluate', '--input', "$out/features", '--folds', "$out/folds", '--training', "$out/models-$Budget",
-      '--config', "ml/configs/evaluation_$Budget.json", '--purpose', 'engineering', '--out', $Destination)
+      '--config', "ml/configs/evaluation_$Budget.json", '--purpose', 'engineering',
+      '--mode', $Mode, '--out', $Destination)
 }
 
 function Confirm-PipelineFiles([string[]]$Budgets, [switch]$Verify) {
@@ -410,20 +411,30 @@ function Invoke-ModelEvaluation($Budget, [switch]$Verify) {
         }
     }
     $report = Read-Artifact "$evaluation/evaluation_report.json"
-    $run.Summary.Add("Evaluation ${Budget}: $(@($report.model_ids).Count) models, $($report.outer_fold_count) folds, $($report.verified_fold_model_count) verified fold models, $($report.evaluated_oof_count) OOF")
+    $run.Summary.Add("Evaluation ${Budget}: $(@($report.model_ids).Count) models, $($report.outer_fold_count) folds, $($report.verified_fold_model_count) verified fold models, $($report.evaluated_oof_count) Sequential OOF, $($report.cold_start.prediction_count) Cold-start predictions")
+    foreach ($support in $report.cold_start.support_by_k) {
+        $run.Summary.Add("Cold-start k=$($support.k): $($support.child_count) children, $($support.session_count) sessions, $($support.row_count) Q6-Q10 responses per model")
+    }
     $run.Summary.Add("Scope complete: $($report.requested_scope_complete) | Six models: $($report.six_model_coverage) | Shared XGBoost policy: $($report.xgboost_shared_policy_verified)")
     $run.Summary.Add("Formal research evaluation eligible: $($report.formal_evaluation_eligible) ($($report.eligibility_reasons -join ', '))")
     $run.Summary.Add("Evaluation fingerprint: $($report.evaluation_run_fingerprint)")
-    $run.Summary.Add('Model                      AUC      LogLoss  Brier    Accuracy ECE')
-    $pooled = Get-Content -LiteralPath "$evaluation/sequential_metrics.jsonl" -Encoding UTF8 |
-        ForEach-Object { $_ | ConvertFrom-Json } | Where-Object scope -eq 'pooled'
-    foreach ($model in $report.model_ids) {
-        $metrics = @{}
-        foreach ($row in $pooled | Where-Object model_id -eq $model) { $metrics[$row.metric] = $row.value }
-        $values = foreach ($metric in 'roc_auc', 'log_loss', 'brier_score', 'accuracy', 'ece') {
-            if ($null -eq $metrics[$metric]) { '  N/A  ' } else { '{0,7:F4}' -f $metrics[$metric] }
+    foreach ($name in 'sequential_metrics.jsonl', 'cold_start_metrics.jsonl') {
+        $pooled = Get-Content -LiteralPath "$evaluation/$name" -Encoding UTF8 |
+            ForEach-Object { $_ | ConvertFrom-Json } | Where-Object scope -eq 'pooled'
+        foreach ($group in $pooled | Group-Object k) {
+            $first = $group.Group[0]
+            $heading = if ($null -eq $first.k) { 'Sequential' } else { "Cold-start k=$($first.k)" }
+            $run.Summary.Add($heading)
+            $run.Summary.Add('Model                      AUC      LogLoss  Brier    Accuracy ECE')
+            foreach ($model in $report.model_ids) {
+                $metrics = @{}
+                foreach ($row in $group.Group | Where-Object model_id -eq $model) { $metrics[$row.metric] = $row.value }
+                $values = foreach ($metric in 'roc_auc', 'log_loss', 'brier_score', 'accuracy', 'ece') {
+                    if ($null -eq $metrics[$metric]) { '  N/A  ' } else { '{0,7:F4}' -f $metrics[$metric] }
+                }
+                $run.Summary.Add(('{0,-25} {1}' -f $model, ($values -join '  ')))
+            }
         }
-        $run.Summary.Add(('{0,-25} {1}' -f $model, ($values -join '  ')))
     }
     $run.Summary.Add("Evaluation artifacts: $evaluation")
 }

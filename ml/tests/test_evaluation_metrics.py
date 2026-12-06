@@ -47,7 +47,7 @@ def test_duplicate_config_key(tmp_path):
 
 
 @pytest.mark.parametrize("overrides", [
-    {"purpose": "research"}, {"mode": "cold-start"}, {"mode": "both"}, {"models": ()},
+    {"purpose": "research"}, {"mode": "invalid"}, {"models": ()},
     {"models": ("test_double",)}, {"models": ("per_level_mean", "per_level_mean")},
 ])
 def test_invalid_api_config(overrides):

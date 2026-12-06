@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Run local ingestion through sequential engineering evaluation on a Firebase export.
+Run local ingestion through Sequential and Cold-start engineering evaluation on a Firebase export.
 .PARAMETER InputPath
 Required local JSON export. Relative paths are resolved from the invoking directory.
 .PARAMETER Format
@@ -40,7 +40,7 @@ $budgetName = $Budget.ToLowerInvariant()
 
 exit (Invoke-Run 'run-real' $source $Purpose "$budgetName / $SplitMode split" $OutputDir @(
     'Research-Gate', 'Inputs', 'Export', 'Environment', 'Dependencies', 'Ingest', 'Validate',
-    'Eligibility', 'Features', 'Split', "Train-$budgetName", "Evaluate-$budgetName"
+    'Eligibility', 'Features', 'Split', "Train-$budgetName", "Evaluate-$budgetName", "Verify-$budgetName"
 ) {
     $run.Summary.Add("Input source: local $source JSON ($Format format); provenance manifest supplied: $([bool]$Manifest)")
     $run.Summary.Add('Formal research evaluation eligible: False (T7 research protocol pending team decisions)')
@@ -49,7 +49,7 @@ exit (Invoke-Run 'run-real' $source $Purpose "$budgetName / $SplitMode split" $O
         throw 'Research-Gate: T7 research protocol is pending team decisions.'
     }
     $run.Stages['Research-Gate'] = 'SKIPPED (engineering purpose)'
-    Confirm-PipelineFiles @($budgetName)
+    Confirm-PipelineFiles @($budgetName) -Verify
     $paths = @{}
     Invoke-Step 'Export' {
         if (!$InputPath) { throw 'Export: supply -InputPath to a local JSON file.' }
@@ -84,5 +84,5 @@ exit (Invoke-Run 'run-real' $source $Purpose "$budgetName / $SplitMode split" $O
         }
     }
     Invoke-FeatureSplit $source $SplitMode.ToLowerInvariant()
-    Invoke-ModelEvaluation $budgetName
+    Invoke-ModelEvaluation $budgetName -Verify
 } 'real' "-$budgetName" $null @($InputPath, $Manifest))

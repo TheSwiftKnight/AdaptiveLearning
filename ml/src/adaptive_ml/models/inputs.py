@@ -24,6 +24,16 @@ def project_matrix(records, feature_set):
     return np.asarray(rows, dtype=np.float64).reshape(len(rows), width)
 
 
+def project_model_inputs(spec, records):
+    if spec.record_projection is not None:
+        return spec.record_projection(records)
+    if spec.feature_set is not None:
+        return project_matrix(records, spec.feature_set)
+    if spec.structured_projection is None:
+        raise ValueError("Structured model requires an input projection")
+    return spec.structured_projection(tuple(dict(row["features"]) for row in records))
+
+
 def target_value(record):
     value = record["target"]["is_correct"]
     if type(value) is not bool:
