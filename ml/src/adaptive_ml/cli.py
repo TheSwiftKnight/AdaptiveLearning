@@ -153,6 +153,60 @@ def _evaluate(args):
     return run_evaluation(args.input, args.folds, args.training, config, args.out)
 
 
+def _bundle_bank(path):
+    bank, _ = _metadata_paths(path, no_plans=True)
+    return json.loads(bank.read_bytes())
+
+
+def _refit(args):
+    from .delivery.bundle import check_bundle_destination, export_model_bundle
+    from .delivery.parity import verify_prediction_parity
+    from .delivery.refit import refit_models
+    from .delivery.reload import load_model_bundle
+    from .models.config import load_training_config
+
+    if args.purpose == "research":
+        raise ValueError("Research refit is pending cohort, selection and boosting-rounds policy approval")
+    out = check_bundle_destination(args.out, args.input)
+    config = load_training_config(args.config, purpose=args.purpose, models=args.models)
+    rounds = dict(args.xgboost_rounds)
+    if len(rounds) != len(args.xgboost_rounds):
+        raise ValueError("Duplicate XGBoost rounds for a model")
+    bank = _bundle_bank(args.bank)
+    result = refit_models(args.input, config, xgboost_rounds=rounds)
+
+    def verify(stage, manifest, examples):
+        loaded = load_model_bundle(stage, expected_model_version=manifest["model_version"], bank=bank,
+                                   trusted_local=True)
+        verify_prediction_parity(result.models, loaded, examples)
+
+    manifest = export_model_bundle(result, out, bank=bank, verify=verify)
+    return {"model_version": manifest["model_version"], "models": sorted(manifest["models"]),
+            "purpose": "engineering", "prediction_parity": "passed", "formal_research_eligible": False}
+
+
+def _boosting_rounds(value):
+    model, separator, rounds = value.partition("=")
+    if separator and model:
+        try:
+            return model, int(rounds)
+        except ValueError:
+            pass
+    raise argparse.ArgumentTypeError("Expected MODEL_ID=INTEGER")
+
+
+def _bundle_access(args):
+    from .delivery.reload import load_model_bundle, validate_model_bundle
+
+    binding = {"expected_model_version": args.expected_model_version, "bank": _bundle_bank(args.bank),
+               "trusted_local": args.trusted_local}
+    if args.command == "reload-bundle":
+        models = load_model_bundle(args.input, **binding)
+    else:
+        models = validate_model_bundle(args.input, **binding)["models"]
+    return {"model_version": args.expected_model_version, "models": sorted(models), "status": "passed"}
+
+
 def main(argv=None, *, _test_registry=None):
     parser = argparse.ArgumentParser(prog="adaptive-ml")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -213,17 +267,40 @@ def main(argv=None, *, _test_registry=None):
     evaluate.add_argument("--purpose", choices=("engineering", "research"), required=True)
     evaluate.add_argument("--models", nargs="+", metavar="MODEL_ID")
     evaluate.add_argument("--mode", choices=EVALUATION_MODES, default="sequential")
+    evaluate.set_defaults(run=_evaluate)
 
-    for command in (reader, generator, validator, features, split, train, evaluate):
+    refit = commands.add_parser("refit", help="Refit explicit models and export a verified Engineering Bundle")
+    refit.set_defaults(run=_refit)
+    refit.add_argument("--input", type=Path, required=True, help="Output directory from features")
+    refit.add_argument("--config", type=Path, required=True)
+    refit.add_argument("--purpose", choices=("engineering", "research"), required=True)
+    refit.add_argument("--models", nargs="+", metavar="MODEL_ID", required=True)
+    refit.add_argument("--xgboost-rounds", type=_boosting_rounds, action="append", default=[],
+                       metavar="MODEL_ID=INTEGER", help="Repeat once for each requested XGBoost model")
+    refit.add_argument("--bank", type=Path, help="Override content/question_bank.json")
+
+    for name, help_text in (("validate-bundle", "Verify Engineering Bundle metadata and hashes"),
+                            ("reload-bundle", "Verify and reload a trusted local Engineering Bundle")):
+        bundle = commands.add_parser(name, help=help_text)
+        bundle.set_defaults(run=_bundle_access)
+        bundle.add_argument("--input", type=Path, required=True, help="Engineering Bundle directory")
+        bundle.add_argument("--expected-model-version", required=True, help="Version from trusted export record")
+        bundle.add_argument("--bank", type=Path, help="Override content/question_bank.json")
+        bundle.add_argument("--trusted-local", action="store_true", help="Confirm a stable, trusted local artifact")
+
+    for command in (reader, generator, validator, features, split, train, evaluate, refit):
         command.add_argument("--out", type=Path, required=True, help="New output directory")
     args = parser.parse_args(argv)
-    if args.command in ("train", "evaluate"):
+    if args.command == "train" or hasattr(args, "run"):
         try:
-            result = _train(args, test_registry=_test_registry) if args.command == "train" else _evaluate(args)
+            result = _train(args, test_registry=_test_registry) if args.command == "train" else args.run(args)
         except (OSError, ValueError, KeyError, TypeError) as error:
             parser.exit(2, f"adaptive-ml: {error}\n")
         print(json.dumps(result, sort_keys=True))
         return 0
+
+    from .models.artifacts import publish_directory
+
     out = args.out.resolve()
     try:
         if out.exists():
@@ -233,7 +310,7 @@ def main(argv=None, *, _test_registry=None):
             stage = Path(temporary) / "output"
             stage.mkdir()
             counts, failed = args.handler(args, stage)
-            stage.rename(out)
+            publish_directory(stage, out)
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(2, f"adaptive-ml: {error}\n")
     print(json.dumps(counts, sort_keys=True))

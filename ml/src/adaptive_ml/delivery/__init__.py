@@ -1,0 +1,1 @@
+"""Full-data model delivery."""

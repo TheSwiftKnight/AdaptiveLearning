@@ -2,6 +2,9 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
+
+import pytest
 
 from conftest import BANK, FIXTURE, PLANS, ROOT
 
@@ -53,3 +56,34 @@ def test_fixture_cli_and_failed_input_diagnostics(tmp_path):
     counts = _cli("validate", "--input", bad_raw, "--bank", BANK, "--no-plans",
                   "--out", bad_clean, expected=1)
     assert counts["issue_counts"]["invalid_json"] == 1
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows file sharing semantics")
+def test_failed_input_diagnostics_publish_after_transient_windows_lock(tmp_path, monkeypatch, capsys):
+    from adaptive_ml import cli
+    from adaptive_ml.models import artifacts
+
+    source = tmp_path / "invalid.json"
+    source.write_bytes(b"{")
+    out = tmp_path / "bad-raw"
+    original_rename = Path.rename
+    observed = []
+    delays = []
+
+    def rename_with_initial_lock(stage, destination):
+        if destination == out and not observed:
+            with (stage / "ingestion_summary.json").open("rb"):
+                try:
+                    return original_rename(stage, destination)
+                except OSError as error:
+                    observed.append(error.winerror)
+                    raise
+        return original_rename(stage, destination)
+
+    monkeypatch.setattr(Path, "rename", rename_with_initial_lock)
+    monkeypatch.setattr(artifacts, "sleep", delays.append)
+    result = cli.main(["ingest", "--input", str(source), "--source-kind", "fixture", "--out", str(out)])
+    assert result == 1
+    assert observed == [5] and len(delays) == 1
+    assert json.loads(capsys.readouterr().out)["failed_inputs"] == 1
+    assert (out / "ingestion_summary.json").is_file()

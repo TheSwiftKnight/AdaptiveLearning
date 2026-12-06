@@ -6,6 +6,7 @@ import os
 import sys
 from hashlib import file_digest, sha256
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from time import sleep
 
 from ..data.ingest import canonical, fingerprint
 from ..features.schema import feature_names
@@ -163,8 +164,15 @@ def verify_fold_run_binding(run, fold):
 def publish_directory(stage, out):
     """Atomically rename a complete directory, including when an empty target races us."""
     if os.name == "nt":
-        stage.rename(out)
-        return
+        for delay in (0.05, 0.1, 0.2, 0.4, 0):
+            try:
+                stage.rename(out)
+                return
+            except OSError as error:
+                # An open child file can temporarily deny renaming its parent directory.
+                if not delay or getattr(error, "winerror", None) not in (5, 32) or os.path.lexists(out):
+                    raise
+                sleep(delay)
     libc = ctypes.CDLL(None, use_errno=True)
     if sys.platform.startswith("linux") and hasattr(libc, "renameat2"):
         # AT_FDCWD and RENAME_NOREPLACE.

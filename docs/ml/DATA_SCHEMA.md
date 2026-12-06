@@ -311,3 +311,42 @@ Reliability 表的 `child_count` 與 `positive_count` 為箱內分母。其 `row
 | `calibration_intervals.jsonl` | `bin_id` | 原 `calibration_bins.jsonl` 的所有列及欄位，加上固定原箱的 `observed_positive_rate` 區間。某次重抽後箱內無觀察值時，該次為未定義。 |
 
 `evaluation_report.json` 的 `bootstrap` 保存抽樣政策與兩表列數。`presentation` 保存報表版本及入口。`report/index.html` 以相對路徑載入 `tables/*.csv` 和 `figures/*.svg`。CSV 以原精度輸出彙總欄位，null 使用空白，HTML 對應顯示 NA。`report/` 只用 canonical 彙總資料及已驗證的實驗中繼資料，不含 `child_id`、`session_id`、個別作答及本機來源路徑。`manifest.json` 為所有發布檔保存 raw SHA-256。
+
+## T8 Checkpoint A 工程重訓
+
+`delivery.refit.refit_models(features_dir, config, *, xgboost_rounds=None)` 讀取三份 T4 特徵產物及完整十題的 Round 1 場次，使用已驗證的 Engineering `TrainingConfig` 指定模型及預算。XGBoost 輪數對照的鍵必須等於此次配置的 XGBoost 模型集合。輪數須為 1 至 profile `max_rounds` 的整數。各模型以 `master_seed` 建立新實例。
+
+記憶體結果包含 `t8-refit-v1` 配置、T6 配置及重訓配置各自的指紋、T4 來源與版本身分、三個輸入檔的 SHA-256、人場題數與標籤統計。各模型回傳已 fit 的實例、診斷、實作版號與套件版號。本機 T4 目錄路徑只在記憶體中供輸出位置檢查。
+
+## T8 Checkpoint B Engineering Bundle
+
+`delivery.bundle.export_model_bundle(result, out, *, bank)` 接受可信的 `refit_models` 結果與相同版本及指紋的題庫 JSON 物件，回傳已發布的 manifest。目的地須為 T4 目錄之外的新路徑。匯出先寫同檔案系統的暫存目錄，再以原子、不覆寫的重新命名發布。
+
+| 檔案 | 內容 |
+|---|---|
+| `manifest.json` | `t8-engineering-bundle-v1`，`status=complete`、`purpose=engineering`、`intended_use=local_python_inference`、`formal_research_eligible=false`。包含 T4 來源、題庫／計畫／特徵資料集與 schema 身分、T4 三檔 SHA-256、T6 與 refit 配置指紋、Python 版本及以模型 ID 索引的 codec、實作／套件版本、輸入契約、前處理與檔案路徑。 |
+| `feature_schema.json` | 經 T4 指紋核對的 Feature Schema。各模型的實際欄序、維度及缺值處理以 manifest 的模型項目為準。 |
+| `refit_config.json` | Checkpoint A 的實際全量重訓配置。外層 `seed` 與 `xgboost_rounds` 記錄重訓時使用的值。內層 T6 配置供來源及模型參數綁定。 |
+| `training_summary.json` | 幼兒數、場次數、作答數及正誤合計。 |
+| `inference_examples.json` | 以綁定題庫建立的虛構 `empty_history` 及 `three_response_prefix`。欄位對應 T4 的 profile、history、candidate 物件。 |
+| `models/<model_id>/` | Logistic Regression／Random Forest 的 `pipeline.joblib` 內含 fitted 前處理。兩款 XGBoost 的 `model.json` 保存 native missing split directions。Mean／IRT 使用 `parameters.json`，IRT 包含五關參數與 EAP profile。各模型的 `summary_path` 指向合計診斷。IRT 沿用 codec 內的 `fold_manifest.json#training_diagnostics` 相對引用，該檔承載全量重訓診斷。 |
+
+`artifact_raw_sha256` 以相對 POSIX 路徑綁定每個發布檔案，manifest 本身由 `bundle_fingerprint` 綁定。計算指紋時，取 manifest 移除 `bundle_fingerprint`、`model_version` 後的 canonical JSON 做 SHA-256。整個 Bundle 的 `model_version` 為 `t8-eng-<bundle_fingerprint>`，多模型 Bundle 以 `models` 下的 model ID 指定候選模型。選取子集時只發布指定模型的模型檔與診斷。
+
+來源限 Synthetic／Fixture，Bundle 只保存合計統計及虛構示例，不含來源路徑、逐筆訓練特徵或實際的幼兒／場次身分。SHA-256 用於完整性核對。包含 joblib 的產物僅適用於可信本機載入。TypeScript 部署格式待確認。
+
+## T8 Checkpoint C Bundle 驗證與重載
+
+`delivery.reload.validate_model_bundle(path, *, expected_model_version, bank, trusted_local=True)` 回傳驗證後的 manifest，驗證階段不呼叫模型 codec。`delivery.reload.load_model_bundle` 使用相同參數完成驗證後，依 model ID 回傳已擬合的 T6 模型物件。兩者支援六模型及合法的非空模型子集。
+
+呼叫端須從可信匯出紀錄取得預期的 `model_version`，並確認 Bundle 位於載入期間穩定的可信本機目錄。逐檔 SHA-256 與 manifest 指紋用於完整性及版本綁定，本機信任由呼叫端確認。驗證要求完整的檔案清單、固定相對路徑、相符的題庫及特徵契約、核准的工程配置、Synthetic／Fixture provenance，以及精確相符的 Python 實作／版本和各模型依賴版本。符號連結、Windows reparse points、路徑逸出與額外檔案皆拒絕。
+
+重載直接使用 fitted 模型及其前處理，無須讀取 T4 原始產物。測試使用兩種歷史情境比對存檔前後機率，並比對 sklearn fitted 前處理及 IRT 五關參數、p、θ、SE。重載比對的 `rtol=0`，兩款 XGBoost 的 `atol=1e-7`，其他模型及 IRT 診斷的 `atol=1e-12`。IRT Python／TypeScript 契約比對使用絕對誤差小於 `1e-6`。
+
+## T8 Checkpoint D CLI 與驗收產物
+
+`adaptive-ml refit` 先在新 Bundle 的暫存目錄完成完整性檢查、模型重載及 Prediction Parity，再原子發布，沿用 `t8-engineering-bundle-v1`。成功的 stdout JSON 含 `model_version`、`models`、`purpose=engineering`、`formal_research_eligible=false` 與 `prediction_parity=passed`。Parity 使用 Bundle 的兩個虛構情境，含 IRT 五關的 p、θ、SE。驗證失敗時結束碼為 2 且不發布 Bundle。
+
+`validate-bundle` 核對完整性與環境，`reload-bundle` 另重建 fitted 模型。兩者依賴外部匯出紀錄的預期版本和明示的本機信任，成功時輸出 `status=passed`、`model_version`、`models`。這兩個指令只讀取 Bundle。
+
+Synthetic run 的 `engineering-bundle-<budget>/` 為可供 T9 重用的工程輸入，版本另記在 `logs/Refit-<budget>.log` 與 `report.txt`。`engineering-bundle-repeat-<budget>/` 供逐檔重現性比對，可與其他中間產物在成功後清理。主 Bundle、報告、日誌及驗收證據保留。
