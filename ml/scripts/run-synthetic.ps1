@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Generate a fresh Round 1 dataset and verify T1 through sequential T7 in engineering mode.
+Generate a fresh Round 1 dataset and verify T1 through Sequential and Cold-start T7 in engineering mode.
 .PARAMETER Children
 Number of generated children. Defaults to 140. Formal split needs at least five.
 .PARAMETER Seed
@@ -10,7 +10,7 @@ Full (default), smoke, or both. Both shares the same generated data, features an
 .PARAMETER SkipProtection
 Skip the CLI guard checks and legal evaluation subset.
 .PARAMETER SkipReproducibility
-Skip byte-for-byte repeat evaluation of the primary budget (full if selected).
+Skip byte-for-byte repeat evaluation of each selected budget.
 .PARAMETER SkipGitChecks
 Skip read-only verification of protected repository paths.
 .PARAMETER OutputDir
@@ -32,8 +32,10 @@ if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 
 $profiles = @(if ($Budget -eq 'both') { 'full'; 'smoke' } else { $Budget.ToLowerInvariant() })
 $modelStages = foreach ($profile in $profiles) { "Train-$profile"; "Evaluate-$profile"; "Verify-$profile" }
+$repeatStages = @('Repeat-Evaluation', 'Verify-Repeat')
+if ($profiles.Count -gt 1) { $repeatStages += @('Repeat-Evaluation-smoke', 'Verify-Repeat-smoke') }
 $protectionStages = @('Research-Training', 'Research-Evaluation', 'Output-Protection',
-    'Invalid-Model', 'Cold-Start', 'Both-Modes', 'Alternate-Split', 'Wrong-Training-Binding',
+    'Invalid-Model', 'Invalid-Mode', 'Research-Cold-Start', 'Alternate-Split', 'Wrong-Training-Binding',
     'Alternate-Generate', 'Alternate-Ingest', 'Alternate-Validate', 'Alternate-Features', 'Wrong-Dataset-Split',
     'Evaluate-Subset', 'Verify-Subset', 'Protection-Integrity')
 
@@ -72,10 +74,12 @@ function Invoke-ProtectionChecks($Profile) {
     Invoke-Cli 'Output-Protection' (Get-EvaluationArgs $Profile $existing) 'Output directory already exists'
     $invalidOut = "$destination/invalid-model"
     Invoke-Cli 'Invalid-Model' ($training + @('--purpose', 'engineering', '--models', 'unknown_model', '--out', $invalidOut)) 'Unknown model ID' $invalidOut
-    foreach ($mode in @(@{ Stage = 'Cold-Start'; Mode = 'cold-start' }, @{ Stage = 'Both-Modes'; Mode = 'both' })) {
-        $invalidOut = "$destination/$($mode.Mode)"
-        Invoke-Cli $mode.Stage ((Get-EvaluationArgs $Profile $invalidOut) + @('--mode', $mode.Mode)) 'invalid choice' $invalidOut
-    }
+    $invalidOut = "$destination/invalid-mode"
+    Invoke-Cli 'Invalid-Mode' (Get-EvaluationArgs $Profile $invalidOut 'invalid-mode') 'invalid choice' $invalidOut
+    $researchOut = "$destination/research-cold-start"
+    $evaluation = @(Get-EvaluationArgs $Profile $researchOut 'cold-start')
+    $evaluation[[Array]::IndexOf($evaluation, '--purpose') + 1] = 'research'
+    Invoke-Cli 'Research-Cold-Start' $evaluation 'Research protocol is pending team decisions' $researchOut
     Invoke-Cli 'Alternate-Split' @('split', '--input', "$out/features", '--mode', 'smoke', '--out', "$destination/alternate-folds")
     $invalidOut = "$destination/wrong-training-binding"
     $evaluation = @(Get-EvaluationArgs $Profile $invalidOut)
@@ -140,7 +144,7 @@ $retention = @{
         }
         $inventory | Set-Content -LiteralPath "$root/evidence/provenance.txt" -Encoding UTF8
         $verification = [IO.Directory]::CreateDirectory("$root/evidence/verification").FullName
-        $checks = foreach ($stage in ('Verify-Data', 'Verify-Repeat') + $modelStages + $protectionStages) {
+        $checks = foreach ($stage in @('Verify-Data') + $modelStages + $protectionStages + $repeatStages) {
             if ($run.Stages[$stage]) { "$stage $($run.Stages[$stage])" }
         }
         $checks | Set-Content -LiteralPath "$verification/checks.txt" -Encoding UTF8
@@ -149,12 +153,12 @@ $retention = @{
 
 exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvariant()) $OutputDir (@(
     'Inputs', 'Environment', 'Dependencies', 'Generate', 'Ingest', 'Validate', 'Features', 'Split', 'Verify-Data'
-) + $modelStages + $protectionStages + @('Repeat-Evaluation', 'Verify-Repeat', 'Git-Checks')) {
+) + $modelStages + $protectionStages + $repeatStages + @('Git-Checks')) {
     if ($SkipProtection) {
         foreach ($stage in $protectionStages) { $run.Stages[$stage] = 'SKIPPED (selected by user)' }
     }
     if ($SkipReproducibility) {
-        foreach ($stage in 'Repeat-Evaluation', 'Verify-Repeat') { $run.Stages[$stage] = 'SKIPPED (selected by user)' }
+        foreach ($stage in $repeatStages) { $run.Stages[$stage] = 'SKIPPED (selected by user)' }
     }
     if ($SkipGitChecks) { $run.Stages['Git-Checks'] = 'SKIPPED (selected by user)' }
     $run.Summary.Add("Synthetic generation: $Children children, seed $Seed")
@@ -174,16 +178,19 @@ exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvar
     $primary = $profiles[0]
     if (!$SkipProtection) { Invoke-ProtectionChecks $primary }
     if (!$SkipReproducibility) {
-        $repeat = "$out/evaluation-repeat-$primary"
-        $repeatInputs = @("$out/features", "$out/folds", "$out/models-$primary", "$out/evaluation-$primary")
-        $snapshot = @(Get-ArtifactSnapshot $repeatInputs)
-        Invoke-Cli 'Repeat-Evaluation' (Get-EvaluationArgs $primary $repeat)
-        Invoke-Step 'Verify-Repeat' {
-            Invoke-Logged 'Verify-Repeat' python @('ml/scripts/_verify-pipeline.py', 'repeat', "$out/evaluation-$primary", $repeat)
-            if (Compare-Object -ReferenceObject $snapshot -DifferenceObject @(Get-ArtifactSnapshot $repeatInputs)) {
-                throw 'Repeat evaluation modified an input or original output artifact.'
+        foreach ($profile in $profiles) {
+            $suffix = if ($profile -eq $primary) { '' } else { "-$profile" }
+            $repeat = "$out/evaluation-repeat-$profile"
+            $repeatInputs = @("$out/features", "$out/folds", "$out/models-$profile", "$out/evaluation-$profile")
+            $snapshot = @(Get-ArtifactSnapshot $repeatInputs)
+            Invoke-Cli "Repeat-Evaluation$suffix" (Get-EvaluationArgs $profile $repeat)
+            Invoke-Step "Verify-Repeat$suffix" {
+                Invoke-Logged "Verify-Repeat$suffix" python @('ml/scripts/_verify-pipeline.py', 'repeat', "$out/evaluation-$profile", $repeat)
+                if (Compare-Object -ReferenceObject $snapshot -DifferenceObject @(Get-ArtifactSnapshot $repeatInputs)) {
+                    throw 'Repeat evaluation modified an input or original output artifact.'
+                }
+                $run.Summary.Add("Reproducibility: $profile Sequential and Cold-start evaluation repeated with the original T4/T5/T6 inputs; all evaluation files byte-identical.")
             }
-            $run.Summary.Add("Reproducibility: $primary sequential evaluation repeated with the original T4/T5/T6 inputs; all evaluation files byte-identical.")
         }
     }
     if (!$SkipGitChecks) {

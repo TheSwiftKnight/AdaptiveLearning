@@ -203,14 +203,16 @@ def main(argv=None, *, _test_registry=None):
     train.add_argument("--purpose", choices=("engineering", "research"), required=True)
     train.add_argument("--models", nargs="+", metavar="MODEL_ID")
 
-    evaluate = commands.add_parser("evaluate", help="Score validated held-out predictions")
+    from .evaluation.config import EVALUATION_MODES
+
+    evaluate = commands.add_parser("evaluate", help="Evaluate validated held-out responses")
     evaluate.add_argument("--input", type=Path, required=True, help="Output directory from features")
     evaluate.add_argument("--folds", type=Path, required=True, help="Output directory from split")
     evaluate.add_argument("--training", type=Path, required=True, help="Output directory from train")
     evaluate.add_argument("--config", type=Path, required=True)
     evaluate.add_argument("--purpose", choices=("engineering", "research"), required=True)
     evaluate.add_argument("--models", nargs="+", metavar="MODEL_ID")
-    evaluate.add_argument("--mode", choices=("sequential",), default="sequential")
+    evaluate.add_argument("--mode", choices=EVALUATION_MODES, default="sequential")
 
     for command in (reader, generator, validator, features, split, train, evaluate):
         command.add_argument("--out", type=Path, required=True, help="New output directory")

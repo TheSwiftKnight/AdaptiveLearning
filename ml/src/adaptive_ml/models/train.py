@@ -20,7 +20,7 @@ from .artifacts import (ARTIFACT_VERSION, artifact_path, input_contract, load_fo
                         model_training_identity, oof_fingerprint, publish_directory, raw_sha256,
                         training_identity_fields, write_json, write_jsonl)
 from .config import validate_config, validate_eligibility
-from .inputs import TrainingInputs, probabilities, probability, project_matrix, target_value, targets
+from .inputs import TrainingInputs, probabilities, probability, project_model_inputs, target_value, targets
 from .irt import MODEL_ID as IRT_MODEL_ID
 from .registry import model_specs, package_versions
 from .xgboost_models import MODEL_FEATURE_SETS
@@ -65,22 +65,12 @@ def validate_oof(predictions, split):
             raise ValueError(f"{model_id}: missing OOF responses")
 
 
-def _project(spec, records):
-    if spec.record_projection is not None:
-        return spec.record_projection(records)
-    if spec.feature_set is not None:
-        return project_matrix(records, spec.feature_set)
-    if spec.structured_projection is None:
-        raise ValueError("Structured model requires an input projection")
-    return spec.structured_projection(tuple(dict(row["features"]) for row in records))
-
-
 def _predict_fold(model, spec, records):
     if spec.sequential_replay is not None:
         predictions, replay_diagnostics = spec.sequential_replay(model, records)
         values, diagnostics = zip(*predictions, strict=True)
         return probabilities(values, len(records)), diagnostics, replay_diagnostics
-    return probabilities(model.predict(_project(spec, records)), len(records)), None, {}
+    return probabilities(model.predict(project_model_inputs(spec, records)), len(records)), None, {}
 
 
 def _validate_ability(row):
@@ -122,7 +112,7 @@ def _fit_fold(stage, spec, partition, identity):
     y_train = targets(train_rows)
     labels = {"correct": int(y_train.sum()), "incorrect": len(y_train) - int(y_train.sum())}
     started = perf_counter()
-    diagnostics = model.fit(TrainingInputs(_project(spec, train_rows), y_train,
+    diagnostics = model.fit(TrainingInputs(project_model_inputs(spec, train_rows), y_train,
                                           tuple(row["child_id"] for row in train_rows), identity["fold_id"]))
     duration = perf_counter() - started
     if type(diagnostics) is not dict:

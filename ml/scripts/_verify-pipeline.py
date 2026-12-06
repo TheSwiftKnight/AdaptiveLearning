@@ -1,13 +1,14 @@
-"""Check synthetic engineering artifacts independently of the production ML package."""
+"""Check engineering artifacts independently of the production ML package."""
 
 import argparse
 import hashlib
 import json
 import math
 import sys
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from pathlib import Path
-from statistics import stdev
+from statistics import pstdev, stdev
 
 
 DATASET_ID = "f04b8e3562fb5bb457f239c47d97dd06af5fb5921e609a5251a81cf284528bbc"
@@ -17,8 +18,17 @@ MODELS = {
     "xgboost_optimized", "xgboost_static",
 }
 TABLES = {"sequential_metrics.jsonl", "paired_comparisons.jsonl", "calibration_bins.jsonl",
-          "probability_histogram.jsonl", "entity_summaries.jsonl"}
+          "probability_histogram.jsonl", "entity_summaries.jsonl",
+          "cold_start_predictions.jsonl", "cold_start_metrics.jsonl"}
 FILES = TABLES | {"evaluation_config.json", "evaluation_report.json", "manifest.json"}
+PREFIXES = (0, 3, 5)
+SEQUENCES = tuple(range(6, 11))
+STATIC_MODELS = {"per_level_mean", "xgboost_static"}
+METRICS = {"accuracy", "brier_score", "log_loss", "roc_auc", "ece", "calibration_intercept", "calibration_slope"}
+COLD_START_KEYS = {
+    "cold_start_predictions.jsonl": ["scenario", "k", "model_id", "session_id", "seq_num"],
+    "cold_start_metrics.jsonl": ["scenario", "k", "scope", "scope_id", "model_id", "metric", "statistic"],
+}
 
 
 def document(path):
@@ -145,6 +155,14 @@ def check_manifest(path, report, training, features, split):
     assert identity["split"] == split["fingerprints"]
     assert identity["training"]["training_run_fingerprint"] == training["training_run_fingerprint"]
     assert manifest["evaluation_run_fingerprint"] == fingerprint(identity) == report["evaluation_run_fingerprint"]
+    config = document(path / "evaluation_config.json")
+    assert config["mode"] == report["mode"] == "both" and config["purpose"] == "engineering"
+    assert config["cold_start_policy"] == {
+        "prefix_lengths": list(PREFIXES), "target_sequences": list(SEQUENCES), "sequence_reliability_bins": 5,
+    }
+    assert config["models"] == report["model_ids"]
+    assert config == identity["evaluation_configuration"]
+    assert fingerprint(config) == identity["evaluation_configuration_fingerprint"]
     assert manifest["artifact_raw_sha256"].keys() == FILES - {"manifest.json"}
     for name, digest in manifest["artifact_raw_sha256"].items():
         assert sha256(path / name) == digest, name
@@ -152,6 +170,8 @@ def check_manifest(path, report, training, features, split):
     for name in TABLES:
         items = rows(path / name)
         metadata = manifest["tables"][name]
+        if name in COLD_START_KEYS:
+            assert metadata["primary_key"] == COLD_START_KEYS[name]
         keys = [tuple(item[field] for field in metadata["primary_key"]) for item in items]
         assert keys == sorted(set(keys))
         assert fingerprint(items) == metadata["semantic_fingerprint"] == identity["table_semantic_fingerprints"][name]
@@ -172,10 +192,13 @@ def check_calibration(path, point):
         n = row["row_count"]
         assert sum(entry["count"] for entry in bins) == sum(entry["count"] for entry in hist) == n
         assert len(hist) == 10 and all(entry["actual_bin_count"] == len(bins) for entry in bins)
-        close(row["value"], math.fsum(
-            entry["count"] * abs(entry["mean_predicted_probability"] - entry["observed_positive_rate"])
-            for entry in bins
-        ) / n)
+        if n:
+            close(row["value"], math.fsum(
+                entry["count"] * abs(entry["mean_predicted_probability"] - entry["observed_positive_rate"])
+                for entry in bins
+            ) / n)
+        else:
+            assert row["value"] is None and row["reason"] == "empty_subset"
 
 
 def check_pairing(path, point, pair_count, scope_count, metric_count):
@@ -192,6 +215,16 @@ def check_pairing(path, point, pair_count, scope_count, metric_count):
             close(row["delta"], left - right)
 
 
+def check_losses(metrics, pairs):
+    probabilities, labels = zip(*pairs, strict=True)
+    clipped = [max(1e-6, min(1 - 1e-6, p)) for p in probabilities]
+    close(metrics["brier_score"]["value"], math.fsum((p - y) ** 2 for p, y in pairs) / len(pairs))
+    close(metrics["log_loss"]["value"], -math.fsum(
+        math.log(p) if y else math.log1p(-p) for p, y in zip(clipped, labels, strict=True)
+    ) / len(pairs))
+    return clipped
+
+
 def check_model(train, model, point, summaries, metric_names, fold_count, expected):
     predictions = rows(train / model / "oof_predictions.jsonl")
     assert len(predictions) == len(expected)
@@ -203,13 +236,13 @@ def check_model(train, model, point, summaries, metric_names, fold_count, expect
         probability = row["p_predicted"]
         assert math.isfinite(probability) and 0 <= probability <= 1
         for scope in (("pooled", None), ("fold", fold), ("level", level)):
-            scoped_predictions[scope].append((label, probability))
+            scoped_predictions[scope].append((probability, label))
     for (scope, scope_id), pairs in scoped_predictions.items():
-        brier = math.fsum((label - probability) ** 2 for label, probability in pairs) / len(pairs)
-        log_loss = -math.fsum(math.log(max(1e-6, min(1 - 1e-6, probability if label else 1 - probability)))
-                              for label, probability in pairs) / len(pairs)
-        close(point[model, scope, scope_id, "brier_score"]["value"], brier)
-        close(point[model, scope, scope_id, "log_loss"]["value"], log_loss)
+        check_losses({metric: point[model, scope, scope_id, metric] for metric in ("brier_score", "log_loss")}, pairs)
+    check_fold_summaries(model, point, summaries, metric_names, fold_count)
+
+
+def check_fold_summaries(model, point, summaries, metric_names, fold_count):
     for metric in metric_names:
         values = [point[model, "fold", fold, metric]["value"] for fold in range(fold_count)]
         valid = [value for value in values if value is not None]
@@ -224,6 +257,138 @@ def check_model(train, model, point, summaries, metric_names, fold_count, expect
             close(sd["value"], stdev(valid))
         else:
             assert sd["value"] is None
+
+
+def support(records):
+    positive = sum(row["y_true"] for row in records)
+    return {"row_count": len(records), "child_count": len({row["child_id"] for row in records}),
+            "session_count": len({row["session_id"] for row in records}), "positive_count": positive,
+            "negative_count": len(records) - positive}
+
+
+def check_cold_metrics(metrics, records, bins):
+    counts = support(records)
+    for row in metrics.values():
+        assert all(row[key] == value for key, value in counts.items())
+        assert row["valid_fold_count"] is None and row["undefined_fold_count"] is None
+        assert (row["value"] is None) == bool(row["reason"])
+    n = len(records)
+    if not n:
+        assert all(row["reason"] == "empty_subset" for row in metrics.values())
+        return
+
+    pairs = sorted((row["p_predicted"], row["y_true"]) for row in records)
+    probabilities, labels = zip(*pairs, strict=True)
+    clipped = check_losses(metrics, pairs)
+    close(metrics["accuracy"]["value"], sum((p >= .5) == y for p, y in pairs) / n)
+
+    cuts = {probabilities[(i * n + bins - 1) // bins - 1] for i in range(1, bins)}
+    bounds = [0, *(bisect_right(probabilities, cut) for cut in sorted(cuts - {probabilities[-1]})), n]
+    close(metrics["ece"]["value"], math.fsum(
+        abs(math.fsum(probabilities[start:end]) - sum(labels[start:end]))
+        for start, end in zip(bounds, bounds[1:])
+    ) / n)
+
+    positive = [p for p, y in pairs if y]
+    negative = [p for p, y in pairs if not y]
+    auc = metrics["roc_auc"]
+    if positive and negative:
+        mann_whitney = sum(bisect_left(negative, p) + bisect_right(negative, p) for p in positive)
+        close(auc["value"], mann_whitney / (2 * len(positive) * len(negative)))
+    else:
+        assert auc["reason"] == "single_class"
+
+    intercept, slope = (metrics[f"calibration_{term}"] for term in ("intercept", "slope"))
+    assert intercept["reason"] == slope["reason"]
+    if not positive or not negative:
+        assert intercept["reason"] == "single_class"
+        return
+    logits = [math.log(p) - math.log1p(-p) for p in clipped]
+    if logits[0] == logits[-1]:
+        assert intercept["reason"] == "constant_logit"
+        return
+    zeros = [x for x, y in zip(logits, labels, strict=True) if not y]
+    ones = [x for x, y in zip(logits, labels, strict=True) if y]
+    gap = max(min(ones) - max(zeros), min(zeros) - max(ones))
+    if gap >= 0:
+        assert intercept["reason"] == ("complete_separation" if gap > 0 else "quasi_complete_separation")
+        return
+    if intercept["value"] is None:
+        assert intercept["reason"] in {"rank_deficient", "optimizer_failure", "non_finite_estimates"}
+        return
+    alpha, beta = intercept["value"], slope["value"]
+    assert math.isfinite(alpha) and math.isfinite(beta)
+    center, scale = math.fsum(logits) / n, pstdev(logits)
+    residuals = []
+    for x, y in zip(logits, labels, strict=True):
+        z = alpha + beta * x
+        exp = math.exp(-abs(z))
+        fitted = 1 / (1 + exp) if z >= 0 else exp / (1 + exp)
+        residuals.append(fitted - y)
+    assert abs(math.fsum(residuals) / n) <= 1.01e-10
+    assert abs(math.fsum(r * (x - center) / scale for r, x in zip(residuals, logits, strict=True)) / n) <= 1.01e-10
+
+
+def check_cold_start(path, report, models, fold_count, expected):
+    targets = {key: value for key, value in expected.items() if key[1] in SEQUENCES}
+    assert len(targets) == len({session for session, _ in expected}) * len(SEQUENCES)
+    groups = {(k, model): {} for k in PREFIXES for model in models}
+    for row in rows(path / "cold_start_predictions.jsonl"):
+        key = response_key(row)
+        group = groups[row["k"], row["model_id"]]
+        assert row["scenario"] == "cold-start" and key not in group
+        child, label, fold, level = targets[key]
+        assert (row["child_id"], row["y_true"], row["fold_id"], row["level"]) == (child, label, fold, level)
+        p = row["p_predicted"]
+        assert type(p) in (int, float) and math.isfinite(p) and 0 <= p <= 1
+        theta, se = row["theta_before"], row["se_before"]
+        if row["model_id"] == "per_level_irt":
+            assert math.isfinite(theta) and math.isfinite(se) and se >= 0
+            if row["k"] == 0:
+                assert (theta, se) == (0, 1)
+        else:
+            assert (theta, se) == (None, None)
+        group[key] = row
+    assert all(group.keys() == targets.keys() for group in groups.values())
+    for model in STATIC_MODELS.intersection(models):
+        for k in PREFIXES[1:]:
+            assert all(groups[0, model][key]["p_predicted"] == groups[k, model][key]["p_predicted"]
+                       for key in targets), (model, k)
+
+    assert report["cold_start"] == {
+        "prefix_lengths": list(PREFIXES), "target_sequences": list(SEQUENCES),
+        "prediction_count": len(targets) * len(groups), "common_coverage_verified": True,
+        "static_models_verified": sorted(STATIC_MODELS.intersection(models)),
+        "support_by_k": [{"k": k, **support(groups[k, models[0]].values())} for k in PREFIXES],
+    }
+    points, summaries = defaultdict(dict), defaultdict(dict)
+    for row in rows(path / "cold_start_metrics.jsonl"):
+        assert row["scenario"] == "cold-start"
+        if row["statistic"] == "point":
+            points[row["k"], row["model_id"]][row["scope"], row["scope_id"], row["metric"]] = row
+        else:
+            assert row["scope"] == "fold_summary" and row["scope_id"] is None
+            summaries[row["k"], row["model_id"]][row["metric"], row["statistic"]] = row
+    assert points.keys() == summaries.keys() == groups.keys()
+    scope_bins = {("pooled", None): 10, **{("fold", fold): 10 for fold in range(fold_count)},
+                  **{("level", level): 5 for level in range(1, 6)}, **{("seq", seq): 5 for seq in SEQUENCES}}
+    for group, indexed in groups.items():
+        point, summary = points[group], summaries[group]
+        assert point.keys() == {(*scope, metric) for scope in scope_bins for metric in METRICS}
+        assert summary.keys() == {(metric, stat) for metric in METRICS for stat in ("mean", "sample_sd")}
+        records = defaultdict(list)
+        for row in indexed.values():
+            for scope in (("pooled", None), ("fold", row["fold_id"]), ("level", row["level"]), ("seq", row["seq_num"])):
+                records[scope].append(row)
+        for scope, bins in scope_bins.items():
+            check_cold_metrics({metric: point[*scope, metric] for metric in METRICS}, records[scope], bins)
+        for row in summary.values():
+            assert all(row[key] == value for key, value in support(indexed.values()).items())
+            assert (row["value"] is None) == bool(row["reason"])
+        model = group[1]
+        check_fold_summaries(model, {(model, *key): row for key, row in point.items()},
+                             {(model, *key): row for key, row in summary.items()}, METRICS, fold_count)
+    return report["cold_start"]["prediction_count"]
 
 
 def verify_evaluation(root, budget, path, *, subset=False):
@@ -241,7 +406,7 @@ def verify_evaluation(root, budget, path, *, subset=False):
     assert report["training_budget"] == report["evaluation_profile"] == budget
     assert report["status"] == "completed" and report["requested_scope_complete"]
     assert not report["formal_evaluation_eligible"] and not report["training_test_only"]
-    assert not report["source_formal_research_eligible"]
+    assert report["source_formal_research_eligible"] is split["input_provenance"]["formal_research_eligible"]
     assert "research_protocol_pending_team_decisions" in report["eligibility_reasons"]
     fold_count = split["split_configuration"]["actual_n_splits"]
     count = features["response_count"]
@@ -273,6 +438,7 @@ def verify_evaluation(root, budget, path, *, subset=False):
     expected = {response_key(row): (row["child_id"], row["target"]["is_correct"], fold_by_key[response_key(row)],
                                     row["features"]["question_difficulty"])
                 for row in rows(root / "features/features.jsonl")}
+    assert len(expected) == count and expected.keys() == fold_by_key.keys()
 
     point, summaries = {}, {}
     for row in rows(path / "sequential_metrics.jsonl"):
@@ -281,6 +447,7 @@ def verify_evaluation(root, budget, path, *, subset=False):
         else:
             summaries[row["model_id"], row["metric"], row["statistic"]] = row
     metrics = report["metric_definitions"]
+    assert metrics.keys() == METRICS
     scope_count = 1 + fold_count + 5
     assert len(point) == len(models) * scope_count * len(metrics)
     assert len(summaries) == len(models) * len(metrics) * 2
@@ -289,14 +456,18 @@ def verify_evaluation(root, budget, path, *, subset=False):
     assert len(rows(path / "entity_summaries.jsonl")) == len(models) * (features["child_count"] + features["session_count"])
     for model in models:
         check_model(train, model, point, summaries, metrics, fold_count, expected)
+    cold_count = check_cold_start(path, report, models, fold_count, expected)
     identity = ", ".join(models) if subset else "all six requested models"
-    print(f"Verified {identity}: bound artifacts, OOF alignment, calibration counts, and independent metrics.")
+    print(f"Verified {identity}: bound artifacts, Sequential OOF and calibration, {cold_count:,} Cold-start "
+          "predictions with common coverage, static invariance, and independent metrics.")
 
 
 def verify_repeat(original, repeated):
-    assert {path.name for path in repeated.iterdir()} == FILES
+    for directory in (original, repeated):
+        assert {path.name for path in directory.iterdir()} == FILES
     for name in FILES:
         assert (original / name).read_bytes() == (repeated / name).read_bytes(), name
+    print("Sequential and Cold-start artifacts are byte-identical.")
 
 
 def main():

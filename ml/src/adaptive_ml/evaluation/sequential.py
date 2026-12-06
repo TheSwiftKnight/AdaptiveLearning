@@ -1,14 +1,14 @@
-"""Aggregate the verified sequential predictions across the approved scopes."""
+"""Aggregate verified evaluation predictions and build the sequential tables."""
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import fsum
 from statistics import stdev
 
 import numpy as np
 
 from .comparison import compare
-from .config import RELIABILITY_BINS
+from .config import COLD_START_SEQUENCE_BINS, COLD_START_SEQUENCES, RELIABILITY_BINS
 from .metrics import METRIC_DIRECTIONS, MetricResult, additive_scores, score
 
 
@@ -20,9 +20,11 @@ class Scope:
     child_count: int
     session_count: int
     positive_count: int
+    k: int | None = None
 
     def document(self):
-        return {"scenario": "sequential", "k": None, "scope": self.name, "scope_id": self.id,
+        return {"scenario": "sequential" if self.k is None else "cold-start", "k": self.k,
+                "scope": self.name, "scope_id": self.id,
                 "row_count": self.row_count, "child_count": self.child_count, "session_count": self.session_count,
                 "positive_count": self.positive_count, "negative_count": self.row_count - self.positive_count}
 
@@ -48,7 +50,7 @@ def _metric_rows(scope, model, results, statistic="point", **extra):
 
 
 def _fold_summary(pooled, scores, models):
-    scope = Scope("fold_summary", None, pooled.row_count, pooled.child_count, pooled.session_count, pooled.positive_count)
+    scope = replace(pooled, name="fold_summary")
     folds = [by_model for key, by_model in scores.items() if key.name == "fold"]
     rows = []
     for model in models:
@@ -81,30 +83,42 @@ def _entity_summaries(inputs, labels):
     return rows
 
 
-def sequential_tables(inputs):
-    responses = inputs.responses
+def scoped_metrics(responses, probabilities_by_model, fold_count, *, k=None):
     labels, children = [row.label for row in responses], [row.child_id for row in responses]
     folds, levels = (_indices_by(responses, field) for field in ("fold_id", "level"))
     subsets = [("pooled", None, range(len(responses)))]
-    subsets.extend(("fold", fold, folds[fold]) for fold in range(inputs.training_report["run"]["actual_fold_count"]))
+    subsets.extend(("fold", fold, folds[fold]) for fold in range(fold_count))
     subsets.extend(("level", level, levels[level]) for level in range(1, 6))
+    bin_counts = RELIABILITY_BINS
+    if k is not None:
+        sequences = _indices_by(responses, "seq_num")
+        subsets.extend(("seq", seq, sequences[seq]) for seq in COLD_START_SEQUENCES)
+        bin_counts = {**RELIABILITY_BINS, "seq": COLD_START_SEQUENCE_BINS}
     metrics, calibration, histogram, scores = [], [], [], {}
     for name, scope_id, indices in subsets:
-        scope = _scope(responses, indices, name, scope_id)
+        scope = replace(_scope(responses, indices, name, scope_id), k=k)
         scores[scope] = {}
-        for model, probabilities in inputs.probabilities.items():
+        for model, probabilities in probabilities_by_model.items():
             results, bins, hist = score((labels[i] for i in indices), (probabilities[i] for i in indices),
-                                       (children[i] for i in indices), requested_bins=RELIABILITY_BINS[name])
+                                       (children[i] for i in indices), requested_bins=bin_counts[name])
             scores[scope][model] = results
             metrics.extend(_metric_rows(scope, model, results))
-            context = {**scope.document(), "model_id": model}
-            calibration.extend({**context, **row, "boundary_policy": "unique_interior_quantiles_below_max"}
-                               for row in bins)
-            histogram.extend({**context, **row, "boundary_policy": "equal_width_unit_interval"} for row in hist)
-    metrics.extend(_fold_summary(next(iter(scores)), scores, inputs.models))
+            if k is None:
+                context = {**scope.document(), "model_id": model}
+                calibration.extend({**context, **row, "boundary_policy": "unique_interior_quantiles_below_max"}
+                                   for row in bins)
+                histogram.extend({**context, **row, "boundary_policy": "equal_width_unit_interval"} for row in hist)
+    metrics.extend(_fold_summary(next(iter(scores)), scores, probabilities_by_model))
+    return metrics, calibration, histogram, scores
+
+
+def sequential_tables(inputs):
+    metrics, calibration, histogram, scores = scoped_metrics(
+        inputs.responses, inputs.probabilities, inputs.training_report["run"]["actual_fold_count"],
+    )
     paired, unrequested = compare(inputs.models, scores)
     return {
         "sequential_metrics.jsonl": metrics, "paired_comparisons.jsonl": paired,
         "calibration_bins.jsonl": calibration, "probability_histogram.jsonl": histogram,
-        "entity_summaries.jsonl": _entity_summaries(inputs, labels),
+        "entity_summaries.jsonl": _entity_summaries(inputs, [row.label for row in inputs.responses]),
     }, unrequested

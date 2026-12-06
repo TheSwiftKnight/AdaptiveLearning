@@ -1,4 +1,4 @@
-"""Resolve the approved sequential engineering evaluation policy."""
+"""Resolve the engineering evaluation policy."""
 
 import json
 from dataclasses import dataclass
@@ -17,6 +17,10 @@ HISTOGRAM_BINS = 10
 CALIBRATION_GRADIENT_TOLERANCE = 1e-10
 CALIBRATION_MAX_EVALUATIONS = 1000
 PROTOCOL_ID = "t7-sequential-engineering-v1"
+EVALUATION_MODES = ("sequential", "cold-start", "both")
+COLD_START_K = (0, 3, 5)
+COLD_START_SEQUENCES = tuple(range(6, 11))
+COLD_START_SEQUENCE_BINS = 5
 
 
 @dataclass(frozen=True)
@@ -52,8 +56,15 @@ class EvaluationConfig:
         }
 
     def document(self):
-        return {**self.profile_document(), "purpose": self.purpose,
-                "models": None if self.models is None else sorted(self.models)}
+        document = {**self.profile_document(), "purpose": self.purpose,
+                    "models": None if self.models is None else sorted(self.models)}
+        if self.mode != "sequential":
+            document["protocol_id"] = f"t7-{self.mode}-engineering-v1"
+            document["cold_start_policy"] = {
+                "prefix_lengths": list(COLD_START_K), "target_sequences": list(COLD_START_SEQUENCES),
+                "sequence_reliability_bins": COLD_START_SEQUENCE_BINS,
+            }
+        return document
 
     @property
     def fingerprint(self):
@@ -65,8 +76,8 @@ def validate_evaluation_config(config):
         raise ValueError("Expected an EvaluationConfig")
     if config.purpose != "engineering":
         raise ValueError("Evaluation purpose must be engineering. Research protocol is pending team decisions")
-    if config.mode != "sequential":
-        raise ValueError("Unsupported evaluation mode. Only sequential is implemented")
+    if config.mode not in EVALUATION_MODES:
+        raise ValueError("Unsupported evaluation mode")
     if config.profile not in ("full", "smoke"):
         raise ValueError("Unknown evaluation profile")
     if config.models is not None:
@@ -78,10 +89,10 @@ def load_evaluation_config(path, *, purpose, models=None, mode="sequential"):
     if type(document) is not dict or document.get("schema_version") != CONFIG_VERSION:
         raise ValueError("Unsupported evaluation configuration schema")
     if document.get("mode") != "sequential":
-        raise ValueError("Unsupported evaluation mode. Only sequential is implemented")
+        raise ValueError("Evaluation configuration must use the sequential profile template")
     selected = None if models is None else _models(models, REGISTRY)
     config = EvaluationConfig(document.get("profile"), purpose, selected, mode)
     validate_evaluation_config(config)
-    if canonical(document) != canonical(config.profile_document()):
+    if canonical(document) != canonical(EvaluationConfig(config.profile, purpose).profile_document()):
         raise ValueError("Evaluation configuration must match the approved profile fields and policies")
     return config

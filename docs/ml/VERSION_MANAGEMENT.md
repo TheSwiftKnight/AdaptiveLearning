@@ -57,6 +57,8 @@ T7 的 `t7-config-v1` 固定 engineering protocol 與 sequential 指標政策，
 
 `t7-artifacts-v1` 以 canonical JSON 對各表排序後的完整列計算語意指紋，再將表指紋納入 `t7-sequential-v1` run identity。身分另外綁定 bank、plans、T4 schema／dataset、T5 split、T6 resolved config／run／fold／OOF 身分、T7 resolved config 及 Python、NumPy、SciPy、scikit-learn 版本。原檔 SHA-256 另存於 manifest。輸出路徑、執行時間、絕對路徑與 report raw hash 均排除於語意身分。
 
+Checkpoint C 沿用 `t7-config-v1` Full／Smoke 範本。CLI 指定模式後，`cold-start` 與 `both` 的 resolved config 綁定固定 k、目標題序及逐題序 ECE 箱數。兩種模式的 run identity 分別使用 `t7-cold-start-v1` 與 `t7-both-v1`，納入 Cold-start 預測及指標的語意指紋。原 Sequential 模式保留既有設定與身分格式。
+
 接受符合各自 T6 版本契約的 v4 及 v5 工程產物。已發布的 T6 檔案保留原始 bytes，T4／T5 輸入核對 T6 訓練時保存的 SHA-256。歷史 v0.4.2 與現行 v0.5.0 各自綁定原 metadata、特徵與切分。
 
 ## 更新時要改哪些地方
