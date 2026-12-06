@@ -189,7 +189,7 @@ exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvar
                 if (Compare-Object -ReferenceObject $snapshot -DifferenceObject @(Get-ArtifactSnapshot $repeatInputs)) {
                     throw 'Repeat evaluation modified an input or original output artifact.'
                 }
-                $run.Summary.Add("Reproducibility: $profile Sequential and Cold-start evaluation repeated with the original T4/T5/T6 inputs; all evaluation files byte-identical.")
+                $run.Summary.Add("Reproducibility: $profile evaluation repeated with the original T4/T5/T6 inputs; canonical tables, bootstrap intervals and offline report files are byte-identical.")
             }
         }
     }

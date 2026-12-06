@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from ..models.artifacts import publish_directory
+from .bootstrap import bootstrap_tables
 from .cold_start import cold_start_tables
 from .comparison import xgboost_diagnostics
 from .config import validate_evaluation_config
@@ -28,11 +29,15 @@ def run_evaluation(features_dir, folds_dir, training_dir, config, out):
     inputs = load_evaluation_inputs(*sources, config)
     resolved = replace(config, models=inputs.models)
     xgboost = xgboost_diagnostics(inputs)
-    tables, unrequested = {}, []
+    tables, unrequested, scenarios = {}, [], {}
     if config.mode != "cold-start":
         tables, unrequested = sequential_tables(inputs)
+        scenarios[None] = (inputs.responses, inputs.probabilities)
     if config.mode != "sequential":
-        tables.update(cold_start_tables(inputs, sources[2]))
+        cold_tables, responses, aligned = cold_start_tables(inputs, sources[2])
+        tables.update(cold_tables)
+        scenarios.update({k: (responses, probabilities) for k, probabilities in aligned.items()})
+    tables.update(bootstrap_tables(scenarios, tables, resolved.profile))
 
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent, prefix=".t7-") as temporary:

@@ -1,6 +1,7 @@
 """Check engineering artifacts independently of the production ML package."""
 
 import argparse
+import csv
 import hashlib
 import json
 import math
@@ -9,6 +10,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import pstdev, stdev
+from xml.etree import ElementTree
 
 
 DATASET_ID = "f04b8e3562fb5bb457f239c47d97dd06af5fb5921e609a5251a81cf284528bbc"
@@ -19,8 +21,11 @@ MODELS = {
 }
 TABLES = {"sequential_metrics.jsonl", "paired_comparisons.jsonl", "calibration_bins.jsonl",
           "probability_histogram.jsonl", "entity_summaries.jsonl",
-          "cold_start_predictions.jsonl", "cold_start_metrics.jsonl"}
+          "cold_start_predictions.jsonl", "cold_start_metrics.jsonl", "bootstrap_intervals.jsonl",
+          "calibration_intervals.jsonl"}
 FILES = TABLES | {"evaluation_config.json", "evaluation_report.json", "manifest.json"}
+REPORT_TABLES = {"sequential_metrics", "paired_comparisons", "probability_histogram", "cold_start_metrics",
+                 "bootstrap_intervals", "calibration_intervals"}
 PREFIXES = (0, 3, 5)
 SEQUENCES = tuple(range(6, 11))
 STATIC_MODELS = {"per_level_mean", "xgboost_static"}
@@ -28,6 +33,11 @@ METRICS = {"accuracy", "brier_score", "log_loss", "roc_auc", "ece", "calibration
 COLD_START_KEYS = {
     "cold_start_predictions.jsonl": ["scenario", "k", "model_id", "session_id", "seq_num"],
     "cold_start_metrics.jsonl": ["scenario", "k", "scope", "scope_id", "model_id", "metric", "statistic"],
+}
+BOOTSTRAP_KEYS = {
+    "bootstrap_intervals.jsonl": ["scenario", "k", "scope", "scope_id", "model_id", "comparison",
+                                  "reference_model_id", "reference_k", "metric"],
+    "calibration_intervals.jsonl": ["scenario", "k", "scope", "scope_id", "model_id", "bin_id"],
 }
 
 
@@ -149,7 +159,7 @@ def verify_dataset(root, children, seed):
 def check_manifest(path, report, training, features, split):
     manifest = document(path / "manifest.json")
     identity = manifest["semantic_identity"]
-    assert {file.name for file in path.iterdir()} == FILES
+    assert identity["implementation_version"] == "t7-both-v2"
     assert identity["dataset"]["feature_dataset_fingerprint"] == features["feature_dataset_fingerprint"]
     assert identity["dataset"]["bank_version"] == features["bank_version"]
     assert identity["split"] == split["fingerprints"]
@@ -161,21 +171,123 @@ def check_manifest(path, report, training, features, split):
         "prefix_lengths": list(PREFIXES), "target_sequences": list(SEQUENCES), "sequence_reliability_bins": 5,
     }
     assert config["models"] == report["model_ids"]
+    assert config["bootstrap_policy"] == {
+        "unit": "child_id", "replacement": True, "rng": "PCG64", "seed": 42,
+        "replicates": 1000 if report["evaluation_profile"] == "full" else 50,
+        "percentiles": [2.5, 97.5], "percentile_method": "linear", "calibration_bin_boundaries": "fixed_original",
+    }
     assert config == identity["evaluation_configuration"]
     assert fingerprint(config) == identity["evaluation_configuration_fingerprint"]
-    assert manifest["artifact_raw_sha256"].keys() == FILES - {"manifest.json"}
+    assert manifest["artifact_raw_sha256"].keys() == FILES - {"manifest.json"} | report_files(path, report["model_ids"])
+    assert relative_files(path) == manifest["artifact_raw_sha256"].keys() | {"manifest.json"}
     for name, digest in manifest["artifact_raw_sha256"].items():
         assert sha256(path / name) == digest, name
     assert manifest["tables"].keys() == TABLES
     for name in TABLES:
         items = rows(path / name)
         metadata = manifest["tables"][name]
-        if name in COLD_START_KEYS:
-            assert metadata["primary_key"] == COLD_START_KEYS[name]
+        expected_keys = COLD_START_KEYS | BOOTSTRAP_KEYS
+        if name in expected_keys:
+            assert metadata["primary_key"] == expected_keys[name]
         keys = [tuple(item[field] for field in metadata["primary_key"]) for item in items]
         assert keys == sorted(set(keys))
         assert fingerprint(items) == metadata["semantic_fingerprint"] == identity["table_semantic_fingerprints"][name]
         assert len(items) == metadata["row_count"]
+
+
+def relative_files(path):
+    return {file.relative_to(path).as_posix() for file in path.rglob("*") if file.is_file()}
+
+
+def report_files(path, models):
+    figures = {"calibration-pooled", "sequential-brier", "cold-start-brier"}
+    figures.update(f"calibration-level-{level}" for level in range(1, 6))
+    figures.update(f"{kind}-{model}" for model in models for kind in ("calibration", "distribution"))
+    if rows(path / "paired_comparisons.jsonl"):
+        figures.add("paired-brier")
+    return ({"report/index.html"} | {f"report/tables/{name}.csv" for name in REPORT_TABLES | {"data_summary"}}
+            | {f"report/figures/{name}.svg" for name in figures})
+
+
+def check_interval(row, replicates):
+    count = row["valid_replicates"]
+    assert type(count) is int and 0 <= count <= replicates
+    assert row["replicate_count"] == replicates and row["undefined_replicates"] == replicates - count
+    low, high = row["ci_lower"], row["ci_upper"]
+    if count:
+        assert math.isfinite(low) and math.isfinite(high) and low <= high and row["ci_reason"] is None
+    else:
+        assert low is None and high is None and row["ci_reason"] == "no_defined_replicates"
+
+
+def check_bootstrap(path, report, models):
+    config = document(path / "evaluation_config.json")["bootstrap_policy"]
+    replicates = config["replicates"]
+    points = {(r["k"], r["model_id"], r["metric"]): r
+              for name in ("sequential_metrics.jsonl", "cold_start_metrics.jsonl")
+              for r in rows(path / name) if r["scope"] == "pooled"}
+    pairs = {(r["left_model_id"], r["right_model_id"], r["metric"]): r
+             for r in rows(path / "paired_comparisons.jsonl") if r["scope"] == "pooled"}
+    intervals = rows(path / "bootstrap_intervals.jsonl")
+    calibration = rows(path / "calibration_intervals.jsonl")
+    assert report["bootstrap"] == {**config, "interval_row_count": len(intervals),
+                                  "calibration_interval_row_count": len(calibration)}
+    expected = {(k, model, metric, "model_metric", None, None) for k, model, metric in points}
+    expected.update((k, model, metric, "model_pair", ref, k)
+                    for model, ref, metric in pairs for k in (None, *PREFIXES))
+    expected.update((k, model, metric, "prefix_pair", model, ref)
+                    for ref in PREFIXES for k in PREFIXES if k > ref for model in models for metric in METRICS)
+    actual = set()
+    support = ("row_count", "child_count", "session_count", "positive_count", "negative_count")
+    for row in intervals:
+        check_interval(row, replicates)
+        k, model, metric = (row[key] for key in ("k", "model_id", "metric"))
+        kind, ref, ref_k = (row[key] for key in ("comparison", "reference_model_id", "reference_k"))
+        actual.add((k, model, metric, kind, ref, ref_k))
+        point = points[k, model, metric]
+        assert row["scope"] == "pooled" and row["scope_id"] is None and row["scenario"] == point["scenario"]
+        assert all(row[field] == point[field] for field in support)
+        assert row["left_value"] == point["value"]
+        if kind == "model_metric":
+            assert row["point_estimate"] == point["value"] and row["reason"] == point["reason"]
+            assert row["right_value"] is None
+        else:
+            right = points[ref_k, ref, metric]
+            assert row["right_value"] == right["value"]
+            reasons = [f"{side}:{item['reason']}" for side, item in (("left", point), ("right", right)) if item["reason"]]
+            assert row["reason"] == (",".join(reasons) or None)
+            assert row["point_estimate"] == (None if reasons else point["value"] - right["value"])
+        if kind == "prefix_pair" and model in STATIC_MODELS and row["valid_replicates"]:
+            assert (row["ci_lower"], row["ci_upper"]) == (0, 0)
+    assert actual == expected and len(intervals) == len(expected)
+    for original, interval in zip(rows(path / "calibration_bins.jsonl"), calibration, strict=True):
+        check_interval(interval, replicates)
+        assert all(interval[key] == value for key, value in original.items())
+        if interval["ci_lower"] is not None:
+            assert 0 <= interval["ci_lower"] <= interval["ci_upper"] <= 1
+
+
+def check_presentation(path, report):
+    assert report["presentation"] == {"version": "t7-report-v1", "entrypoint": "report/index.html"}
+    directory = path / "report"
+    page = (directory / "index.html").read_text(encoding="utf-8")
+    assert "https://" not in page and "<script" not in page
+    for name in REPORT_TABLES:
+        relative = f"tables/{name}.csv"
+        assert f'href="{relative}"' in page
+        with (directory / relative).open(encoding="utf-8", newline="") as stream:
+            reader = csv.DictReader(stream)
+            assert not {"child_id", "session_id"}.intersection(reader.fieldnames)
+            expected = [{field: "" if row[field] is None else str(row[field]) for field in reader.fieldnames}
+                        for row in rows(path / f"{name}.jsonl")]
+            assert list(reader) == expected
+    with (directory / "tables/data_summary.csv").open(encoding="utf-8", newline="") as stream:
+        summary = {row["field"]: row["value"] for row in csv.DictReader(stream)}
+        assert summary["Evaluation fingerprint"] == report["evaluation_run_fingerprint"]
+        assert summary["Child count"] == str(report["support"]["child_count"])
+    for figure in (directory / "figures").glob("*.svg"):
+        assert f'src="figures/{figure.name}"' in page
+        assert ElementTree.parse(figure).getroot().tag == "{http://www.w3.org/2000/svg}svg"
 
 
 def check_calibration(path, point):
@@ -457,17 +569,20 @@ def verify_evaluation(root, budget, path, *, subset=False):
     for model in models:
         check_model(train, model, point, summaries, metrics, fold_count, expected)
     cold_count = check_cold_start(path, report, models, fold_count, expected)
+    check_bootstrap(path, report, models)
+    check_presentation(path, report)
     identity = ", ".join(models) if subset else "all six requested models"
     print(f"Verified {identity}: bound artifacts, Sequential OOF and calibration, {cold_count:,} Cold-start "
-          "predictions with common coverage, static invariance, and independent metrics.")
+          "predictions with common coverage, static invariance, paired bootstrap and offline reporting.")
 
 
 def verify_repeat(original, repeated):
+    files = FILES | report_files(original, document(original / "evaluation_report.json")["model_ids"])
     for directory in (original, repeated):
-        assert {path.name for path in directory.iterdir()} == FILES
-    for name in FILES:
+        assert relative_files(directory) == files
+    for name in files:
         assert (original / name).read_bytes() == (repeated / name).read_bytes(), name
-    print("Sequential and Cold-start artifacts are byte-identical.")
+    print("Sequential, Cold-start, bootstrap and offline report artifacts are byte-identical.")
 
 
 def main():

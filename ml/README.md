@@ -10,15 +10,15 @@
 | T4 | Feature Engineering | 根據幼兒資訊、題目特徵及先前作答紀錄建立模型輸入特徵，避免使用作答當下還不知道的資訊。 | Completed |
 | T5 | GroupKFold Splitting | 依幼兒 ID 建立六種模型共用的五折交叉驗證分組，同一位幼兒的資料在每折都只會落在訓練集或測試集其中一側。 | Completed |
 | T6 | Model Training | 建立共用訓練流程來預測幼兒答對題目的機率，已實作 6 / 6 種模型。 | Completed |
-| T7 | Model Evaluation | 比較模型的預測表現、預測機率與實際答對率是否一致，以及作答歷史有限時的表現。 | In Progress |
-| T8 | Model Export | 用完整正式資料重新訓練選定模型，保存模型與版本資訊。 | Pending |
-| T9 | Inference Interface | 根據幼兒資訊、先前作答與候選題目，提供逐題答對機率。 | Pending |
-| T10 | CLI & Pipeline Integration | 串接資料處理、訓練和評估指令，提供完整操作指南。 | Pending |
+| T7 | Model Evaluation Report, Figures & Data | 每次實驗依實際模型集合自動交付 HTML、CSV、SVG 及統計分析。 | Completed |
+| T8 | Frozen Model Bundle | 先建置重訓與匯出機制，團隊實驗選模後以選定配置及完整合格資料重訓，凍結前處理、特徵契約、適用的 IRT 參數與版本資訊。 | Pending |
+| T9 | Inference Module & Integration Guide | 提供 Python 參考實作、輸入輸出契約、操作手冊與跨語言 test vectors。其他組員負責 TypeScript、適性選題及遊戲整合。 | Pending |
+| T10 | Experiment Guide & Interface | 透過 Config、CLI 與既有 scripts 免改原始碼執行及比較實驗。P0 為固定 baseline 比較、調參與模型子集比較，P1 為特徵消融與 seed 敏感度，P2 的學習曲線與合成資料擴增待核准。 | Pending |
 
 | Checkpoint | Description | Status |
 |---|---|---|
 | T7 A–C | Sequential OOF 與 Cold-start 工程評估及驗收腳本。 | Completed |
-| T7 D | 幼兒層級 bootstrap、區間與 HTML 報告。 | Pending |
+| T7 D | 幼兒層級 bootstrap、區間與離線 HTML／CSV／SVG 報告，完整工程驗收通過。 | Completed |
 
 ## 2. File Structure
 
@@ -70,8 +70,10 @@ ml/
 │       ├── inputs.py                 # 驗證完整 T6 run 並依作答鍵對齊 OOF
 │       ├── metrics.py                # 計算機率指標、校準及直方圖
 │       ├── comparison.py             # 計算配對差值及核對 XGBoost 診斷
+│       ├── bootstrap.py              # 幼兒抽樣與配對信賴區間
 │       ├── sequential.py             # 彙總逐題預測指標與分母
 │       ├── report.py                 # 發布 canonical 表及語意指紋
+│       ├── presentation.py           # 以 canonical 表產出離線 HTML、CSV 與 SVG
 │       └── runner.py                 # 驗證輸入並原子發布評估結果
 └── tests/
     ├── conftest.py                   # 提供共用題庫、出題計畫與作答測試資料
@@ -80,6 +82,7 @@ ml/
     ├── test_cli.py                   # 測試生成、匯入及驗證指令如何傳遞和檢查資料
     ├── test_current_metadata.py      # 測試預設題庫與出題計畫的定位、版本及題型檢查
     ├── test_evaluation_cold_start.py # 驗證固定前綴、模型重載、共同覆蓋及重現性
+    ├── test_evaluation_bootstrap.py  # 驗證群集重數、配對及未定義區間
     ├── test_evaluation_inputs.py     # 測試訓練產物綁定、完整性和逐鍵對齊
     ├── test_evaluation_metrics.py    # 驗證設定、機率指標及校準邊界
     ├── test_evaluation_runner.py     # 驗證彙總、比較、CLI、重現性及發布
@@ -129,7 +132,7 @@ adaptive-ml --help
 | `features` | 為合格的 Round 1 作答建立模型輸入，歷史特徵只使用該題之前的作答。 | `--input` 指向驗證目錄，`--source-kind` 必須與匯入時一致。 | `features.jsonl`、特徵欄位定義及統計報告。 |
 | `split` | 依幼兒劃分各折的訓練集和測試集。 | `--input` 指向特徵目錄。`--mode formal` 為預設，固定五折且至少要有五位幼兒。`--mode smoke` 供小樣本試跑，可用 `--n-splits` 指定 2–5 折，幼兒數不足時會縮減折數，至少需要兩位幼兒。 | 幼兒及作答的測試折對照表，以及 `split_report.json`。 |
 | `train` | 沿用已建立的分組做交叉驗證訓練。 | `--input` 和 `--folds` 須指向同一次特徵資料集及其分折，並提供 `--config` 和 `--purpose engineering` 或 `--purpose research`。預設執行設定檔中的全部模型，可用 `--models` 指定子集。 | 各折模型、OOF 預測與訓練報告。 |
-| `evaluate` | 用保存的 held-out OOF 評估 Sequential，或重載各折模型做 Cold-start 評估。 | 提供相互綁定的 `--input`、`--folds`、`--training`、`--config` 及 `--purpose engineering`。模式為 `--mode sequential`（預設）、`cold-start` 或 `both`。可用 `--models` 指定已訓練模型的子集。 | Sequential 指標、配對差值、校準表及直方圖，或 Cold-start 逐題預測與分層指標。各模式皆輸出評估報告及 manifest。 |
+| `evaluate` | 用保存的 held-out OOF 評估 Sequential，或重載各折模型做 Cold-start 評估。 | 提供相互綁定的 `--input`、`--folds`、`--training`、`--config` 及 `--purpose engineering`。模式為 `--mode sequential`（預設）、`cold-start` 或 `both`。可用 `--models` 指定已訓練模型的子集。 | 依模式輸出 Sequential 或 Cold-start 指標與資料。各模式皆產出 pooled／配對 bootstrap 區間、離線 HTML／CSV／SVG 及 manifest。 |
 
 - `--source-kind` 可用 `synthetic`（合成資料）、`real`（實際匯出）或 `fixture`（固定測試樣本）。`ingest` 的 `--manifest` 和 `--session-id` 只可搭配單一輸入。
 - `generate` 與 `validate` 預設使用 `content/question_bank.json` 和 `web/src/setup/question-plans.json`。工程測試可用 `--bank`、`--plans` 各指定一份檔案，兩者的題庫版本須一致。`validate --no-plans` 可略過出題計畫比對。
@@ -155,7 +158,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\ml\scripts\test-automatic
 ```
 
 - 在目前 Python 環境安裝 `./ml[dev]`、執行 `pip check`，並記錄 Python 路徑和套件版本。已安裝開發依賴時可加 `-SkipInstall`。
-- 執行完整 ML pytest 回歸。當前基準為 572 項通過、0 失敗、0 錯誤、0 跳過。成功以 pytest 退出碼及結果判定。
+- 執行完整 ML pytest 回歸。最近一次完整基準為 Checkpoint D 的 576 項通過、0 失敗、0 錯誤、0 跳過。成功以 pytest 退出碼及結果判定。
 - 預設輸出到 `data/report/automatic/`。pytest 使用 `-p no:cacheprovider`、`--basetemp <run>/pytest-temp` 和 `--junitxml <run>/junit.xml`。
 - 測試成功後預設或明確指定 `-Cleanup` 都會移除本次 pytest 暫存。可用 `-KeepTemp` 保留，兩個選項互斥。流程失敗時會保留暫存供除錯。
 - 保留 `report.txt`、`junit.xml` 與 `logs/`。報告列出實際蒐集數、測試結果、失敗名稱及耗時。原始輸出見 `logs/Regression.log`。
@@ -172,10 +175,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\ml\scripts\test-automatic
 ```
 
 - 依當前題庫與出題表生成資料，執行匯入、清理、特徵、五折、訓練及 `evaluate --mode both`。預設 `-Children 140 -Seed 42 -Budget full`。可指定 `-Budget smoke` 或 `-Budget both`，後者共用同一批特徵與五折。
-- 標準資料為 140 人、140 場、1,400 筆，787 對、613 錯、0 場非預期拒絕。Full／Smoke 各驗證六模型、五折、30 份 fold model、8,400 筆 Sequential OOF、12,600 筆 Cold-start 預測（每模型、每 k 各 700 筆）及 2,268 筆 Cold-start 指標。其他人數或 seed 依該次產物核對。
+- 標準資料為 140 人、140 場、1,400 筆，787 對、613 錯、0 場非預期拒絕。Full／Smoke 各驗證六模型、五折、30 份 fold model、8,400 筆 Sequential OOF、12,600 筆 Cold-start 預測（每模型、每 k 各 700 筆）、2,268 筆 Cold-start 指標及 574 筆 pooled／配對區間。固定種子 42，Full 重抽樣 1,000 次，Smoke 50 次。校準區間筆數依有效箱核對；本次標準六模型 Full／Smoke 各為 481 筆校準區間、7 CSV、21 SVG、1 HTML。
 - 獨立核對資料、特徵缺值、幼兒分組、模型重載、Sequential 指標及配對，並核對固定 `k=0、3、5` 的共同 Q6–Q10 覆蓋、Cold-start 指標、產物雜湊，以及 Per-level Mean 與 Static XGBoost 的跨 k 一致性。預設另驗證非法模式、正式研究拒絕、輸出保護、錯誤綁定、非法模型與合法模型子集，並執行唯讀 Git 檢查。
 - 預設輸出到 `data/report/synthetic/` 並保留完整產物。指定 `-Cleanup` 時，選定階段和檢查通過後才移除可重建的資料、模型、保護測試中間檔與重跑評估。報告、日誌、工程評估表與驗收證據仍保留。清理失敗會回傳非零退出碼，並記錄流程與清理各自的結果。
-- 可用 `-SkipProtection`、`-SkipReproducibility`、`-SkipGitChecks` 跳過對應檢查。每個選定的 budget 都沿用同一組 T4／T5／T6 產物重跑兩種評估，逐檔比對位元組。合成結果供工程驗收，正式研究評估資格為 false。
+- 可用 `-SkipProtection`、`-SkipReproducibility`、`-SkipGitChecks` 跳過對應檢查。每個選定的 budget 都沿用同一組 T4／T5／T6 產物重跑評估，逐檔比對 canonical 表、bootstrap 區間及離線報表位元組。合成結果供工程驗收，正式研究評估資格為 false。
 
 ### 3.5 Real Data Pipeline
 
@@ -201,7 +204,7 @@ data/report/
 - Git 忽略 `data/report/`。可用 `-OutputDir` 指定尚不存在的新路徑，父目錄須已存在。請選用有適當存取權限的本機位置保存真實資料。
 - 終端及 UTF-8 `report.txt` 記錄各階段狀態、耗時、產物位置及清理結果。原始輸出保存在 `logs/`。退出碼 0 表示選定流程及要求的清理成功，1 表示失敗或受到阻擋。預期的 CLI 拒絕記為 `EXPECTED_REJECTION`。
 - Automatic 預設清除成功當次的 pytest 暫存。Synthetic 預設保留完整產物，清理後標記 `artifact_retention=evidence_only`。此時可查閱評估表、設定、資料摘要、診斷、指紋與驗收紀錄。重載模型、驗證完整訓練目錄或重用模型須重建相關產物。
-- 前置階段失敗會保留已產生的資料供除錯。Real 一律保留產物。兩個流程都將評估表寫入 `evaluation-full/` 或 `evaluation-smoke/`，含 `cold_start_predictions.jsonl`、`cold_start_metrics.jsonl`、Sequential 各表及 manifest。 [ML Data Schema](../docs/ml/DATA_SCHEMA.md#t7-評估產物)
+- 前置階段失敗會保留已產生的資料供除錯。Real 一律保留產物。兩個流程的 `evaluation-full/` 或 `evaluation-smoke/` 含 Sequential 與 Cold-start canonical 表、`bootstrap_intervals.jsonl`、`calibration_intervals.jsonl` 及 manifest。開啟 `report/index.html` 即可離線閱讀，`report/tables/` 與 `report/figures/` 可獨立使用。交付時保留整個 `report/` 的相對路徑，逐題及逐幼兒產物留在受控評估目錄。 [ML Data Schema](../docs/ml/DATA_SCHEMA.md#t7-評估產物)
 
 ## 4. Version Information
 
@@ -214,4 +217,4 @@ data/report/
 | Training Artifact Version | `t6-artifacts-v1` |
 | Per-level Mean Parameter Schema | `t6-per-level-mean-v1` |
 | Python Requirement | >=3.11 |
-| Last Updated | 2026-12-05 |
+| Last Updated | 2026-12-06 |

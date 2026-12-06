@@ -21,6 +21,9 @@ EVALUATION_MODES = ("sequential", "cold-start", "both")
 COLD_START_K = (0, 3, 5)
 COLD_START_SEQUENCES = tuple(range(6, 11))
 COLD_START_SEQUENCE_BINS = 5
+BOOTSTRAP_SEED = 42
+BOOTSTRAP_REPLICATES = {"full": 1000, "smoke": 50}
+BOOTSTRAP_PERCENTILES = (2.5, 97.5)
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,11 @@ class EvaluationConfig:
     def document(self):
         document = {**self.profile_document(), "purpose": self.purpose,
                     "models": None if self.models is None else sorted(self.models)}
+        document["bootstrap_policy"] = {
+            "unit": "child_id", "replacement": True, "seed": BOOTSTRAP_SEED, "rng": "PCG64",
+            "replicates": BOOTSTRAP_REPLICATES[self.profile], "percentiles": list(BOOTSTRAP_PERCENTILES),
+            "percentile_method": "linear", "calibration_bin_boundaries": "fixed_original",
+        }
         if self.mode != "sequential":
             document["protocol_id"] = f"t7-{self.mode}-engineering-v1"
             document["cold_start_policy"] = {

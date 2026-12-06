@@ -54,7 +54,8 @@ def _bin_reliability(labels, probabilities, children, requested):
         bins.append({
             "bin_id": index, "lower_bound": lower, "upper_bound": upper,
             "interval_closure": "[]" if index == 0 else "(]",
-            "count": count, "child_count": len(set(children[members])), "positive_count": positives,
+            "count": count, "child_count": None if children is None else len(set(children[members])),
+            "positive_count": positives,
             "mean_predicted_probability": fsum(probabilities[members]) / count,
             "observed_positive_rate": positives / count,
             "requested_bin_count": requested, "actual_bin_count": len(boundaries) - 1,
@@ -110,18 +111,10 @@ def _calibration(labels, probabilities):
     return intercept, slope, None
 
 
-def score(labels, probabilities, children, *, requested_bins):
-    labels, probabilities, children = tuple(labels), tuple(probabilities), tuple(children)
-    if not len(labels) == len(probabilities) == len(children):
-        raise ValueError("Labels, probabilities and children must have equal length")
-    if any(type(label) is not int or label not in (0, 1) for label in labels):
-        raise ValueError("Only integer binary labels are allowed")
-    y = np.array(labels, dtype=int)
-    p = np.array([probability(value) for value in probabilities], dtype=float)
-    bins = _bin_reliability(y, p, np.asarray(children), requested_bins)
-    histogram = _histogram(p)
+def metric_results(y, p, bins):
+    """Score prevalidated arrays using their equal-frequency reliability bins."""
     if not len(y):
-        return dict.fromkeys(METRIC_DIRECTIONS, MetricResult(None, "empty_subset")), bins, histogram
+        return dict.fromkeys(METRIC_DIRECTIONS, MetricResult(None, "empty_subset"))
     auc = MetricResult(None, "single_class") if np.all(y == y[0]) else MetricResult(float(roc_auc_score(y, p)))
     alpha, beta, reason = _calibration(y, p)
     ece = fsum(row["count"] * abs(row["mean_predicted_probability"] - row["observed_positive_rate"])
@@ -133,4 +126,20 @@ def score(labels, probabilities, children, *, requested_bins):
         "ece": MetricResult(ece),
         "calibration_intercept": MetricResult(alpha, reason),
         "calibration_slope": MetricResult(beta, reason),
-    }, bins, histogram
+    }
+
+
+def bootstrap_metrics(y, p, *, requested_bins):
+    return metric_results(y, p, _bin_reliability(y, p, None, requested_bins))
+
+
+def score(labels, probabilities, children, *, requested_bins):
+    labels, probabilities, children = tuple(labels), tuple(probabilities), tuple(children)
+    if not len(labels) == len(probabilities) == len(children):
+        raise ValueError("Labels, probabilities and children must have equal length")
+    if any(type(label) is not int or label not in (0, 1) for label in labels):
+        raise ValueError("Only integer binary labels are allowed")
+    y = np.array(labels, dtype=int)
+    p = np.array([probability(value) for value in probabilities], dtype=float)
+    bins = _bin_reliability(y, p, np.asarray(children), requested_bins)
+    return metric_results(y, p, bins), bins, _histogram(p)

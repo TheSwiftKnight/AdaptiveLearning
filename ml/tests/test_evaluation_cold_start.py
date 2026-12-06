@@ -1,7 +1,10 @@
+import csv
 import json
 from copy import deepcopy
 from dataclasses import replace
+from html import escape
 from types import SimpleNamespace
+from xml.etree import ElementTree
 
 import pytest
 
@@ -10,7 +13,7 @@ from adaptive_ml.data.ingest import fingerprint
 from adaptive_ml.evaluation import cold_start, runner
 from adaptive_ml.evaluation.config import EvaluationConfig
 from adaptive_ml.evaluation.inputs import load_evaluation_inputs
-from adaptive_ml.evaluation.report import COLD_START_TABLE_KEYS, TABLE_KEYS
+from adaptive_ml.evaluation.report import BOOTSTRAP_TABLE_KEYS, COLD_START_TABLE_KEYS, TABLE_KEYS
 from adaptive_ml.models.artifacts import raw_sha256
 from adaptive_ml.models.irt import MODEL_ID as IRT, PerLevelIRT
 from adaptive_ml.models.mean import PerLevelMean
@@ -61,24 +64,56 @@ def test_modes_reload_only_matching_folds_and_reproduce_artifacts(six_model_run,
     runner.run_evaluation(*six_model_run, replace(CONFIG, mode="both", models=tuple(reversed(REGISTRY))), repeat)
     assert _snapshot(six_model_run) == before
     manifest = read_json(repeat / "manifest.json")
-    assert set(manifest["tables"]) == (TABLE_KEYS.keys() | COLD_START_TABLE_KEYS.keys())
+    assert set(manifest["tables"]) == TABLE_KEYS.keys() | COLD_START_TABLE_KEYS.keys() | BOOTSTRAP_TABLE_KEYS.keys()
     assert fingerprint(manifest["semantic_identity"]) == manifest["evaluation_run_fingerprint"]
     fingerprints = {read_json(path / "manifest.json")["evaluation_run_fingerprint"] for path in paths.values()}
     assert len(fingerprints) == 3
-    for file in repeat.iterdir():
-        assert file.read_bytes() == (paths["both"] / file.name).read_bytes()
-        if file.name != "manifest.json":
-            assert raw_sha256(file) == manifest["artifact_raw_sha256"][file.name]
+    files = {file.relative_to(repeat).as_posix() for file in repeat.rglob("*") if file.is_file()}
+    assert files == manifest["artifact_raw_sha256"].keys() | {"manifest.json"}
+    for name in files:
+        assert (repeat / name).read_bytes() == (paths["both"] / name).read_bytes()
+        if name != "manifest.json":
+            assert raw_sha256(repeat / name) == manifest["artifact_raw_sha256"][name]
     for name, meta in manifest["tables"].items():
         rows = read_jsonl(repeat / name)
         keys = [tuple(row[field] for field in meta["primary_key"]) for row in rows]
         assert keys == sorted(set(keys))
         assert len(rows) == meta["row_count"]
         assert fingerprint(rows) == meta["semantic_fingerprint"]
-        mode = "cold-start" if name in COLD_START_TABLE_KEYS else "sequential"
-        assert (paths[mode] / name).read_bytes() == (repeat / name).read_bytes()
+        if name == "bootstrap_intervals.jsonl":
+            for mode in ("sequential", "cold-start"):
+                assert read_jsonl(paths[mode] / name) == [row for row in rows if row["scenario"] == mode]
+        else:
+            mode = "cold-start" if name in COLD_START_TABLE_KEYS else "sequential"
+            assert (paths[mode] / name).read_bytes() == (repeat / name).read_bytes()
 
     responses = load_evaluation_inputs(*six_model_run, CONFIG).responses
+    bundle = repeat / "report"
+    page = (bundle / "index.html").read_text(encoding="utf-8")
+    assert all(row.child_id not in page and row.session_id not in page for row in responses)
+    assert "https://" not in page and "<script" not in page
+    for path in (bundle / "tables").glob("*.csv"):
+        assert f'href="tables/{path.name}"' in page
+        with path.open(encoding="utf-8", newline="") as stream:
+            reader = csv.DictReader(stream)
+            records = list(reader)
+        assert not {"child_id", "session_id"}.intersection(reader.fieldnames)
+        if path.stem == "data_summary":
+            summary = {record["field"]: record["value"] for record in records}
+            assert summary["Child count"] == "7" and summary["Formal evaluation eligible"] == "False"
+            continue
+        canonical_rows = read_jsonl(repeat / f"{path.stem}.jsonl")
+        assert records == [{field: "" if row[field] is None else str(row[field]) for field in reader.fieldnames}
+                           for row in canonical_rows]
+    for path in (bundle / "figures").glob("*.svg"):
+        assert f'src="figures/{path.name}"' in page
+        assert ElementTree.parse(path).getroot().tag == "{http://www.w3.org/2000/svg}svg"
+    bin_row = next(row for row in read_jsonl(repeat / "calibration_intervals.jsonl") if row["scope"] == "pooled")
+    pooled_figure = (bundle / "figures/calibration-pooled.svg").read_text(encoding="utf-8")
+    assert escape(f"95% CI [{bin_row['ci_lower']}, {bin_row['ci_upper']}]") in pooled_figure
+    interval = next(row for row in read_jsonl(repeat / "bootstrap_intervals.jsonl")
+                    if row["comparison"] == "model_metric" and row["metric"] == "brier_score")
+    assert f"<td>{interval['point_estimate']}</td><td>{interval['ci_lower']}</td><td>{interval['ci_upper']}</td>" in page
     expected = {(r.session_id, r.seq_num): (r.fold_id, r.child_id, r.level, r.label)
                 for r in responses if r.seq_num in range(6, 11)}
     predictions = read_jsonl(repeat / "cold_start_predictions.jsonl")

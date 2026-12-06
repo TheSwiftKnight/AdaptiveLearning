@@ -418,6 +418,8 @@ function Invoke-ModelEvaluation($Budget, [switch]$Verify) {
     $run.Summary.Add("Scope complete: $($report.requested_scope_complete) | Six models: $($report.six_model_coverage) | Shared XGBoost policy: $($report.xgboost_shared_policy_verified)")
     $run.Summary.Add("Formal research evaluation eligible: $($report.formal_evaluation_eligible) ($($report.eligibility_reasons -join ', '))")
     $run.Summary.Add("Evaluation fingerprint: $($report.evaluation_run_fingerprint)")
+    $run.Summary.Add("Child-level bootstrap: $($report.bootstrap.replicates) replicates, seed $($report.bootstrap.seed), $($report.bootstrap.interval_row_count) pooled metric and paired intervals, $($report.bootstrap.calibration_interval_row_count) calibration intervals")
+    $run.Summary.Add("Offline HTML, CSV and SVG report: $evaluation/$($report.presentation.entrypoint)")
     foreach ($name in 'sequential_metrics.jsonl', 'cold_start_metrics.jsonl') {
         $pooled = Get-Content -LiteralPath "$evaluation/$name" -Encoding UTF8 |
             ForEach-Object { $_ | ConvertFrom-Json } | Where-Object scope -eq 'pooled'

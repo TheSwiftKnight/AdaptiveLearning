@@ -117,4 +117,4 @@ def cold_start_tables(inputs, training_dir):
     for k, by_model in aligned.items():
         scoped, _, _, _ = scoped_metrics(responses, by_model, fold_count, k=k)
         metrics.extend(scoped)
-    return {"cold_start_predictions.jsonl": predictions, "cold_start_metrics.jsonl": metrics}
+    return {"cold_start_predictions.jsonl": predictions, "cold_start_metrics.jsonl": metrics}, responses, aligned
