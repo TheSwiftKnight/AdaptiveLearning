@@ -205,7 +205,7 @@ def main(argv=None, *, _test_registry=None):
 
     from .evaluation.config import EVALUATION_MODES
 
-    evaluate = commands.add_parser("evaluate", help="Evaluate validated held-out responses")
+    evaluate = commands.add_parser("evaluate", help="Evaluate held-out responses and generate an offline report")
     evaluate.add_argument("--input", type=Path, required=True, help="Output directory from features")
     evaluate.add_argument("--folds", type=Path, required=True, help="Output directory from split")
     evaluate.add_argument("--training", type=Path, required=True, help="Output directory from train")

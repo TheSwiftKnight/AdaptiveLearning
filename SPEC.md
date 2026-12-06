@@ -321,13 +321,15 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 - 140 位孩子做 5-fold，每個 fold 的 test 約有 28 位孩子、280 筆作答。
 - 題目參數 b 只能用 train fold 的資料估計。
 
-**T7 工程評估（Checkpoint A–C）**
+**T7 工程評估（Checkpoint A–D）**
 
 Sequential 評估使用 T6 保存的 held-out OOF 預測，以 `(session_id, seq_num)` 連結經過驗證的 T4 特徵與 T5 切分。評分前核對整個訓練 run 的身分、檔案 SHA-256、各模型 OOF 語意指紋與覆蓋率。Full 與 Smoke 評估使用同一組計算規則，並獨立記錄 T6 訓練預算。目前只開放 engineering，正式研究協定待團隊確認 **[TBD]**。
 
 Sequential 工程輸出含 pooled、分折及分難度 1–5 的 ROC-AUC、Log Loss、Brier Score、Accuracy、ECE 與聯合 logistic calibration intercept／slope，另含分折平均、樣本標準差、可靠度表、機率直方圖及配對點估計。只有 Log Loss 與校準 logit 使用 epsilon = 1e-6 截尾。Accuracy 門檻為 0.5，等頻箱依 `inverted_cdf` 建立，缺少有限估計時保存 null 與原因。
 
-Cold-start 依 T5 test fold 重載 T6 模型，以同場固定前綴預測原序 Q6–Q10，保存逐題預測、共同覆蓋驗證與沿用上述七種指標的 pooled、分折、分難度及分題序摘要。Per-level Mean 與 Static XGBoost 在三組 k 的逐題機率須完全相同。CLI 支援 `sequential`（預設）、`cold-start` 與 `both`。幼兒層級 bootstrap、信賴區間與 HTML 報告屬 Checkpoint D。
+Cold-start 依 T5 test fold 重載 T6 模型，以同場固定前綴預測原序 Q6–Q10，保存逐題預測、共同覆蓋驗證與沿用上述七種指標的 pooled、分折、分難度及分題序摘要。Per-level Mean 與 Static XGBoost 在三組 k 的逐題機率須完全相同。CLI 支援 `sequential`（預設）、`cold-start` 與 `both`。
+
+Checkpoint D 以 seed 42 對幼兒整群、有放回重抽樣（Full 1,000 次，Smoke 50 次）。同次抽樣保留每位抽中幼兒所有評估作答及重數，供所有模型及 k 共用。輸出 pooled 七指標、既定模型配對差值、Cold-start 同模型較長減較短前綴的差值，以及固定原箱的 Sequential 校準觀察答對率之 percentile 95% CI。只有該 replicate 的估計可定義時才納入，各區間保存有效及未定義次數。區間條件於既有 OOF 模型與評估樣本，未納入重訓、選模或多重比較調整。離線 HTML、CSV、SVG 由 canonical artifact 的彙總資料生成，交付目錄不含幼兒或場次識別欄位。
 
 **指標**
 

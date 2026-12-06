@@ -276,7 +276,7 @@ from adaptive_ml.models.train import run_training
 
 ## T7 評估產物
 
-`run_evaluation(features_dir, folds_dir, training_dir, config, out)` 接受固定工程 profile、已綁定的 T4／T5 和 `t6-artifacts-v1` 目錄，回傳 sequential 完成摘要。模型子集僅影響輸出與比較範圍。所有宣告模型仍須有完整 OOF、fold model 及合法 metadata。
+`run_evaluation(features_dir, folds_dir, training_dir, config, out)` 接受固定工程 profile、已綁定的 T4／T5 和 `t6-artifacts-v1` 目錄，回傳所請求模式的完成摘要。模型子集僅影響輸出與比較範圍。所有宣告模型仍須有完整 OOF、fold model 及合法 metadata。
 
 每列包含 `schema_version="t7-artifacts-v1"`、`scenario="sequential"`、`k=null` 和 `scope`／`scope_id`。Pooled 與 fold summary 的 `scope_id=null`，fold 使用從 0 起算的整數，level 使用 1–5，child 與 session 使用既有匿名字串 ID。所有列保存非負整數 `row_count`、`child_count`、`session_count`、`positive_count`、`negative_count`。Fold summary 的分母是該模型的 pooled support，另存有效／未定義折數。所有數值為有限 JSON numbers。無法定義的指標和差值為 JSON `null`，並有具體 `reason`，如 `empty_subset`、`single_class`、`constant_logit`、`complete_separation`、`quasi_complete_separation` 或 `insufficient_defined_folds`。各欄為必填。
 
@@ -300,3 +300,14 @@ Reliability 表的 `child_count` 與 `positive_count` 為箱內分母。其 `row
 | `cold_start_metrics.jsonl` | `scenario, k, scope, scope_id, model_id, metric, statistic` | 欄位同 Sequential 指標表。每個 k 各有 pooled、fold、level、fold_summary 及 `scope=seq`（`scope_id=6..10`）。逐題序 ECE 使用至多五個等頻箱，其餘 scope 沿用 Sequential 的箱數與規則。 |
 
 報告的 `cold_start` 記錄前綴長度、目標題序、逐 k 共同分母、預測總列數、共同覆蓋及通過跨 k 檢查的靜態模型。`evaluated_oof_count` 計入的仍是 Sequential 預測，Cold-start 列數另記於 `cold_start.prediction_count`。
+
+### Bootstrap 與離線報告
+
+各模式都發布 `bootstrap_intervals.jsonl`。含 Sequential 的模式也發布 `calibration_intervals.jsonl`。兩表採 `t7-artifacts-v1`、canonical JSONL、主鍵排序及語意指紋。區間欄位為 `ci_lower`、`ci_upper`、`replicate_count`、`valid_replicates`、`undefined_replicates`、`ci_reason`。有效次數為 0 時，兩端為 null，`ci_reason=no_defined_replicates`。原始點估計未定義時另以 `reason` 記錄。
+
+| 檔名 | 主鍵（以下各鍵之前皆有 scenario、k、scope、scope_id、model_id） | 其餘欄位與語意 |
+| --- | --- | --- |
+| `bootstrap_intervals.jsonl` | `comparison, reference_model_id, reference_k, metric` | 僅 `scope=pooled`。`comparison` 為 `model_metric`、`model_pair` 或 `prefix_pair`。點估計與兩側在 `point_estimate`、`left_value`、`right_value`。差值為左減右。單模型列的參考欄及 `right_value` 為 null。跨 k 比較的 `k` 為較長前綴，`reference_k` 為較短前綴，兩側 `model_id` 相同。模型配對沿用既定方向，Cold-start 的 `reference_k=k`。每列保存完整的樣本分母、指標方向及理想值。 |
+| `calibration_intervals.jsonl` | `bin_id` | 原 `calibration_bins.jsonl` 的所有列及欄位，加上固定原箱的 `observed_positive_rate` 區間。某次重抽後箱內無觀察值時，該次為未定義。 |
+
+`evaluation_report.json` 的 `bootstrap` 保存抽樣政策與兩表列數。`presentation` 保存報表版本及入口。`report/index.html` 以相對路徑載入 `tables/*.csv` 和 `figures/*.svg`。CSV 以原精度輸出彙總欄位，null 使用空白，HTML 對應顯示 NA。`report/` 只用 canonical 彙總資料及已驗證的實驗中繼資料，不含 `child_id`、`session_id`、個別作答及本機來源路徑。`manifest.json` 為所有發布檔保存 raw SHA-256。

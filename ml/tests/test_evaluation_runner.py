@@ -13,7 +13,7 @@ from adaptive_ml.evaluation import runner
 from adaptive_ml.evaluation.comparison import OPTIMIZED, PAIRS, STATIC, xgboost_diagnostics
 from adaptive_ml.evaluation.config import EvaluationConfig
 from adaptive_ml.evaluation.inputs import Response, load_evaluation_inputs
-from adaptive_ml.evaluation.report import TABLE_KEYS
+from adaptive_ml.evaluation.report import BOOTSTRAP_TABLE_KEYS, TABLE_KEYS
 from adaptive_ml.evaluation.sequential import sequential_tables
 from adaptive_ml.models.artifacts import raw_sha256
 from adaptive_ml.models.registry import REGISTRY
@@ -128,11 +128,13 @@ def test_run_is_reproducible_read_only_and_never_fits_or_loads_estimators(traini
     assert result["training_budget"] == "smoke" and result["evaluation_profile"] == "full"
     assert result["verified_fold_model_count"] == 10 and result["verified_training_oof_count"] == 100
     manifest = read_json(first / "manifest.json")
-    assert set(manifest["tables"]) == TABLE_KEYS.keys()
-    for file in first.iterdir():
-        assert file.read_bytes() == (second / file.name).read_bytes()
-        if file.name != "manifest.json":
-            assert raw_sha256(file) == manifest["artifact_raw_sha256"][file.name]
+    assert set(manifest["tables"]) == TABLE_KEYS.keys() | BOOTSTRAP_TABLE_KEYS.keys()
+    files = {file.relative_to(first).as_posix() for file in first.rglob("*") if file.is_file()}
+    assert files == manifest["artifact_raw_sha256"].keys() | {"manifest.json"}
+    for name in files:
+        assert (first / name).read_bytes() == (second / name).read_bytes()
+        if name != "manifest.json":
+            assert raw_sha256(first / name) == manifest["artifact_raw_sha256"][name]
     subset_result = runner.run_evaluation(*training_run, CONFIG, subset)
     assert subset_result["evaluated_oof_count"] == 50 and subset_result["verified_training_oof_count"] == 100
     assert subset_result["evaluation_run_fingerprint"] != result["evaluation_run_fingerprint"]

@@ -11,10 +11,11 @@ from ..models.registry import REGISTRY
 from .cold_start import STATIC_MODELS
 from .config import COLD_START_K, COLD_START_SEQUENCES
 from .metrics import METRIC_DIRECTIONS
+from .presentation import write_presentation
 
 
 ARTIFACT_VERSION = "t7-artifacts-v1"
-IMPLEMENTATION_VERSION = "t7-sequential-v1"
+REPORT_VERSION = "t7-report-v1"
 SCOPE_KEY = ("scenario", "k", "scope", "scope_id")
 MODEL_KEY = (*SCOPE_KEY, "model_id")
 TABLE_KEYS = {
@@ -28,11 +29,15 @@ COLD_START_TABLE_KEYS = {
     "cold_start_predictions.jsonl": ("scenario", "k", "model_id", "session_id", "seq_num"),
     "cold_start_metrics.jsonl": (*MODEL_KEY, "metric", "statistic"),
 }
+BOOTSTRAP_TABLE_KEYS = {
+    "bootstrap_intervals.jsonl": (*MODEL_KEY, "comparison", "reference_model_id", "reference_k", "metric"),
+    "calibration_intervals.jsonl": (*MODEL_KEY, "bin_id"),
+}
 
 
 def _write_tables(stage, tables):
     metadata = {}
-    keys = {**TABLE_KEYS, **COLD_START_TABLE_KEYS}
+    keys = {**TABLE_KEYS, **COLD_START_TABLE_KEYS, **BOOTSTRAP_TABLE_KEYS}
     for name, rows in tables.items():
         fields = keys[name]
         key = itemgetter(*fields)
@@ -94,7 +99,7 @@ def write_evaluation(stage, inputs, config, tables, unrequested, xgboost):
                      "model_training_identities", "oof_fingerprints")
     identity = {
         "schema_version": ARTIFACT_VERSION,
-        "implementation_version": IMPLEMENTATION_VERSION if config.mode == "sequential" else f"t7-{config.mode}-v1",
+        "implementation_version": f"t7-{config.mode}-v2",
         "dataset": provenance, "split": inputs.split.report["fingerprints"],
         "training": {key: inputs.manifest[key] for key in training_keys},
         "evaluation_configuration": config.document(), "evaluation_configuration_fingerprint": config.fingerprint,
@@ -111,6 +116,10 @@ def write_evaluation(stage, inputs, config, tables, unrequested, xgboost):
         "support": {key: support[key] for key in ("child_count", "session_count", "response_count",
                                                   "correct_count", "incorrect_count")},
         "evaluation_run_fingerprint": identity_fingerprint,
+        "bootstrap": {**config.document()["bootstrap_policy"],
+                      "interval_row_count": len(tables["bootstrap_intervals.jsonl"]),
+                      "calibration_interval_row_count": len(tables.get("calibration_intervals.jsonl", ()))},
+        "presentation": {"version": REPORT_VERSION, "entrypoint": "report/index.html"},
     }
     if config.mode != "sequential":
         summary["cold_start"] = _cold_start_summary(tables, inputs.models)
@@ -118,12 +127,17 @@ def write_evaluation(stage, inputs, config, tables, unrequested, xgboost):
     undefined = Counter(row["reason"] for row in metrics if row["reason"] is not None)
     write_json(stage / "evaluation_config.json", config.document())
     write_json(stage / "evaluation_report.json", {
-        **summary, "metric_definitions": {key: {"direction": direction, "ideal_value": ideal}
+        **summary, "training_settings": {model: inputs.training_config.document()["model_settings"][model]
+                                         for model in inputs.models},
+        "training_seed": inputs.training_config.document()["master_seed"],
+        "training_config_version": inputs.training_config.document()["schema_version"],
+        "metric_definitions": {key: {"direction": direction, "ideal_value": ideal}
                                           for key, (direction, ideal) in METRIC_DIRECTIONS.items()},
         "unrequested_comparisons": unrequested, "undefined_metric_counts": dict(undefined),
         "xgboost_comparison": xgboost,
     })
-    paths = (*tables, "evaluation_config.json", "evaluation_report.json")
+    presentation = write_presentation(stage, table_metadata, identity)
+    paths = (*tables, "evaluation_config.json", "evaluation_report.json", *presentation)
     write_json(stage / "manifest.json", {
         "schema_version": ARTIFACT_VERSION, "evaluation_run_fingerprint": identity_fingerprint,
         "semantic_identity": identity, "tables": table_metadata,

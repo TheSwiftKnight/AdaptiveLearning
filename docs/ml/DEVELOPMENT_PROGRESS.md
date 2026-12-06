@@ -12,27 +12,28 @@
 | M3.1 | Completed | v0.5.0 相容性、IRT v5 收斂、歷史 v4、parity |
 | T7 A+B | Completed | Sequential OOF、七指標、十組配對、校準表及工程驗收 |
 | T7 C | Completed | 固定前綴預測、分層指標、CLI 模式與產物驗證 |
-| T7 D | Pending | 幼兒群集 bootstrap、CI、HTML |
-| T8–T9 / M4 | Pending | 選模後 refit/export、共同 inference |
-| T10 / M5 | Pending | CLI 整合與端到端驗收 |
+| T7 D | Completed | 幼兒層級 bootstrap、配對與校準區間、離線 HTML／CSV／SVG，完整工程驗收通過 |
+| T8–T9 / M4 | Pending | 重訓與凍結匯出機制、Python inference 參考實作與整合指南 |
+| T10 / M5 | Pending | Experiment Guide、Config／CLI 實驗操作與端到端驗收 |
 
-T7 Overall: In Progress。M4/M5 未完成。正式研究仍 Pending Team Decisions；Real Data Acceptance: Pending Real Data。
+T7 Overall: Completed（Engineering）。M4/M5 未完成。正式研究仍 Pending Team Decisions；Real Data Acceptance: Pending Real Data。
 
 ## 最新工程與本機驗收
 
-- T7 Checkpoint C 本機最終驗收已通過（2026-12-06）；Checkpoint A–C Completed，D Pending。
-- Regression Baseline：Automatic **572 passed，0 failed/errors/skipped**。驗收紀錄：`data/report/automatic/20261206-160301`。
-- Synthetic Full／Smoke 各輸出 **8,400 Sequential** 與 **12,600 Cold-start Predictions**；T4／T5／T6 golden fingerprints 不變，兩種評估重跑逐檔一致，八項防護及 Cleanup 通過。驗收紀錄：`data/report/synthetic/20261206-160803-both-n140-seed42`。
+- Automatic 完整回歸：**576 passed，0 failed/errors/skipped**（568.76 秒）；依賴檢查及 Cleanup 通過。
+- Synthetic Unified Acceptance（Full／Smoke，140 人、seed 42）：**PASS**（594.13 秒）。T4／T5／T6 golden fingerprints 維持原值；各 budget 含六模型、五折、30 份 fold model、8,400 Sequential OOF、12,600 Cold-start predictions、2,268 筆 Cold-start 指標、574 筆 pooled／配對區間及 481 筆校準區間。標準六模型報表各含 7 CSV、21 SVG、1 HTML；Full／Smoke bootstrap 分別為 1,000／50 次。
+- 獨立產物驗證、模型子集、八項預期拒絕、Git checks 與 Cleanup 均通過；Full／Smoke 沿用各自 T4–T6 產物重跑，canonical 表、bootstrap 區間及離線報表逐位元組一致。合成資料僅供工程驗收，Research Gate 持續生效。
+- 本機驗收證據（evidence_only）：`data/report/automatic/20261206-170747/`、`data/report/synthetic/20261206-172019-both-n140-seed42/`；已清理可重建的訓練產物，不可直接用於模型重載。
 
 ## 下一步與可重用輸入
 
-- T7 D 接續幼兒群集 paired bootstrap、CI 與 HTML。正式研究統計政策待團隊決議。
+- 下一步為 T8：先建置重訓與模型匯出機制；正式模型待團隊實驗與選模後，以完整合格資料重訓及凍結。Real Data Acceptance、正式研究統計政策、選模準則、合法參數範圍與部署格式仍待確認；T10 P2 尚未批准。
 - 選用本機完整現行工程 bundle（不保證其他組員持有）：`data/processed/t7 unified synthetic verified`（保留 T4、T5、Full/Smoke T6）；先驗配對與來源，再使用。兩組 manifest 各 68 檔已核對 SHA-256。若不存在，使用新版 Synthetic script 不加 Cleanup 重建（見 ML README），不要求取得本機歷史目錄。
 - 歷史 v0.4.2 的 metadata fixture、`data/processed/synthetic/manual_test_v042_140`、原 M3.1 manual 與 historical model 仍保留；需要歷史相容性才查 archive。歷史 35 場/350 筆退出新版正式研究。
 
 ## 版本與尚待決策
 
-Bank `prototype-0.5.0`、mock `mock-v4-nine-grid-bridge`、validation `m1-v2`、features `m2-v1`、training `t6-config-v5` / `t6-artifacts-v1`、evaluation `t7-config-v1` / `t7-artifacts-v1`。歷史 v0.4.2/v4 各自綁定，不混版。
+Bank `prototype-0.5.0`、mock `mock-v4-nine-grid-bridge`、validation `m1-v2`、features `m2-v1`、training `t6-config-v5` / `t6-artifacts-v1`、evaluation `t7-config-v1` / `t7-artifacts-v1`，D 使用各模式 v2 run identity 與 `t7-report-v1`。歷史 v0.4.2/v4 各自綁定，不混版。
 
 正式 cohort、資料疑義、主要指標、cold-start 研究目標、替代 IRT 候選與最終部署模型待團隊決議；無獨立參考測驗，不宣稱能力外部效度。詳見 [Research Decisions](RESEARCH_DECISIONS.md)。
 

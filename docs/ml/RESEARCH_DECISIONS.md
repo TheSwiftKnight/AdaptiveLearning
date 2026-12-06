@@ -99,9 +99,15 @@ ROC-AUC、Brier、Accuracy 與 ECE 使用原始 p，Accuracy 對 `p >= 0.5` 判�
 
 校準診斷採聯合無懲罰 logistic，`logit(E[y]) = alpha + beta * logit(q)`。Intercept 為聯合估計的 alpha，calibration-in-the-large 則另需固定 slope 為 1。以兩類 logit 的最小／最大值判別完全或準完全分離。常數或設計秩不足時回傳原因。有限解以標準化 logit 的 score equations 求得，使用 SciPy `root(method="hybr")`、解析 Jacobian、最多 1,000 次函數評估。只有 solver 成功、標準化平均梯度無窮範數不超過 `1e-10` 且轉回原 logit 尺度的係數有限時才回傳估計。此模型僅提供校準診斷。
 
-十個配對以相同作答鍵計算左減右。Accuracy／AUC 以較高值為佳，Brier／Log Loss／ECE 以較低值為佳。校準係數保留理想值 0 和 1 及原尺度差異。Optimized XGBoost 和 Static 共用固定的外折、內切分組、seed、預算與早停政策，各自選輪。差值是既定訓練流程納入歷史特徵的預測對照。正式研究、信賴區間及模型選擇等待後續核准。
+十個配對以相同作答鍵計算左減右。Accuracy／AUC 以較高值為佳，Brier／Log Loss／ECE 以較低值為佳。校準係數保留理想值 0 和 1 及原尺度差異。Optimized XGBoost 和 Static 共用固定的外折、內切分組、seed、預算與早停政策，各自選輪。差值是既定訓練流程納入歷史特徵的預測對照。
+
+Checkpoint D 的工程區間在完整 held-out 幼兒母集合上以 PCG64 seed 42 有放回抽樣。每次抽回與原樣本相同數量的幼兒，保留所有評估作答與重數。Full 1,000 次，Smoke 50 次。Pooled ECE 在每次抽樣重建等頻箱，Reliability 圖則用原箱邊界重算觀察答對率。配對區間只納入兩側同次皆有定義的差值。各區間用有效值的第 2.5 及 97.5 百分位（線性插值），只剩一個有效值時兩端相同。區間條件於固定 held-out 預測，未含重訓、選模、多重比較修正或因果識別。正式研究協定、主要指標與模型選擇留待團隊核准。
+
+T7–T10 依序交付實驗報表、凍結模型、Python 推論指南及 Config／CLI／Scripts 實驗介面。先建置重訓與匯出機制，團隊實驗選模後以選定配置及完整合格資料重訓，凍結前處理、特徵契約、適用的 IRT 參數與版本資訊。提供 Python 參考實作、輸入輸出契約、操作手冊與跨語言 test vectors。其他組員負責 TypeScript、適性選題及遊戲整合。透過 Config、CLI 與既有 scripts 免改原始碼執行及比較實驗。P0 為固定 baseline 比較、調參與模型子集比較，P1 為特徵消融與 seed 敏感度，P2 的學習曲線與合成資料擴增待核准。 各實驗沿用幼兒分組、折內 fit 與正式研究資格限制。
 
 ## 待團隊確認
+
+- [TBD] 正式選模準則、參數合法範圍及部署格式。
 
 - [TBD] 正式比較時如何權衡校準、預測誤差與部署成本？誰核定最終版本及其設定？
 - [TBD] 資料疑義如何覆核及決定正式納入？正式比較前記錄決議。
