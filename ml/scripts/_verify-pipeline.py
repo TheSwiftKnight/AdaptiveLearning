@@ -167,7 +167,7 @@ def check_manifest(path, report, training, features, split):
     assert identity["training"]["training_run_fingerprint"] == training["training_run_fingerprint"]
     assert manifest["evaluation_run_fingerprint"] == fingerprint(identity) == report["evaluation_run_fingerprint"]
     config = document(path / "evaluation_config.json")
-    assert config["mode"] == report["mode"] == "both" and config["purpose"] == "engineering"
+    assert config["mode"] == report["mode"] == "both" and config["purpose"] == report["training_purpose"]
     assert config["cold_start_policy"] == {
         "prefix_lengths": list(PREFIXES), "target_sequences": list(SEQUENCES), "sequence_reliability_bins": 5,
     }
@@ -518,9 +518,10 @@ def verify_evaluation(root, budget, path, *, subset=False):
         assert sha256(train / name) == digest, name
     assert report["training_budget"] == report["evaluation_profile"] == budget
     assert report["status"] == "completed" and report["requested_scope_complete"]
-    assert not report["formal_evaluation_eligible"] and not report["training_test_only"]
+    research = report["training_purpose"] == "research"
+    assert report["formal_evaluation_eligible"] is research and not report["training_test_only"]
     assert report["source_formal_research_eligible"] is split["input_provenance"]["formal_research_eligible"]
-    assert "research_protocol_pending_team_decisions" in report["eligibility_reasons"]
+    assert ("engineering_purpose" in report["eligibility_reasons"]) is (not research)
     fold_count = split["split_configuration"]["actual_n_splits"]
     count = features["response_count"]
     assert report["outer_fold_count"] == fold_count and report["verified_fold_model_count"] == len(MODELS) * fold_count
@@ -638,14 +639,14 @@ def predict_cli(bundle, version, request, *, trusted=True, error=None):
     return json.loads(result.stdout)
 
 
-def verify_inference_result(actual, expected, request, version):
+def verify_inference_result(actual, expected, request, version, purpose="engineering"):
     assert actual.keys() == expected.keys()
     assert actual["model_version"] == expected["model_version"] == version
     assert actual["model_id"] == expected["model_id"] == request["model_id"]
     assert actual["seq_num"] == expected["seq_num"] == request["seq_num"]
     assert actual["schema_version"] == expected["schema_version"] == "t9-inference-v1"
-    assert actual["purpose"] == expected["purpose"] == "engineering"
-    assert actual["formal_research_eligible"] is expected["formal_research_eligible"] is False
+    assert actual["purpose"] == expected["purpose"] == purpose
+    assert actual["formal_research_eligible"] is expected["formal_research_eligible"] is (purpose == "research")
     candidates = request["candidate_question_ids"]
     assert [row["question_id"] for row in actual["predictions"]] == candidates
     assert [row["question_id"] for row in expected["predictions"]] == candidates
@@ -758,6 +759,14 @@ def verify_experiment(root, config_receipt):
     training = document(root / "tuned/run_report.json")
     comparison = document(root / "comparison/manifest.json")
     assert training["cost"]["completed_fits"] == configuration["planned_nested_fits"]
+    purpose = configuration["resolved_config"]["purpose"]
+    assert comparison["purpose"] == purpose
+    research = purpose == "research"
+    if research:
+        assert training["inputs"]["source_kind"] == "real" and training["inputs"]["formal_research_eligible"]
+    for arm in ("baseline", "tuned"):
+        report = document(root / "comparison" / arm / "evaluation_report.json")
+        assert report["formal_evaluation_eligible"] is research
     assert comparison["experiment"] == configuration["configuration_fingerprint"]
     assert set(comparison["models"]) == MODELS and comparison["tuned"] == training["run_fingerprint"]
     for name, expected in comparison["files"].items():
@@ -778,7 +787,10 @@ def verify_approved_inference(bundle, vector_path, receipt_path, retained):
     version = receipt["model_version"]
     assert vectors["schema_version"] == "t9-cross-language-v2"
     assert manifest["schema_version"] == "t8-engineering-bundle-v2"
-    assert not manifest["formal_research_eligible"] and not vectors["bundle"]["formal_research_eligible"]
+    purpose = receipt["purpose"]
+    assert purpose == vectors["bundle"]["purpose"] == manifest["purpose"]
+    assert purpose in ("engineering", "research")
+    assert manifest["formal_research_eligible"] is vectors["bundle"]["formal_research_eligible"] is (purpose == "research")
     assert version == manifest["model_version"] == vectors["bundle"]["model_version"]
     models = sorted(manifest["models"])
     assert set(models) == set(receipt["models"]) == vectors["models"].keys()
@@ -798,7 +810,7 @@ def verify_approved_inference(bundle, vector_path, receipt_path, retained):
                 continue
             payload = {**case["request"], "model_id": model}
             output = predict_cli(bundle, version, payload)
-            verify_inference_result(output, case["expected_by_model"][model], payload, version)
+            verify_inference_result(output, case["expected_by_model"][model], payload, version, purpose)
             count += 1
     print(f"Approved v2 Bundle: {count} CLI replay requests passed. Vector SHA256 {sha256(vector_path)}")
 

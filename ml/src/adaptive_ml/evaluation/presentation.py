@@ -275,7 +275,7 @@ missing values. Intervals use the defined replicates, with counts shown. Reliabi
 boundaries and re-estimate the observed positive rate; pooled ECE re-bins each resample.</li>
 <li>Intervals are conditional on existing held-out fits and include sampling variation across children. They omit
 retraining, model selection and multiplicity adjustment. Smoke intervals have limited resampling resolution.
-Formal research comparison and external validation remain pending.</li></ul></main></body></html>
+External validation requires independent data.</li></ul></main></body></html>
 """
     (destination / "index.html").write_text(document, encoding="utf-8", newline="\n")
     return [f"report/{path}" for path in ["index.html", *output]]

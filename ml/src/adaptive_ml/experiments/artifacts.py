@@ -62,7 +62,8 @@ def load_tuned_fold_model(run_dir, model_id, fold_id, *, expected_run_fingerprin
         raise ValueError("Unknown model or invalid fold ID")
     run = _document(artifact_path(run_dir, "manifest.json"))
     if (run.get("schema_version") != ARTIFACT_VERSION or run.get("status") != "completed"
-            or run.get("purpose") != "engineering" or run.get("formal_research_eligible") is not False
+            or run.get("purpose") not in ("research", "engineering")
+            or run.get("formal_research_eligible") is not (run["purpose"] == "research")
             or not expected_run_fingerprint == run.get("run_fingerprint") == run_fingerprint(run)):
         raise ValueError("Tuned run identity or purpose mismatch")
     if not 0 <= fold_id < run["outer_fold_count"]:
@@ -73,7 +74,7 @@ def load_tuned_fold_model(run_dir, model_id, fold_id, *, expected_run_fingerprin
 def _load_bound_fold(run_dir, model_id, fold_id, run):
     spec = REGISTRY[model_id]
     config = _document(_read_checked(run_dir, run, "experiment_config.json"))
-    if fingerprint(config) != run["configuration_fingerprint"]:
+    if config["purpose"] != run["purpose"] or fingerprint(config) != run["configuration_fingerprint"]:
         raise ValueError("Tuned configuration fingerprint mismatch")
     prefix = fold_directory(model_id, fold_id)
     fold = _document(_read_checked(run_dir, run, f"{prefix}/fold_manifest.json"))

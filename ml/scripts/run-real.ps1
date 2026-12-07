@@ -14,7 +14,7 @@ Full (default) or smoke training and evaluation. SplitMode controls folds separa
 .PARAMETER SplitMode
 Formal (default) uses five folds. Select smoke explicitly to permit the CLI's small-sample policy.
 .PARAMETER Purpose
-Engineering (default). Research is blocked while the T7 protocol awaits approval.
+Defaults to the Experiment Config purpose. Baseline defaults to engineering.
 .PARAMETER Fixture
 Process a declared test fixture with fixture provenance. Engineering only.
 .PARAMETER OutputDir
@@ -32,9 +32,9 @@ Manually selected model IDs for FinalTuning.
 .PARAMETER FinalTuningRun
 Accepted FinalTuning run for Delivery.
 .PARAMETER ApprovalPath
-Explicit human approval document for Delivery.
+Human approval document. Defaults to FinalTuningRun/approval.json.
 .PARAMETER ApprovalFingerprint
-Canonical approval fingerprint obtained from the trusted human approval record.
+Optional independently pinned canonical approval fingerprint.
 .EXAMPLE
 .\ml\scripts\run-real.ps1 -InputPath 'C:\local data\firebase-export.json' -Format root
 #>
@@ -66,11 +66,26 @@ if ($Stage -in @('FinalTuning','Delivery') -and (!$ExperimentRun -or $InputPath 
     throw 'FinalTuning and Delivery require -ExperimentRun and reuse its existing ingestion artifacts.'
 }
 if ($Stage -eq 'FinalTuning' -and !$Models) { throw 'FinalTuning requires manually selected -Models.' }
-if ($Stage -eq 'Delivery' -and (!$FinalTuningRun -or !$ApprovalPath -or $ApprovalFingerprint -cnotmatch '^[0-9a-f]{64}$')) {
-    throw 'Delivery requires -FinalTuningRun, -ApprovalPath and the trusted -ApprovalFingerprint.'
+if ($Stage -ne 'Baseline') {
+    $configuredPurpose = (Read-Artifact $ExperimentConfig).purpose
+    if ($configuredPurpose -cnotin @('research','engineering') -or
+        ($PSBoundParameters.ContainsKey('Purpose') -and $configuredPurpose -cne $Purpose)) {
+        throw 'Experiment config purpose must match the requested purpose.'
+    }
+    $Purpose = $configuredPurpose
+}
+if ($Purpose -eq 'research' -and ($Fixture -or $Budget -ne 'full' -or $SplitMode -ne 'formal')) {
+    throw 'Research requires eligible current real data, full budget and a formal five-fold split.'
+}
+if ($Stage -eq 'Delivery') {
+    if (!$FinalTuningRun) { throw 'Delivery requires -FinalTuningRun.' }
+    if ($PSBoundParameters.ContainsKey('ApprovalFingerprint') -and $ApprovalFingerprint -cnotmatch '^[0-9a-f]{64}$') {
+        throw 'Invalid approval fingerprint.'
+    }
+    if (!$ApprovalPath) { $ApprovalPath = Join-Path $FinalTuningRun 'approval.json' }
 }
 if ($Stage -eq 'Delivery' -and !$Fixture -and $Purpose -ne 'research') {
-    throw 'Delivery for real data requires -Purpose research and remains subject to the Research Gate.'
+    throw 'Delivery for real data requires a research Experiment Config.'
 }
 foreach ($name in 'ExperimentConfig', 'BaselineRun', 'ExperimentRun', 'FinalTuningRun', 'ApprovalPath') {
     $path = Get-Variable -Name $name -ValueOnly
@@ -98,10 +113,6 @@ if ($Stage -in @('FinalTuning','Delivery')) {
     if ($Stage -eq 'FinalTuning') { $stages += @('Final-Tuning', 'Approval-Request') }
     else { $stages += @('Approved-Refit', 'Approved-Vectors', 'Verify-Approved-Inference') }
     exit (Invoke-Run "run-real $Stage" $source $Purpose $Stage $OutputDir $stages {
-        if ($selectedStage -eq 'FinalTuning' -and $Purpose -eq 'research') {
-            $run.Overall = 'BLOCKED'
-            throw 'Research-Gate: T7 research protocol is pending team decisions.'
-        }
         Confirm-Environment
         $t10 = Read-T10Config $ExperimentConfig
         Invoke-Step 'Reuse-Experiment' {
@@ -113,9 +124,14 @@ if ($Stage -in @('FinalTuning','Delivery')) {
         $features = "$($binding.data_root)/features"
         if ($selectedStage -eq 'FinalTuning') {
             Invoke-T10Final $ExperimentConfig $features $comparison $receipt.comparison_fingerprint $run.Directory $Models
-            $run.Summary.Add('Awaiting a human approval record and its independently obtained fingerprint for Delivery.')
+            $run.Summary.Add('Review final settings and save the completed approval as approval.json for Delivery.')
         } else {
             $finalReceipt = Read-Artifact "$FinalTuningRun/logs/Final-Tuning.log"
+            $approvalBinding = (Read-Artifact $ApprovalPath).binding
+            if ($approvalBinding.final_tuning_fingerprint -cne $finalReceipt.final_tuning_fingerprint -or
+                $approvalBinding.comparison -cne $receipt.comparison_fingerprint) {
+                throw 'Approval does not match the selected Final Tuning run.'
+            }
             if ($finalReceipt.comparison -cne $receipt.comparison_fingerprint) {
                 throw 'Final Tuning receipt does not match the selected Experiment comparison.'
             }
@@ -126,7 +142,7 @@ if ($Stage -in @('FinalTuning','Delivery')) {
             } catch {
                 $log = "$($run.Logs)/Approved-Refit.log"
                 if (Test-Path -LiteralPath $log -PathType Leaf) {
-                    if ((Get-Content -LiteralPath $log -Raw) -match 'Research Refit (policy and release remain pending|requires eligible current real)') {
+                    if ((Get-Content -LiteralPath $log -Raw) -match 'Research Refit requires eligible current real') {
                         $run.Overall = 'BLOCKED'
                     }
                 }
@@ -147,16 +163,10 @@ if ($Stage -in @('FinalTuning','Delivery')) {
 $experimentStages = @(if ($Stage -eq 'Experiment') { 'Experiment-Config'; 'Reuse-Baseline'; 'Nested-Training'; 'Compare-Experiment'; 'Verify-Experiment' })
 
 exit (Invoke-Run 'run-real' $source $Purpose "$budgetName / $SplitMode split" $OutputDir (@(
-    'Research-Gate', 'Inputs', 'Export', 'Environment', 'Dependencies', 'Ingest', 'Validate',
+    'Inputs', 'Export', 'Environment', 'Dependencies', 'Ingest', 'Validate',
     'Eligibility', 'Features', 'Split', "Train-$budgetName", "Evaluate-$budgetName", "Verify-$budgetName"
 ) + $experimentStages) {
     $run.Summary.Add("Input source: local $source JSON ($Format format); provenance manifest supplied: $([bool]$Manifest)")
-    $run.Summary.Add('Formal research evaluation eligible: False (T7 research protocol pending team decisions)')
-    if ($Purpose -eq 'research') {
-        $run.Overall = 'BLOCKED'
-        throw 'Research-Gate: T7 research protocol is pending team decisions.'
-    }
-    $run.Stages['Research-Gate'] = 'SKIPPED (engineering purpose)'
     Confirm-PipelineFiles @($budgetName) -Verify
     if ($selectedStage -eq 'Experiment') {
         Confirm-Environment
@@ -214,10 +224,10 @@ exit (Invoke-Run 'run-real' $source $Purpose "$budgetName / $SplitMode split" $O
     $outerFolds = if ($selectedStage -eq 'Experiment') { $t10.resolved_config.tuning.split.outer_folds } else { 5 }
     Invoke-FeatureSplit $source $SplitMode.ToLowerInvariant() $outerFolds
     }
-    if ($selectedStage -eq 'Baseline') { Invoke-ModelEvaluation $budgetName -Verify }
+    if ($selectedStage -eq 'Baseline') { Invoke-ModelEvaluation $budgetName -TrainingPurpose $Purpose -Verify }
     else {
         $dataRoot = if ($BaselineRun) { $BaselineRun } else { $run.Directory }
-        if (!$BaselineRun) { Invoke-ModelTraining $budgetName }
+        if (!$BaselineRun) { Invoke-ModelTraining $budgetName $Purpose }
         $experiment = "$($run.Directory)/experiment"
         Invoke-T10Experiment $ExperimentConfig $dataRoot "$dataRoot/models-$budgetName" $experiment
         Invoke-Step 'Verify-Experiment' {

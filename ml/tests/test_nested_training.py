@@ -14,7 +14,7 @@ from adaptive_ml.models.train import validate_oof
 from adaptive_ml.models.xgboost_models import XGBoostFoldModel
 from conftest import ROOT
 from test_split import _pipeline, _rewrite_valid_derivative, _run
-from training_support import read_json, read_jsonl
+from training_support import pipeline, read_json, read_jsonl
 
 
 @pytest.fixture(scope="module")
@@ -40,6 +40,18 @@ def config():
                                       "random_forest": {"n_estimators": [2]},
                                       "xgboost": {"n_estimators": [1, 2]}})
     return resolve_experiment_config(document)
+
+
+@pytest.mark.parametrize("source", ["fixture", "synthetic"])
+def test_research_nested_rejects_engineering_sources(tmp_path, source):
+    features, folds = pipeline(tmp_path, source=source)
+    document = read_json(ROOT / "ml/configs/experiment_full.json")
+    document["purpose"] = "research"
+    out = tmp_path / "tuned"
+    config = resolve_experiment_config(document)
+    with pytest.raises(ValueError, match="eligible current real"):
+        nested.run_nested_training(features, folds, config, out)
+    assert not out.exists()
 
 
 def test_grid_and_random_are_bounded_and_reproducible(config):

@@ -33,14 +33,21 @@ def _validate_refit(result):
     config = result.configuration
     training = config["training_configuration"]
     source = result.input_provenance
-    if (config["schema_version"] not in (REFIT_VERSION, APPROVED_REFIT_VERSION) or config["purpose"] != "engineering"
+    research = config["purpose"] == "research"
+    if research:
+        if (config["schema_version"] != APPROVED_REFIT_VERSION or training["purpose"] != "research"
+                or source["source_kind"] != "real" or source["metadata_mode"] != "current"
+                or source["formal_research_eligible"] is not True
+                or not 0 < source["formal_round1_eligible_sessions"] == result.dataset_summary["session_count"]):
+            raise ValueError("Research Bundle requires an approved eligible current real refit")
+    elif (config["schema_version"] not in (REFIT_VERSION, APPROVED_REFIT_VERSION) or config["purpose"] != "engineering"
             or training["purpose"] != "engineering" or source["source_kind"] not in ("synthetic", "fixture")
             or source["formal_research_eligible"] is not False or source["formal_round1_eligible_sessions"] != 0):
         raise ValueError("Bundle export requires an Engineering refit on synthetic or fixture data")
     if (fingerprint(config) != result.configuration_fingerprint
             or fingerprint(training) != config["training_configuration_fingerprint"]):
         raise ValueError("Refit configuration fingerprint mismatch")
-    ids = training["models"]
+    ids = config["approval"]["binding"]["models"] if research else training["models"]
     if not ids or len(ids) != len(result.models) or set(ids) != result.models.keys() or set(ids) - REGISTRY.keys():
         raise ValueError("Refit model selection does not match the configured production models")
     for model_id, fitted in result.models.items():
@@ -146,7 +153,7 @@ def _write_bundle(stage, result, schema, examples):
     }
     models = {}
     model_files = []
-    for model_id in result.configuration["training_configuration"]["models"]:
+    for model_id in result.models:
         fitted = result.models[model_id]
         spec = REGISTRY[model_id]
         directory = stage / "models" / model_id
@@ -174,9 +181,9 @@ def _write_bundle(stage, result, schema, examples):
         "schema_version": APPROVED_BUNDLE_VERSION if result.configuration["schema_version"] == APPROVED_REFIT_VERSION
         else BUNDLE_VERSION,
         "status": "complete",
-        "purpose": "engineering",
+        "purpose": result.configuration["purpose"],
         "intended_use": "local_python_inference",
-        "formal_research_eligible": False,
+        "formal_research_eligible": result.configuration["purpose"] == "research",
         "input_provenance": result.input_provenance,
         "input_raw_sha256": result.input_raw_sha256,
         "refit_configuration_fingerprint": result.configuration_fingerprint,

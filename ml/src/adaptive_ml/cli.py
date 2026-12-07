@@ -168,7 +168,7 @@ def _refit(args):
     from .models.config import load_training_config
 
     if args.purpose == "research":
-        raise ValueError("Research refit is pending cohort, selection and boosting-rounds policy approval")
+        raise ValueError("Research refit requires refit-approved")
     out = check_bundle_destination(args.out, args.input)
     config = load_training_config(args.config, purpose=args.purpose, models=args.models)
     rounds = dict(args.xgboost_rounds)
@@ -299,7 +299,7 @@ def _request_approval(args):
 
 
 def _register_experiment_commands(commands, modes):
-    validate = commands.add_parser("validate-experiment-config", help="Resolve a T10 engineering experiment")
+    validate = commands.add_parser("validate-experiment-config", help="Resolve a T10 experiment")
     validate.add_argument("--config", type=Path, required=True)
     validate.set_defaults(run=_experiment)
     for name, help_text in (
@@ -330,7 +330,7 @@ def _register_experiment_commands(commands, modes):
         if name == "refit-approved":
             command.add_argument("--final", type=Path, required=True)
             command.add_argument("--approval", type=Path, required=True)
-            command.add_argument("--expected-approval-fingerprint", required=True)
+            command.add_argument("--expected-approval-fingerprint")
             command.add_argument("--purpose", choices=("engineering", "research"), required=True)
             command.add_argument("--bank", type=Path)
     request = commands.add_parser("request-approval", help="Write an unsigned, undecided approval request")
@@ -414,12 +414,12 @@ def main(argv=None, *, _test_registry=None):
                        metavar="MODEL_ID=INTEGER", help="Repeat once for each requested XGBoost model")
     refit.add_argument("--bank", type=Path, help="Override content/question_bank.json")
 
-    for name, help_text in (("validate-bundle", "Verify Engineering Bundle metadata and hashes"),
-                            ("reload-bundle", "Verify and reload a trusted local Engineering Bundle"),
+    for name, help_text in (("validate-bundle", "Verify Bundle metadata and hashes"),
+                            ("reload-bundle", "Verify and reload a trusted local Bundle"),
                             ("predict", "Score the candidates in one JSON request")):
         bundle = commands.add_parser(name, help=help_text)
         bundle.set_defaults(run=_predict if name == "predict" else _bundle_access)
-        bundle.add_argument("--input", type=Path, required=True, help="Engineering Bundle directory")
+        bundle.add_argument("--input", type=Path, required=True, help="Local Bundle directory")
         bundle.add_argument("--expected-model-version", required=True, help="Version from trusted export record")
         bundle.add_argument("--bank", type=Path, help="Override content/question_bank.json")
         bundle.add_argument("--trusted-local", action="store_true", help="Confirm a stable, trusted local artifact")

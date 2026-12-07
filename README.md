@@ -1,36 +1,39 @@
 # 圖形尋寶
 
-幼兒在平板上聽語音指令，從 3、6 或 9 格圖片中選答案。每場 10 題，正式版完成後上傳 Firebase Realtime Database，測試版完全不寫入。研究規格見 [SPEC.md](SPEC.md)。
+幼兒在平板上聽語音指令，先做單格練習，再從九宮格圖片中選答案。每場 10 題，正式版完成後上傳 Firebase Realtime Database，測試版完全不寫入。研究規格見 [SPEC.md](SPEC.md)。
+
+合格 Round 1 的 ML 實驗使用 `data/real/` 本機匯出，依序完成 Experiment、FinalTuning 與 Delivery。環境及操作見 [ML README](ml/README.md) 與 [Experiment Guide 第三章](docs/ml/EXPERIMENT_GUIDE.md#3-real-data--step-by-step-workflow)。
 
 ## 本機啟動
 
-使用 Node.js 24，測試另需 Python 3。從專案根目錄執行：
+使用 Node.js 24、Firebase CLI 與 Java 21+ 啟動資料庫模擬器，parity 測試另需在 PATH 可執行的 `python3`（可先用 `python3 --version` 確認）。從專案根目錄執行：
 
 ```sh
 npm ci --prefix web
 cp web/.env.example .env.local
 # 填入根目錄 .env.local 的 VITE_FIREBASE_* 設定
 firebase emulators:start --project demo-shape-hunt --only database
+# 保持 Emulator 執行，在另一個終端從專案根目錄執行
 npm run dev --prefix web
 ```
 
 Vite 同時支援根目錄與 `web/` 的環境設定：同一變數以 `web/` 優先，未提供的值回退至根目錄，既有設定不需搬移。本機開發一律連 `127.0.0.1:9000` 的資料庫模擬器。正式 build 讀取 `.env.production`（同樣以 `web/` 優先），`VITE_USE_EMULATOR=false` 才連實際資料庫。沒有 Auth、Firestore、Storage 或 Functions。
 
-首頁可選正式版或測試版，`/test` 與 `npm run dev:test --prefix web` 只提供測試入口。年齡選擇完成後看操作教學，再做練習及 10 題。Round 2 可選 A→B 或 B→A，同一位孩子兩場使用相同匿名代號。
+首頁可選正式版或測試版，`/test` 與 `npm run dev:test --prefix web` 只提供測試入口。年齡選擇完成後看操作教學，再做練習及 10 題。目前正式版開放 Round 1。測試版 Round 2 可選 A→B 或 B→A，同一位孩子兩場使用相同匿名代號。
 
 正式版只在完成 10 題後傳送，上傳失敗或等待超過 15 秒時保留待傳紀錄，可在設定畫面重送。長按最左上角 3 秒確認作廢，或中途關閉，均不上傳。新上傳佇列與舊模擬版的本機資料隔離，避免模擬紀錄被送入資料庫。出題分派仍在本機，跨裝置協調待團隊確認。
 
 ## 題庫與 TTS 交付
 
-已按[新版五階段文件](https://docs.google.com/document/d/1SnXQ9OV8Bh6aQJuCyTTKjp1ce5Ol0XSfsKldxdbqj1I/edit)改為單一特徵指令，保留 **60 題正式題＋1 題練習**。每階段 12 題：文件原有 10 題加 2 題選項位置變體。題庫版本為 `prototype-0.3.3`；題目、變體與正式施測排法仍須幼教系確認。
+現行題庫為 `prototype-0.5.0`，共 60 題正式題（每關 12 題）與 1 題練習。五關的單特徵、知識與複合指令設計及待審項目見 [SPEC FR-5](SPEC.md#fr-5-九宮格與中間難度重整2026-12-04)。
 
 - 題目文字與正解唯一來源：[content/question_bank.json](content/question_bank.json)，每題的 `prompt_text` 是完整朗讀稿。
 - 給 TTS 使用的不重複指令清單：[content/tts-scripts.tsv](content/tts-scripts.tsv)，只含 `prompt_text` 與 `audio_paths` 兩欄，可用試算表開啟。每種文字至少 10 個中文字（不計標點），只列一次；多個路徑以 `; ` 分隔，生成一次後複製到各路徑即可。
-- 新 MP3 放在 **content/audio/**；檔名依清單 `audio_path` 欄。相同文字共用音檔，目前共 **16 個不同 MP3**。
-- 舊 TTS MP3 已移除，新版 16 個 MP3 已由使用者提供並補齊；正確／錯誤的短音效保留在 `content/sounds/`。
+- 新 MP3 放在 **content/audio/**；路徑依清單 `audio_paths` 欄。相同文字共用音檔，目前共 **39 個題庫引用的 MP3**。
+- 正確／錯誤的短音效保留在 `content/sounds/`。
 - 答對顯示「答對了，你太棒了！」及煙火星光約 1.8 秒；沒有加入新的鼓勵語音。
 
-**補齊音檔前無法完整試玩**：缺少音檔會顯示提示並保持選項鎖定，反應時間仍從音檔真正播完開始計算。
+缺少音檔會顯示提示並保持選項鎖定，反應時間仍從音檔真正播完開始計算。
 
 修改文字後重新匯出清單：
 
@@ -75,4 +78,4 @@ Firebase 設定與規則整合自 `origin/backend`；`database.rules.json` 僅�
 - `web/vercel.json` 提供 SPA rewrite，支援直接開啟或重新整理 `/test`，靜態資源仍由 Vercel 直接提供。
 - Vercel 不會部署 Firebase Security Rules。從 repo 根目錄確認 `firebase use` 的目標後，另執行 `firebase deploy --only database`。
 
-部署後從首頁進入正式版，使用虛構施測資料完成十題，確認畫面顯示上傳成功，並在目標 Firebase Console 檢查 `/sessions` 的完整紀錄；測試版與 `/test` 不寫入資料庫。
+在 Emulator 或 dev 專案驗證正式版寫入時，使用虛構施測資料完成十題，確認畫面顯示上傳成功，並在對應的資料庫檢查 `/sessions` 的完整紀錄；測試版與 `/test` 不寫入資料庫。

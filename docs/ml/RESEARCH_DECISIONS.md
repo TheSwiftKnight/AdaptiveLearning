@@ -109,9 +109,9 @@ T10 A 以既有 T6/T7 Baseline 為對照，新增工程用搜尋設定。Mean �
 
 工程預設為 5 outer／4 inner `GroupKFold`，以 `child_id` 分組，Sequential Brier 為主要搜尋指標。以合併的 inner validation 列計算候選分數，單類驗證折仍可評分。所有需 fit 的量均在該 inner train 擬合，Tuned XGBoost 將固定 boosting rounds 視為搜尋維度。既有 Baseline 的 grouped early stopping 政策繼續適用於 Baseline。B 以同一批候選重用各 outer folds 的搜尋預算，Mean／IRT 沿用 Baseline 的 fold seed。Grid、Random、合法範圍、seed、同分與失敗政策見 [資料契約](DATA_SCHEMA.md#t10-checkpoint-a-實驗設定契約)。
 
-T7 呈現六模型與 Baseline／Tuned 對照，由團隊選定模型。全資料分組搜尋僅使用合格 Round 1 資料，結果與選模證據須人工核准，再交給 T8 全量 refit 及 freeze。T9 使用核准且凍結的版本及實際欄序。正式研究的搜尋空間、主要指標、選模與核准規則均為 Pending，既有資料資格及 Research Gate 繼續適用。
+T7 呈現六模型與 Baseline／Tuned 對照，由團隊選定模型。全資料分組搜尋僅使用合格 Round 1 資料，結果與選模證據須人工核准，再交給 T8 全量 refit 及 freeze。T9 使用核准且凍結的版本及實際欄序。正式研究的搜尋空間、主要指標、選模與核准規則均為 Pending，既有資料資格與三階段證據檢查繼續適用；團隊決策記於本文，不另設程式核准層。
 
-Checkpoint C 的配對區間共用同一組幼兒重抽樣，條件於兩組已生成的 held-out 預測。全資料 Group CV 的分數只用於所選模型的最終調參。人工核准契約已可用 Synthetic／Fixture 驗證全量重訓與交接。研究者核准紀錄綁定精確證據，正式研究政策與 Research Bundle 仍待團隊核准。
+Checkpoint C 的配對區間共用同一組幼兒重抽樣，條件於兩組已生成的 held-out 預測。全資料 Group CV 的分數只用於所選模型的最終調參。人工核准契約已可用 Synthetic／Fixture 驗證全量重訓與交接。合格當前 Real R1 沿用相同三階段與 v2 Bundle。比較涵蓋全六模型，Delivery 只重訓人工確認的子集與固定輪數。確認檔綁定實際證據；程式內部保存指紋，可選填舊 pin。研究指標、範圍、輪數採用規則與部署選擇由團隊討論，以下待決事項仍待確認。
 
 ## 待團隊確認
 

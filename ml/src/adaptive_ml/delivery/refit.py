@@ -46,7 +46,7 @@ def refit_models(
 ) -> RefitResult:
     """Refit the requested models in memory using fresh estimators and the master seed."""
     if config.purpose == "research":
-        raise ValueError("Research refit is pending cohort, selection and boosting-rounds policy approval")
+        raise ValueError("Research refit requires refit-approved")
     validate_config(config, REGISTRY, test_run=False)
     training = config.document()
     ids = training["models"]
@@ -98,7 +98,7 @@ def refit_models(
 
 
 def refit_approved_models(features_dir, experiment, comparison_dir, final_dir, *, approval,
-                          expected_approval_fingerprint, purpose="engineering"):
+                          expected_approval_fingerprint=None, purpose="engineering"):
     """Bind a manual approval before fitting fresh full-data estimators."""
     from ..experiments.approval import validate_approval
     from ..experiments.features import FeatureProjection
@@ -114,15 +114,18 @@ def refit_approved_models(features_dir, experiment, comparison_dir, final_dir, *
         if (source["source_kind"] != "real" or not source["formal_research_eligible"]
                 or source["formal_round1_eligible_sessions"] != dataset.summary["session_count"]):
             raise ValueError("Research Refit requires eligible current real Round 1 data")
-        raise ValueError("Research Refit policy and release remain pending team approval")
-    if purpose != "engineering" or source["source_kind"] not in ("synthetic", "fixture"):
+    elif purpose != "engineering" or source["source_kind"] not in ("synthetic", "fixture"):
         raise ValueError("Approved Engineering Refit requires synthetic or fixture T4 data")
-    training = replace(experiment.training, models=tuple(final["models"]))
+    if purpose != experiment.training.purpose:
+        raise ValueError("Approved Refit purpose must match the experiment")
+    training = experiment.training
+    if purpose == "engineering":
+        training = replace(training, models=tuple(final["models"]))
     validate_config(training, REGISTRY, test_run=False)
-    configuration = {"schema_version": APPROVED_REFIT_VERSION, "purpose": "engineering",
+    configuration = {"schema_version": APPROVED_REFIT_VERSION, "purpose": purpose,
                      "seed": experiment.tuning.seed, "training_configuration": training.document(),
                      "training_configuration_fingerprint": training.fingerprint,
-                     "approval": approval, "approval_fingerprint": expected_approval_fingerprint,
+                     "approval": approval, "approval_fingerprint": fingerprint(approval),
                      "xgboost_rounds": {}}
     labels = targets(dataset.rows)
     groups = tuple(row["child_id"] for row in dataset.rows)

@@ -33,8 +33,8 @@ def _write_csv(path, rows):
 def _tuned_inputs(baseline, root, config, expected):
     run = _document(root / "manifest.json")
     split = baseline.split
-    if (run.get("schema_version") != ARTIFACT_VERSION or run.get("purpose") != "engineering"
-            or run.get("status") != "completed" or run.get("formal_research_eligible") is not False
+    if (run.get("schema_version") != ARTIFACT_VERSION or run.get("purpose") != config.training.purpose
+            or run.get("status") != "completed" or run.get("formal_research_eligible") is not (config.training.purpose == "research")
             or not expected == run.get("run_fingerprint") == run_fingerprint(run)
             or run["configuration_fingerprint"] != config.fingerprint
             or run["split_fingerprint"] != split.report["fingerprints"]["split_fingerprint"]
@@ -136,6 +136,8 @@ def run_comparison(features_dir, folds_dir, baseline_dir, tuned_dir, config, out
     """Publish six-model paired T7 evidence on the common held-out evaluation keys."""
     if trusted_local is not True:
         raise ValueError("Comparison requires trusted local fold models")
+    if config.training.purpose != config.evaluation.purpose:
+        raise ValueError("Comparison requires matching training and evaluation purposes")
     evaluation = replace(config.evaluation, mode=mode, models=tuple(sorted(REGISTRY)))
     validate_evaluation_config(evaluation)
     sources = tuple(Path(path).resolve() for path in (features_dir, folds_dir, baseline_dir, tuned_dir))
@@ -194,7 +196,7 @@ def run_comparison(features_dir, folds_dir, baseline_dir, tuned_dir, config, out
         _write_csv(stage / "paired_bootstrap_intervals.csv", intervals)
         write_jsonl(stage / "fold_settings.jsonl", folds)
         write_json(stage / "search_cost.json", {key: report[key] for key in ("cost", "candidates_per_outer_fold")})
-        evidence = {"schema_version": COMPARISON_VERSION, "purpose": "engineering", "mode": mode,
+        evidence = {"schema_version": COMPARISON_VERSION, "purpose": config.training.purpose, "mode": mode,
                     "models": list(baseline.models), "dataset": run["feature_dataset_fingerprint"],
                     "feature_raw_sha256": split.feature_raw_sha256,
                     "split": run["split_fingerprint"], "experiment": config.fingerprint,

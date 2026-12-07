@@ -166,9 +166,13 @@ def test_invalid_policy(document, key, value):
         resolve_experiment_config(document)
 
 
-def test_research_and_duplicate_nested_json_keys_are_rejected(document, tmp_path):
+def test_research_uses_full_profile_and_rejects_duplicate_nested_json_keys(document, tmp_path):
     document["purpose"] = "research"
-    with pytest.raises(ValueError, match="engineering purpose"):
+    config = resolve_experiment_config(document)
+    assert config.training.purpose == config.evaluation.purpose == "research"
+    assert not config.document()["formal_research_eligible"]
+    document["baseline"]["training_budget"] = "smoke"
+    with pytest.raises(ValueError, match="full budget"):
         resolve_experiment_config(document)
     path = tmp_path / "experiment.json"
     path.write_text('{"tuning":{"seed":42,"seed":43}}', encoding="utf-8")
