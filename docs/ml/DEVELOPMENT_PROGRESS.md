@@ -17,19 +17,24 @@
 | T8 B | Completed | Engineering Bundle 原子匯出、T6 codec、manifest 與推論範例 |
 | T8 C | Completed | 可信本機 Engineering Bundle 驗證、六模型及合法子集重載、預測一致性 |
 | T8 D | Completed | CLI 串接、完整工程驗收與主 Bundle 保留 |
-| T9 / M4 | Pending | Python inference 與整合指南 |
+| T9 A / M4 | Completed | 版本化推論輸入／輸出、題庫綁定與同場前綴驗證 |
+| T9 B / M4 | Completed | Python 單次載入與批次推論，六模型工程數值對照 |
+| T9 C / M4 | Completed | Python 整合指南、六模型跨語言向量與重建工具 |
+| T9 D / M4 | Completed | JSON 推論 CLI、Full／Smoke 重播及 Cleanup 後獨立推論 |
 | T10 / M5 | Pending | Experiment Guide、Config／CLI 實驗操作與端到端驗收 |
 
-T7 與 T8 A–D Engineering 已完成。T9 Pending。Real Data Acceptance 待取得合格真實資料。
+T7、T8 A–D Engineering 與 T9 A–D 已完成。Real Data Acceptance 待取得合格真實資料。
 
 ## 最新工程與本機驗收
 
-- Automatic Regression Baseline 為 **656 passed，0 failed/errors/skipped**，Cleanup 通過。紀錄位於 `data/report/automatic/20261207-000627/`。
-- Synthetic Full／Smoke（140 人、seed 42）各完成六模型全量重訓、Bundle 匯出、完整性、重載與 Prediction Parity，獨立重訓的 Bundle 逐檔一致。T4–T7 golden fingerprints 維持原值，既有八項與 T8 七項防護均通過。紀錄位於 `data/report/synthetic/20261207-001754-both-n140-seed42/`。
+- T9 A–D Engineering 最終驗收通過。Automatic Regression Baseline 為 **677 passed，0 failed/errors/skipped**，Cleanup 通過。紀錄位於 `data/report/automatic/20261207-032101/`。
+- Synthetic Full／Smoke（140 人、seed 42）各通過六模型推論、18 筆 CLI 重播、5 項拒絕案例、向量逐位元重現、Cleanup 與清理後獨立 IRT 推論。紀錄位於 `data/report/synthetic/20261207-032933-both-n140-seed42/`。
 
 ## 下一步與可重用輸入
 
-- Synthetic Cleanup 通過。該次驗收目錄內的 `engineering-bundle-full/` 與 `engineering-bundle-smoke/` 已保留供 T9 重用。
+- 使用最終驗收目錄內同一 budget 的 Engineering Bundle、`logs/Refit-<budget>.log` 與 `inference-vectors-<budget>.json`。Guide 範例對應 T9 Full，repo 的 `data/synthetic/t9_inference_vectors.json` 對應 T8 Full。 [推論操作指南](INFERENCE_INTEGRATION_GUIDE.md)
+- 逐一比對 T8 與 T9 的 Full、Smoke，模型檔雜湊及特徵資料指紋均相同。兩次 run 的來源路徑不同，T4 的 `feature_report.json` 記錄了不同的上游檔案雜湊。其原始檔 SHA-256 納入 manifest，因此產生不同的 `model_version`。
+- T10 與 TypeScript 移植均為 Pending。
 - 正式選模與 Research Bundle 保留 Pending，待完整合格的當前真實 R1 資料及團隊核准。Real Data Acceptance、正式研究統計政策、選模準則、合法參數範圍、XGBoost 全量輪數政策與部署格式仍待確認；T10 P2 尚未批准。
 - 選用本機完整現行工程 bundle（不保證其他組員持有）：`data/processed/t7 unified synthetic verified`（保留 T4、T5、Full/Smoke T6）；先驗配對與來源，再使用。兩組 manifest 各 68 檔已核對 SHA-256。若不存在，使用新版 Synthetic script 不加 Cleanup 重建（見 ML README），不要求取得本機歷史目錄。
 - 歷史 v0.4.2 的 metadata fixture、`data/processed/synthetic/manual_test_v042_140`、原 M3.1 manual 與 historical model 仍保留；需要歷史相容性才查 archive。歷史 35 場/350 筆退出新版正式研究。

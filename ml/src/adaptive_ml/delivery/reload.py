@@ -213,6 +213,16 @@ def validate_model_bundle(path, *, expected_model_version: str, bank: dict, trus
 
 def load_model_bundle(path, *, expected_model_version: str, bank: dict, trusted_local: bool = False) -> dict:
     """Return fitted models keyed by ID. The trusted local directory must be stable during loading."""
+    _, loaded = load_model_bundle_with_manifest(
+        path, expected_model_version=expected_model_version, bank=bank, trusted_local=trusted_local,
+    )
+    return loaded
+
+
+def load_model_bundle_with_manifest(
+    path, *, expected_model_version: str, bank: dict, trusted_local: bool = False,
+) -> tuple[dict, dict]:
+    """Return the validated manifest and fitted models from a single preflight."""
     root, manifest, documents = _validated(path, expected_model_version, bank, trusted_local)
     config = documents["refit_config.json"]
     loaded = {}
@@ -226,4 +236,4 @@ def load_model_bundle(path, *, expected_model_version: str, bank: dict, trusted_
             codec.validate_loaded(model, {"configuration": config["training_configuration"],
                                           "training_diagnostics": diagnostics})
         loaded[model_id] = model
-    return loaded
+    return manifest, loaded

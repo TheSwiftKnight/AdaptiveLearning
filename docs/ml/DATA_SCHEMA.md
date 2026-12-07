@@ -350,3 +350,32 @@ Reliability 表的 `child_count` 與 `positive_count` 為箱內分母。其 `row
 `validate-bundle` 核對完整性與環境，`reload-bundle` 另重建 fitted 模型。兩者依賴外部匯出紀錄的預期版本和明示的本機信任，成功時輸出 `status=passed`、`model_version`、`models`。這兩個指令只讀取 Bundle。
 
 Synthetic run 的 `engineering-bundle-<budget>/` 為可供 T9 重用的工程輸入，版本另記在 `logs/Refit-<budget>.log` 與 `report.txt`。`engineering-bundle-repeat-<budget>/` 供逐檔重現性比對，可與其他中間產物在成功後清理。主 Bundle、報告、日誌及驗收證據保留。
+
+## T9 Checkpoint A 推論契約
+
+`t9-inference-v1` 每次對一個 Bundle 內的模型、同一場次與目前題序的一組候選題建立推論輸入。`InferenceContract(path, expected_model_version=…, bank=…, trusted_local=True)` 沿用 T8 的唯讀 preflight，從可信匯出紀錄取得預期版本，核對逐檔雜湊、執行環境、工程來源、題庫版本及題庫指紋。契約保留已驗證的題庫快照。Research Bundle 與正式研究用途仍受 T8 Research Gate 阻擋。
+
+| `InferenceRequest` 欄位 | 型別與驗證 |
+|---|---|
+| `model_id` | Bundle manifest 中的模型 ID。 |
+| `child_profile` | `age_month` 為 24–96 整數，`context` 含非空的匿名 `child_id`、`session_id`、綁定的 `bank_version`，以及合法的 `(round, condition)` 組合 `(1, R1)`、`(2, A)` 或 `(2, B)`。 |
+| `response_history` | 按題序排列的 `HistoryResponse`。每筆含相同 `context`、`question_id`、`seq_num`、題內合法的 `selected_option_id`、有限非負的 `response_time`（秒）及非負安全整數 `audio_replays`（最大 2⁵³−1）。同場題目各出現一次，題序自 1 起連續。 |
+| `candidate_question_ids` | 非空且不重複的題庫 `item_id` 序列，與歷史題目互斥。歷史與候選皆限第 1–5 關。 |
+| `seq_num` | 整數 1–10，整批候選共用此原場次題序。歷史題序須早於此值。 |
+| `mode` | 預設 `sequential`，歷史必須完整覆蓋 Q1 至上一題。`frozen_prefix` 可使用更短的連續前綴，含空前綴，並保留候選原題序。 |
+
+Python 的歷史與候選序列使用 tuple，跨語言資料形狀使用 array。`prepare(request)` 從題庫補上題型、關卡及實際格數，以選項 ID 和正解推導歷史 `is_correct`，產生 T4 的 `PriorResponse` 和同一位置的 `CandidateQuestion`。候選只傳題號，輸入無候選正誤、RT 或重播次數。跨場、不同幼兒、不同題庫或條件、當題／未來作答及不合法題目會使整批輸入拋出 `ValueError`。
+
+輸出 `InferenceResult` 含 `schema_version`、`model_id`、Bundle 的 `model_version`、`seq_num`、`purpose=engineering`、`formal_research_eligible=false`、`predictions` 與 `irt`。每筆 `predictions` 含 `question_id` 和有限的 `p_correct`（0–1），順序及數量對應候選。共用 `model_version` 適用於整批。IRT 的 `irt` 含共用的有限 `theta_before` 與有限非負 `se_before`，其他模型的 `irt` 為 `null`。空歷史的既有 IRT prior 為 θ=0、SE=1。
+
+## T9 Checkpoint B Python 推論
+
+`adaptive_ml.delivery.inference.InferencePredictor(path, expected_model_version=…, bank=…, trusted_local=True)` 在初始化時驗證並載入 Bundle，支援六種模型及 Bundle 中合法的模型子集。`predict(request: InferenceRequest) -> InferenceResult` 每次只採用該請求攜帶的歷史，沿用已載入模型與題庫快照。
+
+分關平均與表格模型沿用 T4 `build_one` 和 T6 模型輸入投影。表格缺值由 T6 投影轉成 NaN，再由已擬合的 sklearn pipeline 或 XGBoost 原生缺值路徑處理。IRT 將同場答前作答投影為 IRT observations，每批共用一次 EAP，再以凍結的分關難度及各題選項數計算機率。
+
+## T9 Checkpoint D CLI 與驗收產物
+
+`adaptive-ml predict --input <bundle> --expected-model-version <version> --trusted-local --request <file|->` 讀取一個 JSON 請求，`-` 代表 stdin。欄位同 `InferenceRequest`，歷史與候選用 JSON array，省略 `mode` 時採 `sequential`。重複鍵、未知欄位及非法 JSON 常數會被拒絕。`--bank` 預設指向 repo 當前題庫。成功輸出一筆 JSON `InferenceResult` 到 stdout，退出碼為 0。Bundle 或請求拒絕時 stderr 會有 `adaptive-ml:` 訊息，退出碼為 2，stdout 留空。
+
+Synthetic 驗收依 budget 使用 `engineering-bundle-<budget>/`，並從 `logs/Refit-<budget>.log` 取得獨立版本。主向量為 `inference-vectors-<budget>.json`，重建比對用 `inference-repeat-<budget>/vectors.json`。`logs/Verify-Inference-<budget>.log` 記錄 CLI 重播、向量雜湊與拒絕檢查。Cleanup 保留主 Bundle、主向量、既有正式證據與 `evidence/inference.txt`，清除列入白名單的重建目錄。`logs/Verify-Retained-Inference-<budget>.log` 記錄移除中間產物後的雜湊核對及獨立 IRT 重播。`-ReuseBundleRun` 使用可信本機驗收目錄中的既有 Bundle 與匯出紀錄，將 T9 結果寫入新的 run。
