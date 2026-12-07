@@ -105,7 +105,7 @@
 
 Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，不再以格數區分。Level 3 複用現有顏色＋圖案雙條件語音，Level 1–2 及 Level 4–5 亦沿用文字完全相同的現有音檔，不需補錄。動物特徵仍限定四足、兩足、翅膀等明確條件，不加入大小／速度常識推測。OR 的兩組完整條件只有一組出現在盤面，維持唯一答案。
 
-正式題使用新題號 `v5_levelN_XX`，舊資料依 `bank_version` 分開分析，不能直接套用舊題難度參數。重新產生 140 份出題表，維持每份 10 題、涵蓋五關與 3 題 anchor。模擬模型同步版本、各正式題猜測下限一律 `c = 1/9`；歷史資料仍依原本 `n_options` 計算。因所有正式題的格數和視覺變化維度都固定，新 LLTM 不再估計格數或維度係數。
+正式題使用新題號 `v5_levelN_XX`，舊資料依 `bank_version` 分開分析，不能直接套用舊題難度參數。重新產生 140 份出題表，維持每份 10 題、涵蓋五關與 3 題 anchor。前端使用與 `prototype-0.5.0` 綁定的模擬模型 `mock-v4-nine-grid-bridge`，各正式題猜測下限一律 `c = 1/9`；歷史資料仍依原本 `n_options` 計算。
 
 這是依目前試測回饋制定的難度假設；Level 3 是否位於簡單與困難題之間，仍須新試測與題目校準確認。正式題目、近似干擾配置、語音與適齡性須幼教系審查 **[TBD]**，Round 2 正式開始後凍結規則不變。
 
@@ -219,6 +219,8 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
 - 每一列的欄位包含：`child_id`、`age_month`、`response_time`、`session_id`、`time_stamp`（= `started_at`）、`question_difficulty`、`is_correct`、`question_type`、`question_id`、`selected_option`、`seq_num`。
 - 匯出腳本：`ml/scripts/export_rtdb.py`。它用 Admin SDK 和 service account 讀取資料，金鑰**不進 git**。也可以從 Firebase Console 手動匯出 JSON。
 
+ML pipeline 匯入時保留原始 `bank_version` 與題號，清理時依配對的題庫和出題表驗證。正式特徵只接受符合當前 metadata 指紋且具研究資格的清理資料。特徵、切分與訓練產物以各自的指紋和輸入 SHA-256 綁定，歷史快照可供獨立工程回歸驗收。詳見 [ML Data Schema](docs/ml/DATA_SCHEMA.md)。
+
 ### 5.4 Security Rules（沒有 Authentication 的保護方式）
 因為沒有登入，任何拿到網址的人理論上都能寫入資料。所以 rules 只允許「新增」，並且檢查資料格式：
 
@@ -273,12 +275,33 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
 |---|---|
 | Baseline：每關的平均答對率 | 下限參考 |
 | Logistic Regression | 線性基準 |
-| IRT（見任務 B） | **主要方法**，也用來做能力估計和選題 |
+| Per-level IRT（見任務 B） | 固定猜測下限的能力估計與機率預測 |
 | Random Forest | 非線性比較 |
-| XGBoost | 非線性比較 |
+| Static XGBoost | 10 個靜態特徵 |
+| Optimized XGBoost | 15 個靜態與答前歷史特徵 |
 
 候選特徵：`age_month`、`n_options`、`question_type`、`level`、到目前為止的答對率、目前的 θ̂、最近 k 題的表現、平均 `response_time`、`seq_num`。
 **注意**：特徵只能用該題**之前**的作答，不能偷看未來。
+
+Round 1 離線特徵契約 `m2-v1` 固定為 10 個靜態欄及 5 個同場答前歷史欄。空歷史的計數為 0，平均值保留缺值。訓練資料逐題使用完整前綴，cold-start 可固定前 k 題（k = 0、3、5）作為 Q6–Q10 的共同歷史。正式特徵只接受與當前題庫及出題表指紋一致的 T3 合格資料。欄位契約見 [ML Data Schema](docs/ml/DATA_SCHEMA.md)。
+
+Round 1 的分關平均只使用難度。Logistic Regression 與 Random Forest 均使用全部 15 個答前特徵，逐折以訓練資料估計中位數，Logistic Regression 再逐折標準化。固定設定及例外處理見 [ML Research Decisions](docs/ml/RESEARCH_DECISIONS.md)。
+
+T6 固定 Baseline 的 Static XGBoost 使用 10 個靜態欄位，Optimized XGBoost 使用全部 15 個答前欄位，由 XGBoost 原生處理缺值。兩者在每個外折的訓練集合內共用按幼兒分組的 80／20 驗證切分，各自依驗證 log loss 選擇輪數，再用完整外折訓練集合從頭重訓。外折測試資料僅供最終預測與 OOF 對照。內切資料不足時採預定固定輪數，外折訓練標籤只有一類時停止訓練。
+
+### T10 自動調參實驗
+
+目標流程為 T1–T5 資料準備 → T6/T10 Baseline 與 Nested CV 自動調參 → T7 六模型比較報告 → 人工選模 → 全資料自動調參 → 人工核准 → T8 Refit & Freeze → T9 Inference。
+
+Checkpoint A 新增工程用 Experiment Config，引用固定 T6/T7 profiles 並保留 Baseline 身分與既有產物。T4 繼續產出完整 15 欄。Static、Optimized、自訂子集及消融作為版本化的模型欄位投影。Mean 與 IRT 沿用固定設定。兩版 XGBoost 共用搜尋空間、方法和預算。預設為 Outer 5-fold、Inner 4-fold，均以 `child_id` 分組；調參、欄位搜尋與所有需擬合的前處理限於 inner 流程。每折只以該折 inner 結果決定設定，再從頭擬合完整 outer train 並產生 held-out OOF。預設以 pooled inner Sequential Brier 最小化；搜尋與同分政策見 [資料契約](docs/ml/DATA_SCHEMA.md#t10-checkpoint-a-實驗設定契約)。
+
+Checkpoint B 使用獨立的工程 Tuned 產物版本。完整結果包含六模型的外折模型、候選評分、OOF、模型重載核對及資料、切分和配置指紋，驗證後才原子發布。Mean／IRT 使用既有固定配置及 Baseline fold seed；Tuned XGBoost 各候選使用明示的固定輪數。執行成本、進度與失敗診斷獨立記錄。
+
+後續 T7 以相同外折與評估鍵呈現六個模型的 Baseline／Tuned 比較。團隊選定模型後，於合格的完整 Round 1 訓練資料上以分組 CV 決定最終設定。核准證據須綁定資料、比較報告及全資料搜尋結果，T8 才能依核准設定全量重訓與凍結。T9 依版本化 Bundle 的有序欄位及已擬合前處理推論。正式研究指標、搜尋範圍、選模及凍結仍須團隊核准 **[TBD]**。
+
+Checkpoint C 交付工程比較、人工指定模型的全資料分組搜尋及明示核准契約。全資料 CV 分數只作調參。使用工程來源驗證核准交接與 v2 Bundle 的自訂欄序、固定 boosting rounds、重載及推論。正式研究 Refit 仍受既有研究資格及政策核准限制。
+
+Checkpoint D 將上述階段接入現有 CLI 與驗收腳本。Synthetic 以明示啟用的工程核准測例演練完整交接。Real 將實驗、人工選模後的最終搜尋與人工核准後的 Delivery 分開執行，重用已綁定產物。核准測例僅適用 synthetic。完整回歸、140 人 Full Nested Search、Unified Acceptance 及實收研究資格各自記錄結果。
 
 ### 任務 B：能力估計（IRT，固定猜測參數）
 
@@ -288,16 +311,25 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
 P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（固定，不估計）
 ```
 
-**難度 b 的參數化**，以下三種都試，用 §7.1 的指標比較：
-1. **因素式（LLTM）**：`b = β_rule[單特徵／動物特徵／AND／OR] + β_near_miss × 近似干擾數`，新版所有正式題皆為 9 選項、3 個視覺變化維度，不另估格數或維度係數；資料量小時優先考慮此簡化模型。
-2. **每關一個 b**：`b_level`，共 5 個參數。
-3. **階層式**：`b_item = b_level + ε_item`，其中 ε ~ N(0, σ²)，讓資料少的題目往該關卡的平均值縮。
+已實作的 per-level IRT 使用每關一個 `b_level`，共五個難度參數，鑑別度固定為 1。每個外折只用訓練幼兒的作答，以幼兒為單位在固定 N(0,1) 網格上積分能力，再用 N(0,3²) 難度先驗做懲罰邊際最大概似估計。保留估計出的難度順序，並記錄反轉。難度的不確定性以可用時的局部 `b_local_sd` 表示。
 
-**估計方式**
-- Round 1：用全部作答資料估計 b 和 θ，建議用 Bayesian 方法（例如 PyMC 或 NumPyro）或 MML。
-- 線上（條件 B）：b 固定，θ 用 EAP 估計，prior 為 N(0, 1)。
-- 每個 b 都要回報不確定性（SE 或 posterior SD）。
-- 也要和「沒有猜測參數的標準 Rasch」比較，作為對照實驗。
+測試時每場從 θ=0、SE=1 開始，依同場答前歷史計算 EAP，將 θ 代入公式預測當題後才納入當題作答。能力 SE 是固定 b 下的後驗標準差。訓練及 EAP 共用 −8 至 8、步長 0.1 的 161 點常態權重網格。條件 B 的前端流程及模型部署另行管理。六模型工程基準的 full 與 smoke 使用 `t6-config-v5`，IRT 的 L-BFGS-B 使用 `optimizer_ftol=1e-13`，最終梯度無窮範數須 ≤1e-4。固定訓練設定見 [ML Research Decisions](docs/ml/RESEARCH_DECISIONS.md)。
+
+待團隊確認的替代研究模型 **[TBD]** 包括 LLTM（以規則類型和近似干擾數描述難度。新版格數與視覺變化維度固定）、階層式 IRT（題目難度向關卡均值收縮）及無猜測參數的 Rasch。三者均未實作。是否納入正式比較、IRT 最終比較範圍、正式 R1 cohort 題庫、cold-start 評估目標、跨遊戲能力預測可行性及最終部署模型均待確認。
+
+### T8 指定模型全量重訓
+
+現行工程重訓使用已驗證的 Synthetic／Fixture Round 1 特徵，依明示的模型及版本化設定，重新擬合完整資料的前處理與模型。兩版 XGBoost 各需明示工程 boosting rounds，最終 fit 使用固定輪數。折模型及 held-out OOF 留在比較流程。正式重訓依 T10 核准流程交接，Research Bundle 待完整合格的當前真實資料、團隊核准配置及正式 XGBoost 輪數政策 **[TBD]**。
+
+Engineering Bundle 以新目錄原子發布，記錄模型版本、來源與訓練身分、特徵契約、fitted model 與前處理、合計訓練摘要及逐檔 SHA-256。推論範例由綁定題庫及虛構場次建立。匯出格式供本機 Python 使用，正式部署格式 **[TBD]**。
+
+ML 統一驗收腳本在終端顯示已完成的測試或階段及耗時。執行中的階段在沒有內部計數時定期更新耗時。進度通道獨立於 CLI JSON、原始日誌、報告與 JUnit XML。
+
+Automatic 把本次 pytest 產物隔離在 `pytest-temp/`，成功後可整目錄清理。正式驗收報告、日誌與 JUnit 位於該目錄之外。Synthetic 成功後可清理明列的可重建目錄，並保留正式證據、評估產物及主 Engineering Bundle。Real 保留本機產物。
+
+### T9 本機推論
+
+一次使用一個凍結模型，對目前題序的一組候選題回傳各題答對率及共用的模型版本。輸入含月齡、場次身分與同場已作答前綴，題目 metadata 與歷史正誤以模型綁定的題庫為準。IRT 另回傳共用的答前 θ 與 SE。工程推論沿用 T8 Research Gate、T4 答前特徵與既有 IRT EAP，只讀取已擬合的模型及前處理。適性選題仍依 FR-9。欄位與驗證方式見 [T9 推論契約](docs/ml/DATA_SCHEMA.md#t9-checkpoint-a-推論契約)。
 
 ### 非 ML 基準
 - 固定選題（條件 A）
@@ -312,10 +344,20 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 **目的**：判斷模型預測「某個孩子在某個難度的題目上會答對的機率」準不準。
 
 **資料切分（避免資料洩漏）**
-- 用 **GroupKFold，以 `child_id` 分組**（建議 5-fold）：同一個孩子的資料不能同時出現在 train 和 test。
-- **新孩子情境（cold-start）**：test 的孩子先用前 k 題（k = 0、3、5）估 θ，再預測剩下的題目。對 k 畫一條學習曲線。k = 0 表示只用月齡和題目特徵來預測。
+- 正式研究用 **五折 GroupKFold，以 `child_id` 分組**。六種比較模型共用同一份 T5 outer fold assignments，同一個孩子的所有場次都進入同一個 test fold。T5 以 T4 特徵資料集的語意指紋綁定切分；小樣本 smoke 模式供工程驗證。產物使用從 0 起算的 fold ID。詳見 [ML Data Schema](docs/ml/DATA_SCHEMA.md)。
+- **新孩子情境（cold-start）**：既有 ML 規劃固定前 k 題（k = 0、3、5）作為歷史，三組共用 Q6–Q10 為預測目標。k = 0 使用空歷史，各模型依其輸入契約預測。正式研究的目標定義待團隊確認 **[TBD]**。
 - 140 位孩子做 5-fold，每個 fold 的 test 約有 28 位孩子、280 筆作答。
 - 題目參數 b 只能用 train fold 的資料估計。
+
+**T7 工程評估（Checkpoint A–D）**
+
+Sequential 評估使用 T6 保存的 held-out OOF 預測，以 `(session_id, seq_num)` 連結經過驗證的 T4 特徵與 T5 切分。評分前核對整個訓練 run 的身分、檔案 SHA-256、各模型 OOF 語意指紋與覆蓋率。Full 與 Smoke 評估使用同一組計算規則，並獨立記錄 T6 訓練預算。目前只開放 engineering，正式研究協定待團隊確認 **[TBD]**。
+
+Sequential 工程輸出含 pooled、分折及分難度 1–5 的 ROC-AUC、Log Loss、Brier Score、Accuracy、ECE 與聯合 logistic calibration intercept／slope，另含分折平均、樣本標準差、可靠度表、機率直方圖及配對點估計。只有 Log Loss 與校準 logit 使用 epsilon = 1e-6 截尾。Accuracy 門檻為 0.5，等頻箱依 `inverted_cdf` 建立，缺少有限估計時保存 null 與原因。
+
+Cold-start 依 T5 test fold 重載 T6 模型，以同場固定前綴預測原序 Q6–Q10，保存逐題預測、共同覆蓋驗證與沿用上述七種指標的 pooled、分折、分難度及分題序摘要。Per-level Mean 與 Static XGBoost 在三組 k 的逐題機率須完全相同。CLI 支援 `sequential`（預設）、`cold-start` 與 `both`。
+
+Checkpoint D 以 seed 42 對幼兒整群、有放回重抽樣（Full 1,000 次，Smoke 50 次）。同次抽樣保留每位抽中幼兒所有評估作答及重數，供所有模型及 k 共用。輸出 pooled 七指標、既定模型配對差值、Cold-start 同模型較長減較短前綴的差值，以及固定原箱的 Sequential 校準觀察答對率之 percentile 95% CI。只有該 replicate 的估計可定義時才納入，各區間保存有效及未定義次數。區間條件於既有 OOF 模型與評估樣本，未納入重訓、選模或多重比較調整。離線 HTML、CSV、SVG 由 canonical artifact 的彙總資料生成，交付目錄不含幼兒或場次識別欄位。
 
 **指標**
 

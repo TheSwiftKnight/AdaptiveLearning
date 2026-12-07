@@ -1,0 +1,1278 @@
+{
+  "schema_version": "t9-cross-language-v1",
+  "source": "fabricated",
+  "inference_schema_version": "t9-inference-v1",
+  "bundle": {
+    "schema_version": "t8-engineering-bundle-v1",
+    "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+    "purpose": "engineering",
+    "formal_research_eligible": false,
+    "runtime": {
+      "implementation": "CPython",
+      "python_version": "3.13.2"
+    },
+    "bank_version": "prototype-0.5.0",
+    "bank_fingerprint": "dc01f733d78c579b30e4cc523b9d736b1e9ff3943cf81b3f57a970deb63213dc",
+    "feature_schema_version": "m2-v1",
+    "feature_schema_fingerprint": "fc72d54b51cd68ef080fc1656267d6c6ccc41d81a973c2e5591ebf2a24b5fea2"
+  },
+  "features": {
+    "ordered_feature_names": [
+      "age_month",
+      "question_difficulty",
+      "n_options",
+      "seq_num",
+      "type_color",
+      "type_shape",
+      "type_size",
+      "type_hybrid",
+      "type_knowledge",
+      "type_logic",
+      "history_count",
+      "historical_accuracy",
+      "recent_accuracy",
+      "historical_mean_response_time",
+      "historical_mean_audio_replays"
+    ],
+    "atol": 1e-12,
+    "rtol": 0
+  },
+  "models": {
+    "logistic_regression": {
+      "implementation_version": "t6-baseline-v1",
+      "input_contract": "tabular",
+      "feature_set": "optimized",
+      "ordered_feature_names": [
+        "age_month",
+        "question_difficulty",
+        "n_options",
+        "seq_num",
+        "type_color",
+        "type_shape",
+        "type_size",
+        "type_hybrid",
+        "type_knowledge",
+        "type_logic",
+        "history_count",
+        "historical_accuracy",
+        "recent_accuracy",
+        "historical_mean_response_time",
+        "historical_mean_audio_replays"
+      ],
+      "preprocessing": {
+        "method": "fitted_pipeline",
+        "missing_value_policy": "nullable null to NaN, fitted median imputation",
+        "steps": [
+          "imputer",
+          "scaler"
+        ]
+      },
+      "serialization_format": "sklearn-pipeline-joblib-v1",
+      "package_versions": {
+        "joblib": "1.5.3",
+        "numpy": "2.1.3",
+        "scikit-learn": "1.8.0",
+        "scipy": "1.15.3"
+      },
+      "tolerances": {
+        "python_atol": 1e-12,
+        "cross_language_atol": 1e-12,
+        "cross_language_comparison": "lte",
+        "rtol": 0
+      }
+    },
+    "per_level_irt": {
+      "implementation_version": "t6-irt-v1",
+      "input_contract": "difficulty_n_options_response_history",
+      "feature_set": null,
+      "ordered_feature_names": null,
+      "preprocessing": {
+        "method": "none"
+      },
+      "serialization_format": "per-level-irt-json-v1",
+      "package_versions": {
+        "numpy": "2.1.3",
+        "scipy": "1.15.3"
+      },
+      "tolerances": {
+        "python_atol": 1e-12,
+        "cross_language_atol": 1e-06,
+        "cross_language_comparison": "lt",
+        "rtol": 0
+      }
+    },
+    "per_level_mean": {
+      "implementation_version": "t6-baseline-v1",
+      "input_contract": "difficulty",
+      "feature_set": null,
+      "ordered_feature_names": null,
+      "preprocessing": {
+        "method": "none"
+      },
+      "serialization_format": "per-level-mean-json-v1",
+      "package_versions": {
+        "numpy": "2.1.3"
+      },
+      "tolerances": {
+        "python_atol": 1e-12,
+        "cross_language_atol": 1e-12,
+        "cross_language_comparison": "lte",
+        "rtol": 0
+      }
+    },
+    "random_forest": {
+      "implementation_version": "t6-baseline-v1",
+      "input_contract": "tabular",
+      "feature_set": "optimized",
+      "ordered_feature_names": [
+        "age_month",
+        "question_difficulty",
+        "n_options",
+        "seq_num",
+        "type_color",
+        "type_shape",
+        "type_size",
+        "type_hybrid",
+        "type_knowledge",
+        "type_logic",
+        "history_count",
+        "historical_accuracy",
+        "recent_accuracy",
+        "historical_mean_response_time",
+        "historical_mean_audio_replays"
+      ],
+      "preprocessing": {
+        "method": "fitted_pipeline",
+        "missing_value_policy": "nullable null to NaN, fitted median imputation",
+        "steps": [
+          "imputer"
+        ]
+      },
+      "serialization_format": "sklearn-pipeline-joblib-v1",
+      "package_versions": {
+        "joblib": "1.5.3",
+        "numpy": "2.1.3",
+        "scikit-learn": "1.8.0",
+        "scipy": "1.15.3"
+      },
+      "tolerances": {
+        "python_atol": 1e-12,
+        "cross_language_atol": 1e-12,
+        "cross_language_comparison": "lte",
+        "rtol": 0
+      }
+    },
+    "xgboost_optimized": {
+      "implementation_version": "t6-xgboost-v1",
+      "input_contract": "tabular",
+      "feature_set": "optimized",
+      "ordered_feature_names": [
+        "age_month",
+        "question_difficulty",
+        "n_options",
+        "seq_num",
+        "type_color",
+        "type_shape",
+        "type_size",
+        "type_hybrid",
+        "type_knowledge",
+        "type_logic",
+        "history_count",
+        "historical_accuracy",
+        "recent_accuracy",
+        "historical_mean_response_time",
+        "historical_mean_audio_replays"
+      ],
+      "preprocessing": {
+        "method": "native_missing",
+        "missing_value_policy": "nullable null to NaN, learned default split directions"
+      },
+      "serialization_format": "xgboost-json-v1",
+      "package_versions": {
+        "numpy": "2.1.3",
+        "scikit-learn": "1.8.0",
+        "scipy": "1.15.3",
+        "xgboost": "3.2.0"
+      },
+      "tolerances": {
+        "python_atol": 1e-07,
+        "cross_language_atol": 1e-07,
+        "cross_language_comparison": "lte",
+        "rtol": 0
+      }
+    },
+    "xgboost_static": {
+      "implementation_version": "t6-xgboost-v1",
+      "input_contract": "tabular",
+      "feature_set": "static",
+      "ordered_feature_names": [
+        "age_month",
+        "question_difficulty",
+        "n_options",
+        "seq_num",
+        "type_color",
+        "type_shape",
+        "type_size",
+        "type_hybrid",
+        "type_knowledge",
+        "type_logic"
+      ],
+      "preprocessing": {
+        "method": "native_missing",
+        "missing_value_policy": "reject missing static values"
+      },
+      "serialization_format": "xgboost-json-v1",
+      "package_versions": {
+        "numpy": "2.1.3",
+        "scikit-learn": "1.8.0",
+        "scipy": "1.15.3",
+        "xgboost": "3.2.0"
+      },
+      "tolerances": {
+        "python_atol": 1e-07,
+        "cross_language_atol": 1e-07,
+        "cross_language_comparison": "lte",
+        "rtol": 0
+      }
+    }
+  },
+  "cases": {
+    "empty_history": {
+      "request": {
+        "child_profile": {
+          "context": {
+            "session_id": "vector-session-01",
+            "child_id": "vector-child-01",
+            "bank_version": "prototype-0.5.0",
+            "round": 2,
+            "condition": "B"
+          },
+          "age_month": 60
+        },
+        "response_history": [],
+        "candidate_question_ids": [
+          "v5_level1_04",
+          "v5_level2_01",
+          "v5_level3_01",
+          "v5_level4_01",
+          "v5_level5_01"
+        ],
+        "seq_num": 1,
+        "mode": "sequential"
+      },
+      "features": [
+        {
+          "question_id": "v5_level1_04",
+          "values": [
+            60,
+            1,
+            9,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "question_id": "v5_level2_01",
+          "values": [
+            60,
+            2,
+            9,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "question_id": "v5_level3_01",
+          "values": [
+            60,
+            3,
+            9,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "question_id": "v5_level4_01",
+          "values": [
+            60,
+            4,
+            9,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "question_id": "v5_level5_01",
+          "values": [
+            60,
+            5,
+            9,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      ],
+      "expected_by_model": {
+        "logistic_regression": {
+          "model_id": "logistic_regression",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 1,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.7841475845117205
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.7198798859964984
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5189669230065472
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.432850057222772
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.35060776314001785
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "per_level_irt": {
+          "model_id": "per_level_irt",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 1,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.7654614348876785
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.7276177442451579
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.525113802560577
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.4497885815679199
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.35566503643408387
+            }
+          ],
+          "irt": {
+            "theta_before": 0.0,
+            "se_before": 1.0
+          },
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "per_level_mean": {
+          "model_id": "per_level_mean",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 1,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.7410714285714286
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.6989795918367347
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5297619047619048
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.4642857142857143
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.39285714285714285
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "random_forest": {
+          "model_id": "random_forest",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 1,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.7445642987462584
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.738019803513861
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.573686342798587
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.5593827730906347
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.552293412490933
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "xgboost_optimized": {
+          "model_id": "xgboost_optimized",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 1,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.5937402844429016
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.5937402844429016
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5902732014656067
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.5902732014656067
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.5902732014656067
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "xgboost_static": {
+          "model_id": "xgboost_static",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 1,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.5794838666915894
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.5794838666915894
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5610697865486145
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.5551660656929016
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.5478503704071045
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        }
+      }
+    },
+    "three_response_prefix": {
+      "request": {
+        "child_profile": {
+          "context": {
+            "session_id": "vector-session-01",
+            "child_id": "vector-child-01",
+            "bank_version": "prototype-0.5.0",
+            "round": 2,
+            "condition": "B"
+          },
+          "age_month": 60
+        },
+        "response_history": [
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_01",
+            "seq_num": 1,
+            "selected_option_id": "A",
+            "response_time": 3.0,
+            "audio_replays": 0
+          },
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_02",
+            "seq_num": 2,
+            "selected_option_id": "A",
+            "response_time": 4.0,
+            "audio_replays": 1
+          },
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_03",
+            "seq_num": 3,
+            "selected_option_id": "I",
+            "response_time": 5.0,
+            "audio_replays": 2
+          }
+        ],
+        "candidate_question_ids": [
+          "v5_level1_04",
+          "v5_level2_01",
+          "v5_level3_01",
+          "v5_level4_01",
+          "v5_level5_01"
+        ],
+        "seq_num": 4,
+        "mode": "sequential"
+      },
+      "features": [
+        {
+          "question_id": "v5_level1_04",
+          "values": [
+            60,
+            1,
+            9,
+            4,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level2_01",
+          "values": [
+            60,
+            2,
+            9,
+            4,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level3_01",
+          "values": [
+            60,
+            3,
+            9,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level4_01",
+          "values": [
+            60,
+            4,
+            9,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level5_01",
+          "values": [
+            60,
+            5,
+            9,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        }
+      ],
+      "expected_by_model": {
+        "logistic_regression": {
+          "model_id": "logistic_regression",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 4,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.8388644571937064
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.7864514521086227
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.607235150264991
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.5223771856423512
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.43620758637342333
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "per_level_irt": {
+          "model_id": "per_level_irt",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 4,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.7369737518300137
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.6966642987315252
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.49017810972770676
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.41711339311385737
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.3284831711257864
+            }
+          ],
+          "irt": {
+            "theta_before": -0.1591457470480325,
+            "se_before": 0.8259986812208298
+          },
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "per_level_mean": {
+          "model_id": "per_level_mean",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 4,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.7410714285714286
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.6989795918367347
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5297619047619048
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.4642857142857143
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.39285714285714285
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "random_forest": {
+          "model_id": "random_forest",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 4,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.7698308482130285
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.757343659707816
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5956272179409382
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.5807508052471086
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.5764958878152825
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "xgboost_optimized": {
+          "model_id": "xgboost_optimized",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 4,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.5754106044769287
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.5754106044769287
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5431134104728699
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.5431134104728699
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.5431134104728699
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "xgboost_static": {
+          "model_id": "xgboost_static",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 4,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.5794838666915894
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.5794838666915894
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5610697865486145
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.5551660656929016
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.5478503704071045
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        }
+      }
+    },
+    "frozen_prefix": {
+      "request": {
+        "child_profile": {
+          "context": {
+            "session_id": "vector-session-01",
+            "child_id": "vector-child-01",
+            "bank_version": "prototype-0.5.0",
+            "round": 2,
+            "condition": "B"
+          },
+          "age_month": 60
+        },
+        "response_history": [
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_01",
+            "seq_num": 1,
+            "selected_option_id": "A",
+            "response_time": 3.0,
+            "audio_replays": 0
+          },
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_02",
+            "seq_num": 2,
+            "selected_option_id": "A",
+            "response_time": 4.0,
+            "audio_replays": 1
+          },
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_03",
+            "seq_num": 3,
+            "selected_option_id": "I",
+            "response_time": 5.0,
+            "audio_replays": 2
+          }
+        ],
+        "candidate_question_ids": [
+          "v5_level1_04",
+          "v5_level2_01",
+          "v5_level3_01",
+          "v5_level4_01",
+          "v5_level5_01"
+        ],
+        "seq_num": 8,
+        "mode": "frozen_prefix"
+      },
+      "features": [
+        {
+          "question_id": "v5_level1_04",
+          "values": [
+            60,
+            1,
+            9,
+            8,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level2_01",
+          "values": [
+            60,
+            2,
+            9,
+            8,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level3_01",
+          "values": [
+            60,
+            3,
+            9,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level4_01",
+          "values": [
+            60,
+            4,
+            9,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level5_01",
+          "values": [
+            60,
+            5,
+            9,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        }
+      ],
+      "expected_by_model": {
+        "logistic_regression": {
+          "model_id": "logistic_regression",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 8,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.8561905518387867
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.8081241826082359
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.6387413903581529
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.5557100160641496
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.46944628726709825
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "per_level_irt": {
+          "model_id": "per_level_irt",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 8,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.7369737518300137
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.6966642987315252
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.49017810972770676
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.41711339311385737
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.3284831711257864
+            }
+          ],
+          "irt": {
+            "theta_before": -0.1591457470480325,
+            "se_before": 0.8259986812208298
+          },
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "per_level_mean": {
+          "model_id": "per_level_mean",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 8,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.7410714285714286
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.6989795918367347
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5297619047619048
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.4642857142857143
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.39285714285714285
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "random_forest": {
+          "model_id": "random_forest",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 8,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.7242734625519119
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.7165724172673212
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5556600404286747
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.5391094072957769
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.5343757996852506
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "xgboost_optimized": {
+          "model_id": "xgboost_optimized",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 8,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.5746973752975464
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.5746973752975464
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5500882863998413
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.5500882863998413
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.5500882863998413
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        },
+        "xgboost_static": {
+          "model_id": "xgboost_static",
+          "model_version": "t8-eng-2f20a02b73700f5279360d078e254f4b42471cc90554ff4b9edd29d3d5a4e3a7",
+          "seq_num": 8,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.5794838666915894
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.5794838666915894
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.5556936264038086
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.5517895221710205
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.5478503704071045
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "engineering",
+          "formal_research_eligible": false
+        }
+      }
+    }
+  }
+}

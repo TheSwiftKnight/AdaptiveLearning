@@ -1,0 +1,23 @@
+{
+  "schema_version": "t10-experiment-v1",
+  "purpose": "engineering",
+  "baseline": {"training_budget": "smoke", "evaluation_profile": "smoke"},
+  "feature_sets": {
+    "logistic_regression": [{"kind": "optimized"}],
+    "random_forest": [{"kind": "custom", "columns": ["age_month", "question_difficulty", "history_count"]}],
+    "xgboost_static": [{"kind": "static"}],
+    "xgboost_optimized": [{"kind": "ablation", "base": "optimized", "drop": ["historical_mean_audio_replays"]}]
+  },
+  "tuning": {
+    "outer_folds": 5,
+    "inner_folds": 2,
+    "seed": 42,
+    "primary_metric": "sequential_brier",
+    "search": {"strategy": "grid", "max_trials_per_feature_set": 2},
+    "spaces": {
+      "logistic_regression": {"C": [1.0]},
+      "random_forest": {"n_estimators": [12]},
+      "xgboost": {"n_estimators": [2, 3]}
+    }
+  }
+}

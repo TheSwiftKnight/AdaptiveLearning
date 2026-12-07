@@ -1,0 +1,133 @@
+{
+  "schema_version": "t6-config-v5",
+  "budget": "smoke",
+  "master_seed": 42,
+  "seed_policy": "master_plus_fold_uint32",
+  "models": [
+    "logistic_regression",
+    "per_level_irt",
+    "per_level_mean",
+    "random_forest",
+    "xgboost_optimized",
+    "xgboost_static"
+  ],
+  "policies": {
+    "missing_values": "preserve_nan",
+    "probabilities": "finite_unit_interval",
+    "failure": "abort_run"
+  },
+  "model_settings": {
+    "per_level_mean": {
+      "smoothing_policy": "jeffreys_at_boundaries",
+      "missing_level_policy": "jeffreys_global_training_mean"
+    },
+    "logistic_regression": {
+      "imputer": {
+        "strategy": "median",
+        "keep_empty_features": true,
+        "add_indicator": false
+      },
+      "scaler": {
+        "with_mean": true,
+        "with_std": true
+      },
+      "estimator": {
+        "C": 1.0,
+        "l1_ratio": 0.0,
+        "solver": "lbfgs",
+        "fit_intercept": true,
+        "max_iter": 1000,
+        "tol": 0.0001,
+        "class_weight": null
+      },
+      "single_class_policy": "reject",
+      "convergence_policy": "warn"
+    },
+    "random_forest": {
+      "imputer": {
+        "strategy": "median",
+        "keep_empty_features": true,
+        "add_indicator": false
+      },
+      "estimator": {
+        "n_estimators": 12,
+        "max_depth": 4,
+        "min_samples_leaf": 10,
+        "max_features": "sqrt",
+        "bootstrap": true,
+        "criterion": "gini",
+        "class_weight": null,
+        "n_jobs": 1
+      },
+      "single_class_policy": "reject"
+    },
+    "xgboost_static": {
+      "estimator": {
+        "objective": "binary:logistic",
+        "eval_metric": "logloss",
+        "max_depth": 3,
+        "learning_rate": 0.05,
+        "min_child_weight": 5,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 2.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1
+      },
+      "inner_validation_ratio": 0.2,
+      "max_rounds": 20,
+      "early_stopping_patience": 4,
+      "fallback_rounds": 10
+    },
+    "xgboost_optimized": {
+      "estimator": {
+        "objective": "binary:logistic",
+        "eval_metric": "logloss",
+        "max_depth": 3,
+        "learning_rate": 0.05,
+        "min_child_weight": 5,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 2.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1
+      },
+      "inner_validation_ratio": 0.2,
+      "max_rounds": 20,
+      "early_stopping_patience": 4,
+      "fallback_rounds": 10
+    },
+    "per_level_irt": {
+      "discrimination": 1.0,
+      "guessing_policy": "reciprocal_n_options",
+      "ability_prior_mean": 0.0,
+      "ability_prior_sd": 1.0,
+      "difficulty_prior_mean": 0.0,
+      "difficulty_prior_sd": 3.0,
+      "theta_min": -8.0,
+      "theta_max": 8.0,
+      "theta_step": 0.1,
+      "theta_grid_size": 161,
+      "optimizer": "L-BFGS-B",
+      "optimizer_maxiter": 500,
+      "optimizer_ftol": 1e-13,
+      "optimizer_gtol": 1e-06,
+      "gradient_acceptance_atol": 0.0001,
+      "hessian_step": 0.0001,
+      "hessian_condition_limit": 10000000000.0,
+      "prediction_policy": "eap_plugin",
+      "history_policy": "sequential_predict_then_observe"
+    }
+  },
+  "reload_atol": {
+    "default": 1e-12,
+    "xgboost_static": 1e-07,
+    "xgboost_optimized": 1e-07
+  }
+}

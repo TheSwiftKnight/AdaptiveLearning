@@ -14,6 +14,8 @@ ui-debug.log*
 data/raw/
 data/processed/
 !data/synthetic/
+/data/synthetic/generated/
+/data/report/
 
 # Node
 node_modules/
@@ -26,6 +28,8 @@ __pycache__/
 .venv/
 .ipynb_checkpoints/
 *.egg-info/
+.pytest_cache/
+/ml/build/
 
 # OS / IDE
 .DS_Store
@@ -37,3 +41,12 @@ web/dist-test/
 
 # Realtime Database emulator logs
 database-debug.log*
+
+# ML temporary test artifacts
+/.t6-check-*/
+/.ml-test-*/
+/.pytest-*/
+/.pytest_cache/
+
+# Legacy ML Development Docs
+/docs/ml/archive
