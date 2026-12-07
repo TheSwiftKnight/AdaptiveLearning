@@ -21,7 +21,7 @@ class ModelCodec:
     format: str
     filename: str
     save: Callable[[FoldModel, Path], None]
-    load: Callable[[Path], FoldModel]
+    load: Callable[..., FoldModel]
     validate_loaded: Callable[[FoldModel, dict], None] | None = None
 
 
@@ -30,7 +30,7 @@ class ModelSpec:
     model_id: str
     input_contract: str
     feature_set: str | None = None
-    factory: Callable[[dict, int], FoldModel] | None = None
+    factory: Callable[..., FoldModel] | None = None
     codec: ModelCodec | None = None
     dependencies: tuple[str, ...] = ()
     implementation_version: str | None = None

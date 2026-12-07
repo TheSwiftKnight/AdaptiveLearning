@@ -7,14 +7,15 @@ from tempfile import TemporaryDirectory
 
 from ..data.ingest import fingerprint
 from ..data.validate import ValidationPolicy, index_bank
-from ..features.schema import schema_document
+from ..features.schema import feature_names, schema_document
 from ..models.artifacts import input_contract, publish_directory, raw_sha256, write_json
 from ..models.irt import FIT_DIAGNOSTICS_REF, MODEL_ID as IRT_MODEL_ID
 from ..models.registry import REGISTRY
-from .refit import REFIT_VERSION, RefitResult
+from .refit import APPROVED_REFIT_VERSION, REFIT_VERSION, RefitResult
 
 
 BUNDLE_VERSION = "t8-engineering-bundle-v1"
+APPROVED_BUNDLE_VERSION = "t8-engineering-bundle-v2"
 PREPROCESSING = {
     "per_level_mean": {"method": "none"},
     "per_level_irt": {"method": "none"},
@@ -32,7 +33,7 @@ def _validate_refit(result):
     config = result.configuration
     training = config["training_configuration"]
     source = result.input_provenance
-    if (config["schema_version"] != REFIT_VERSION or config["purpose"] != "engineering"
+    if (config["schema_version"] not in (REFIT_VERSION, APPROVED_REFIT_VERSION) or config["purpose"] != "engineering"
             or training["purpose"] != "engineering" or source["source_kind"] not in ("synthetic", "fixture")
             or source["formal_research_eligible"] is not False or source["formal_round1_eligible_sessions"] != 0):
         raise ValueError("Bundle export requires an Engineering refit on synthetic or fixture data")
@@ -108,10 +109,32 @@ def export_model_bundle(result: RefitResult, out: str | Path, *, bank: dict, ver
         stage = Path(temporary) / "bundle"
         stage.mkdir()
         manifest = _write_bundle(stage, result, schema, examples)
+        if manifest["schema_version"] == APPROVED_BUNDLE_VERSION:
+            from .parity import verify_prediction_parity
+            from .reload import load_model_bundle
+
+            restored = load_model_bundle(stage, expected_model_version=manifest["model_version"], bank=bank,
+                                         trusted_local=True)
+            verify_prediction_parity(result.models, restored, examples, model_metadata=manifest["models"])
         if verify is not None:
             verify(stage, manifest, examples)
         publish_directory(stage, out)
     return manifest
+
+
+def bundle_input_contract(spec, configuration):
+    fields = input_contract(spec)
+    if configuration["schema_version"] == APPROVED_REFIT_VERSION and spec.feature_set is not None:
+        from ..experiments.features import resolve_projection
+
+        names = configuration["approval"]["binding"]["selections"][spec.model_id]["feature_names"]
+        projection = resolve_projection({"kind": "custom", "columns": names})
+        if list(projection.names) != names:
+            raise ValueError("Approved bundle projection must use canonical T4 order")
+        if spec.model_id == "xgboost_static" and set(names) - set(feature_names("static")):
+            raise ValueError("Approved Static XGBoost projection includes historical columns")
+        fields.update(feature_set="custom", ordered_feature_names=names, feature_dimension=len(names))
+    return fields
 
 
 def _write_bundle(stage, result, schema, examples):
@@ -136,7 +159,7 @@ def _write_bundle(stage, result, schema, examples):
         summary_path = f"models/{model_id}/{summary_name}"
         documents[summary_path] = {"training_diagnostics": fitted.diagnostics}
         models[model_id] = {
-            **input_contract(spec),
+            **bundle_input_contract(spec, result.configuration),
             "artifact_path": artifact,
             "summary_path": summary_path,
             "serialization_format": spec.codec.format,
@@ -148,7 +171,8 @@ def _write_bundle(stage, result, schema, examples):
     for path, document in documents.items():
         write_json(stage / path, document)
     payload = {
-        "schema_version": BUNDLE_VERSION,
+        "schema_version": APPROVED_BUNDLE_VERSION if result.configuration["schema_version"] == APPROVED_REFIT_VERSION
+        else BUNDLE_VERSION,
         "status": "complete",
         "purpose": "engineering",
         "intended_use": "local_python_inference",

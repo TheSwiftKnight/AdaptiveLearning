@@ -2,7 +2,8 @@
 
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..data.ingest import EXPECTED_SEQ, fingerprint
@@ -15,6 +16,7 @@ from ..models.xgboost_models import MODEL_FEATURE_SETS, validate_refit_rounds
 
 
 REFIT_VERSION = "t8-refit-v1"
+APPROVED_REFIT_VERSION = "t8-approved-refit-v2"
 
 
 @dataclass(frozen=True)
@@ -93,3 +95,57 @@ def refit_models(
         configuration, fingerprint(configuration), dataset.provenance, dataset.raw_sha256, dataset.summary, models,
         features_dir,
     )
+
+
+def refit_approved_models(features_dir, experiment, comparison_dir, final_dir, *, approval,
+                          expected_approval_fingerprint, purpose="engineering"):
+    """Bind a manual approval before fitting fresh full-data estimators."""
+    from ..experiments.approval import validate_approval
+    from ..experiments.features import FeatureProjection
+    from ..experiments.search import candidate_configuration, fit_model, projection_spec
+
+    features_dir = Path(features_dir).resolve()
+    dataset = load_feature_dataset(features_dir)
+    approval = deepcopy(approval)
+    final = validate_approval(approval, expected_approval_fingerprint=expected_approval_fingerprint,
+                              dataset=dataset, config=experiment, comparison_dir=comparison_dir, final_dir=final_dir)
+    source = dataset.provenance
+    if purpose == "research":
+        if (source["source_kind"] != "real" or not source["formal_research_eligible"]
+                or source["formal_round1_eligible_sessions"] != dataset.summary["session_count"]):
+            raise ValueError("Research Refit requires eligible current real Round 1 data")
+        raise ValueError("Research Refit policy and release remain pending team approval")
+    if purpose != "engineering" or source["source_kind"] not in ("synthetic", "fixture"):
+        raise ValueError("Approved Engineering Refit requires synthetic or fixture T4 data")
+    training = replace(experiment.training, models=tuple(final["models"]))
+    validate_config(training, REGISTRY, test_run=False)
+    configuration = {"schema_version": APPROVED_REFIT_VERSION, "purpose": "engineering",
+                     "seed": experiment.tuning.seed, "training_configuration": training.document(),
+                     "training_configuration_fingerprint": training.fingerprint,
+                     "approval": approval, "approval_fingerprint": expected_approval_fingerprint,
+                     "xgboost_rounds": {}}
+    labels = targets(dataset.rows)
+    groups = tuple(row["child_id"] for row in dataset.rows)
+    models = {}
+    for model_id in final["models"]:
+        spec = REGISTRY[model_id]
+        selection = final["selections"][model_id]
+        projection, rounds = None, None
+        if selection is None:
+            if spec.feature_set is not None:
+                raise ValueError(f"Missing approved feature selection for {model_id}")
+            settings, seed = training.document(), training.master_seed
+        else:
+            candidates = experiment.feature_sets.get(model_id, ())
+            projection = FeatureProjection(tuple(selection["feature_names"]))
+            if projection not in candidates:
+                raise ValueError(f"Invalid approved feature projection for {model_id}")
+            settings, rounds = candidate_configuration(training, model_id, selection["parameters"])
+            seed = experiment.tuning.seed
+        if rounds is not None:
+            configuration["xgboost_rounds"][model_id] = rounds
+        inputs = TrainingInputs(project_model_inputs(projection_spec(spec, projection), dataset.rows), labels, groups)
+        model, diagnostics = fit_model(spec, settings, seed, inputs, projection, rounds)
+        models[model_id] = RefittedModel(model, diagnostics, spec.implementation_version, package_versions(spec))
+    return RefitResult(configuration, fingerprint(configuration), source, dataset.raw_sha256, dataset.summary,
+                       models, features_dir)

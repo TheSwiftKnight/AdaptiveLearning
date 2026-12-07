@@ -10,6 +10,7 @@ from adaptive_ml.delivery.inference_contract import (
     CONTRACT_VERSION, HistoryResponse, InferenceContract, InferenceRequest,
 )
 from adaptive_ml.delivery.reload import validate_model_bundle
+from adaptive_ml.delivery.bundle import APPROVED_BUNDLE_VERSION
 from adaptive_ml.features.build import ChildProfile, SessionContext, build_one
 from adaptive_ml.features.schema import dataset_feature_names, project_features
 from adaptive_ml.models.config import RELOAD_ATOL
@@ -70,6 +71,7 @@ def generate_vectors(path, *, expected_model_version, bank, trusted_local):
     profile, history, candidates = synthetic_inputs(bank)
     model_ids = sorted(manifest["models"])
     cases = {}
+    approved = manifest["schema_version"] == APPROVED_BUNDLE_VERSION
     for case_id, prefix, seq_num, mode in (
         ("empty_history", (), 1, "sequential"),
         ("three_response_prefix", history, 4, "sequential"),
@@ -93,10 +95,19 @@ def generate_vectors(path, *, expected_model_version, bank, trusted_local):
                 for model_id in model_ids
             },
         }
+        if approved:
+            names = dataset_feature_names()
+            cases[case_id]["inputs_by_model"] = {
+                model_id: [{"question_id": row["question_id"],
+                            "values": [row["values"][names.index(column)]
+                                       for column in manifest["models"][model_id]["ordered_feature_names"]]}
+                           for row in cases[case_id]["features"]]
+                for model_id in model_ids if manifest["models"][model_id]["ordered_feature_names"] is not None
+            }
 
     source = manifest["input_provenance"]
     return {
-        "schema_version": VECTOR_VERSION,
+        "schema_version": "t9-cross-language-v2" if approved else VECTOR_VERSION,
         "source": "fabricated",
         "inference_schema_version": CONTRACT_VERSION,
         "bundle": {

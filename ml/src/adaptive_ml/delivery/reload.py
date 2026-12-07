@@ -16,8 +16,8 @@ from ..models.config import TrainingConfig, validate_config
 from ..models.irt import FIT_DIAGNOSTICS_REF, MODEL_ID as IRT_MODEL_ID, PARAMETER_VERSION, configured_profile
 from ..models.registry import REGISTRY, package_versions
 from ..models.xgboost_models import MODEL_FEATURE_SETS, validate_refit_rounds
-from .bundle import BUNDLE_VERSION, PREPROCESSING, _inference_examples
-from .refit import REFIT_VERSION
+from .bundle import APPROVED_BUNDLE_VERSION, BUNDLE_VERSION, PREPROCESSING, _inference_examples, bundle_input_contract
+from .refit import APPROVED_REFIT_VERSION, REFIT_VERSION
 
 
 DOCUMENTS = {"feature_schema.json", "refit_config.json", "training_summary.json", "inference_examples.json"}
@@ -80,6 +80,31 @@ def _check_config(document, manifest):
         "training_configuration": config.document(), "training_configuration_fingerprint": training_hash,
         "xgboost_rounds": rounds,
     }
+    if manifest["schema_version"] == APPROVED_BUNDLE_VERSION:
+        approval = document["approval"]
+        binding = approval["binding"]
+        source = manifest["input_provenance"]
+        if (approval.get("schema_version") != "t10-manual-approval-v1" or approval.get("decision") != "approved"
+                or any(type(approval.get(key)) is not str or not approval[key].strip()
+                       for key in ("reviewer", "review_reference"))
+                or fingerprint(approval) != document["approval_fingerprint"]
+                or binding["dataset"] != source["feature_dataset_fingerprint"]
+                or binding["feature_raw_sha256"] != manifest["input_raw_sha256"]
+                or binding["models"] != list(config.models) or set(binding["selections"]) != set(config.models)
+                or not all(_digest(binding[key]) for key in ("comparison", "experiment", "final_tuning_fingerprint"))
+                or type(document["seed"]) is not int or not 0 <= document["seed"] < 2**32):
+            raise ValueError("Invalid approved Bundle binding")
+        for model_id, metadata in manifest["models"].items():
+            spec = REGISTRY[model_id]
+            selection = binding["selections"][model_id]
+            if any(metadata[key] != value for key, value in bundle_input_contract(spec, document).items()):
+                raise ValueError("Approved Bundle feature projection mismatch")
+            if spec.feature_set is None and selection is not None:
+                raise ValueError("Fixed model cannot carry an approved feature projection")
+            if model_id in MODEL_FEATURE_SETS and selection["parameters"]["n_estimators"] != rounds[model_id]:
+                raise ValueError("Approved Bundle boosting rounds mismatch")
+        expected.update(schema_version=APPROVED_REFIT_VERSION, seed=document["seed"], approval=approval,
+                        approval_fingerprint=document["approval_fingerprint"])
     if (config.purpose != "engineering" or canonical(document) != canonical(expected)
             or fingerprint(document) != manifest["refit_configuration_fingerprint"]
             or training_hash != manifest["training_configuration_fingerprint"]
@@ -124,11 +149,12 @@ def _preflight(root, expected_model_version, bank):
     manifest_path = root / "manifest.json"
     _plain(manifest_path, directory=False)
     manifest = _object(manifest_path.read_bytes())
-    if (manifest.keys() != HEADER.keys() | {
+    bundle_version = manifest.get("schema_version")
+    if (bundle_version not in (BUNDLE_VERSION, APPROVED_BUNDLE_VERSION) or manifest.keys() != HEADER.keys() | {
         "input_provenance", "input_raw_sha256", "refit_configuration_fingerprint",
         "training_configuration_fingerprint", "runtime", "models", "artifact_raw_sha256",
         "bundle_fingerprint", "model_version",
-    } or canonical({key: manifest[key] for key in HEADER}) != canonical(HEADER)):
+    } or canonical({key: manifest[key] for key in HEADER}) != canonical({**HEADER, "schema_version": bundle_version})):
         raise ValueError("Incompatible or incomplete Engineering Bundle manifest")
     identity = fingerprint({key: value for key, value in manifest.items()
                             if key not in {"bundle_fingerprint", "model_version"}})
@@ -155,6 +181,8 @@ def _preflight(root, expected_model_version, bank):
             "implementation_version": spec.implementation_version, "package_versions": package_versions(spec),
             "preprocessing": PREPROCESSING[model_id],
         }
+        if bundle_version == APPROVED_BUNDLE_VERSION and spec.feature_set is not None:
+            expected.update({key: metadata[key] for key in ("feature_set", "ordered_feature_names", "feature_dimension")})
         if canonical(metadata) != canonical(expected):
             raise ValueError(f"Incompatible Bundle model metadata or path for {model_id}")
         documents.add(expected["summary_path"])
@@ -229,11 +257,17 @@ def load_model_bundle_with_manifest(
     for model_id, metadata in manifest["models"].items():
         codec = REGISTRY[model_id].codec
         diagnostics = documents[metadata["summary_path"]]["training_diagnostics"]
-        model = codec.load(root / metadata["artifact_path"])
+        kwargs = {"ordered_features": metadata["ordered_feature_names"]} if metadata["feature_set"] == "custom" else {}
+        model = codec.load(root / metadata["artifact_path"], **kwargs)
         if model_id in MODEL_FEATURE_SETS:
             model.validate_full_data(config["xgboost_rounds"][model_id])
         elif codec.validate_loaded is not None:
             codec.validate_loaded(model, {"configuration": config["training_configuration"],
                                           "training_diagnostics": diagnostics})
+        elif kwargs:
+            expected = config["approval"]["binding"]["selections"][model_id]["parameters"]
+            actual = model.pipeline.named_steps["model"].get_params(deep=False)
+            if any(actual[key] != value for key, value in expected.items()):
+                raise ValueError(f"Reloaded sklearn estimator disagrees with approved hyperparameters for {model_id}")
         loaded[model_id] = model
     return manifest, loaded

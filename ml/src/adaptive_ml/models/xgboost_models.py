@@ -6,13 +6,14 @@ import numpy as np
 from sklearn.model_selection import GroupShuffleSplit
 
 from ..data.ingest import fingerprint
-from ..features.schema import FEATURE_GROUPS, FEATURE_SETS, feature_names
+from ..features.schema import FEATURE_GROUPS, feature_names
 from .inputs import binary_training_labels, positive_class_probabilities
 
 
 MODEL_FEATURE_SETS = {"xgboost_static": "static", "xgboost_optimized": "optimized"}
 VERSION = "3.2.0"
 IDENTITY_DIAGNOSTICS = ("inner_split_fingerprint", "selected_rounds")
+REQUIRED_FEATURES = frozenset(field.name for group in FEATURE_GROUPS.values() for field in group if not field.nullable)
 
 
 def approved_settings(budget):
@@ -110,15 +111,11 @@ def _early_stop(classifier, params, settings, values, labels, train, validation)
 
 
 class XGBoostFoldModel:
-    def __init__(self, model_id, *, settings=None, fold_seed=None, estimator=None):
+    def __init__(self, model_id, *, settings=None, fold_seed=None, estimator=None, ordered_features=None):
         self.model_id = model_id
         feature_set = MODEL_FEATURE_SETS[model_id]
-        self.names = list(feature_names(feature_set))
-        self.required_columns = [
-            index for index, field in enumerate(
-                field for group in FEATURE_SETS[feature_set] for field in FEATURE_GROUPS[group]
-            ) if not field.nullable
-        ]
+        self.names = list(feature_names(feature_set) if ordered_features is None else ordered_features)
+        self.required_columns = [index for index, name in enumerate(self.names) if name in REQUIRED_FEATURES]
         self.settings = settings
         self.fold_seed = fold_seed
         self.estimator = estimator
@@ -174,8 +171,15 @@ class XGBoostFoldModel:
     def fit_full_data(self, inputs, *, rounds):
         if inputs.fold_id is not None:
             raise ValueError("Full-data XGBoost refit cannot carry an outer fold ID")
+        return self.fit_fixed_rounds(inputs, rounds=rounds)
+
+    def fit_fixed_rounds(self, inputs, *, rounds):
+        """Fit a fresh booster, without early stopping, for a nested fold or refit."""
+        if inputs.fold_id is not None and (type(inputs.fold_id) is not int or inputs.fold_id < 0):
+            raise ValueError("Fixed-round XGBoost fold ID must be a nonnegative integer")
         validate_refit_rounds(rounds, self.settings)
-        matrix, labels = self._training_data(inputs, "full-data")
+        scope = "full-data" if inputs.fold_id is None else "fixed-round fold"
+        matrix, labels = self._training_data(inputs, scope)
         params = {**self.settings["estimator"], "random_state": self.fold_seed}
         return {
             "selected_rounds": rounds,
@@ -226,15 +230,16 @@ class XGBoostFoldModel:
         )
 
 
-def make_model(model_id, configuration, fold_seed):
-    return XGBoostFoldModel(model_id, settings=configuration["model_settings"][model_id], fold_seed=fold_seed)
+def make_model(model_id, configuration, fold_seed, *, ordered_features=None):
+    return XGBoostFoldModel(model_id, settings=configuration["model_settings"][model_id], fold_seed=fold_seed,
+                            ordered_features=ordered_features)
 
 
 def save_model(model, path):
     model.estimator.save_model(path)
 
 
-def load_model(model_id, path):
+def load_model(model_id, path, *, ordered_features=None):
     from xgboost.core import XGBoostError
 
     estimator = _classifier()(n_jobs=1, device="cpu")
@@ -242,7 +247,7 @@ def load_model(model_id, path):
         estimator.load_model(path)
     except XGBoostError as error:
         raise ValueError(f"Could not load native XGBoost JSON for {model_id}") from error
-    return XGBoostFoldModel(model_id, estimator=estimator)
+    return XGBoostFoldModel(model_id, estimator=estimator, ordered_features=ordered_features)
 
 
 def validate_loaded_model(model, manifest):

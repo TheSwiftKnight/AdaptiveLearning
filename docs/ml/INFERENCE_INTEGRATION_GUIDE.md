@@ -11,7 +11,7 @@ Inference 的用途：遊戲傳入幼兒月齡、已完成的作答紀錄及候�
 | T9 Python Inference API / CLI | Completed | 支援六種模型及合法子集 |
 | T9 Integration Guide / Test Vectors | Completed | 提供操作範例及跨語言比對資料 |
 | T9 Automated Acceptance | Completed | 677 tests passed，Full / Smoke 驗收通過 |
-| T10 Experiment Interface | Pending | 調整實驗配置與串接訓練、評估 |
+| T10 Experiment Interface | Implemented | CLI 與工程核准交接支援 v2；完整 T10 驗收見現行進度 |
 | 正式選模及 Research Bundle | Pending | 待合格真實 R1 資料與團隊核准，含 boosting rounds |
 | 部署格式與 TypeScript 推論 | Pending | 由團隊確認格式，遊戲端組員負責移植及比對 |
 | Adaptive Selection / Game Integration | Pending（遊戲端） | 候選題管理、選題、遊戲狀態與整合 |
@@ -19,6 +19,17 @@ Inference 的用途：遊戲傳入幼兒月齡、已完成的作答紀錄及候�
 目前交付的 Engineering Bundle 只供工程測試。Python API 是本機參考實作，不是 HTTP API；不負責選題，也不會重新訓練模型。
 
 ## 2. 如何完成 Inference
+
+`validate-bundle`、`reload-bundle`、`predict` 和 Python `InferencePredictor` 可讀取 `t8-engineering-bundle-v1` 與 `t8-engineering-bundle-v2`。兩版都用 `t9-inference-v1` 請求／回應，並要求配對題庫、可信版本與本機信任。v1 沿用既有固定投影。v2 依 manifest 各模型的 `ordered_feature_names` 投影，再使用 Bundle 已擬合的前處理，XGBoost 用凍結輪數。核准、全量重訓與產物位置見 [Experiment Guide](EXPERIMENT_GUIDE.md)。
+
+由 Synthetic 的工程核准測例取得 v2 時，可沿用既有推論指令。從同一 run 讀取配對的 Bundle 與版本。
+
+```powershell
+$run = 'data/report/synthetic/<run>'
+$env:T9_BUNDLE = "$run/experiment/v2-bundle"
+$env:T9_MODEL_VERSION = (Get-Content -LiteralPath "$run/logs/Approved-Refit.log" -Raw | ConvertFrom-Json).model_version
+adaptive-ml predict --input "$env:T9_BUNDLE" --expected-model-version "$env:T9_MODEL_VERSION" --trusted-local --request request.json
+```
 
 ### 2.1 Environment Setup
 
@@ -247,6 +258,8 @@ python inference_example.py
 使用 `$run/inference-vectors-full.json`。其中 `cases` 有空歷史 Q1、三題歷史 Q4、固定三題前綴 Q8；每種情境六模型、五個候選題，共 90 筆預測。
 
 取 `cases.<case>.request` 並加入 `model_id`；將自行建立的前處理前特徵與 `features` 比對（欄序見頂層 `features.ordered_feature_names`），預測則與 `expected_by_model[model_id]` 比對。先核對模型版本、題庫、候選 ID、順序及缺值，再依第 4 節容許誤差檢查。
+
+v2 工程 run 使用 `experiment/v2-vectors.json`（Real Fixture Delivery 為 `v2-vectors.json`）。包含同樣三種情境，模型集合依該 Bundle 為準。先用 `features` 核對完整 T4，再用 `cases.<case>.inputs_by_model[model_id]` 核對表格模型實際收到的有序欄位與缺值。Mean／IRT 保留原本結構化輸入與適用診斷。
 
 若換 Bundle，使用配對題庫與可信版本重新生成向量，輸出路徑須尚不存在：
 

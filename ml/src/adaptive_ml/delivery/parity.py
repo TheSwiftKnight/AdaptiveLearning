@@ -9,13 +9,15 @@ from ..models import irt
 from ..models.config import RELOAD_ATOL
 from ..models.inputs import project_model_inputs
 from ..models.registry import REGISTRY
+from ..experiments.features import FeatureProjection
+from ..experiments.search import projection_spec
 
 
 def _irt_candidate(question):
     return irt.Candidate(question.context, question.seq_num, question.question_difficulty, question.n_options)
 
 
-def verify_prediction_parity(originals, loaded, examples):
+def verify_prediction_parity(originals, loaded, examples, *, model_metadata=None):
     if originals.keys() != loaded.keys():
         raise ValueError("Prediction parity requires the same fitted and reloaded model IDs")
     for case_id, case in examples["cases"].items():
@@ -44,6 +46,9 @@ def verify_prediction_parity(originals, loaded, examples):
                                        atol=tolerance, rtol=0):
                         raise ValueError(f"Prediction parity failed for {model_id}, {case_id}, level {level}")
             else:
-                inputs = project_model_inputs(REGISTRY[model_id], ({"features": features},))
+                spec = REGISTRY[model_id]
+                if model_metadata and model_metadata[model_id]["feature_set"] == "custom":
+                    spec = projection_spec(spec, FeatureProjection(tuple(model_metadata[model_id]["ordered_feature_names"])))
+                inputs = project_model_inputs(spec, ({"features": features},))
                 if not np.allclose(model.predict(inputs), original.predict(inputs), atol=tolerance, rtol=0):
                     raise ValueError(f"Prediction parity failed for {model_id}, {case_id}")

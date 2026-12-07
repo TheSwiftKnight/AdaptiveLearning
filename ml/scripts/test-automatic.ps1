@@ -9,10 +9,13 @@ New run directory under an existing parent. Defaults to data/report/automatic/.
 Remove this run's pytest temporary files after success (default).
 .PARAMETER KeepTemp
 Keep pytest temporary files. Mutually exclusive with -Cleanup.
+.PARAMETER Scope
+All (default) runs the complete regression. Experiment runs the targeted T10 tests.
 .EXAMPLE
 .\ml\scripts\test-automatic.ps1 -SkipInstall
 #>
-param([switch]$SkipInstall, [string]$OutputDir, [switch]$Help, [switch]$Cleanup, [switch]$KeepTemp)
+param([switch]$SkipInstall, [string]$OutputDir, [switch]$Help, [switch]$Cleanup, [switch]$KeepTemp,
+    [ValidateSet('All','Experiment')][string]$Scope = 'All')
 
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 . "$PSScriptRoot/_common.ps1"
@@ -25,7 +28,11 @@ $retention = @{
     SuccessRetention = 'evidence_only'
 }
 
-exit (Invoke-Run 'test-automatic' 'repository' 'regression' 'all ML tests' $OutputDir @(
+$testPaths = if ($Scope -eq 'Experiment') {
+    @('ml/tests/test_experiment_config.py', 'ml/tests/test_nested_training.py',
+      'ml/tests/test_experiment_handoff.py', 'ml/tests/test_experiment_cli.py')
+} else { @('ml/tests') }
+exit (Invoke-Run 'test-automatic' 'repository' 'regression' "$Scope ML tests" $OutputDir @(
     'Install', 'Environment', 'Dependencies', 'Regression'
 ) {
     if ($SkipInstall) { $run.Stages['Install'] = 'SKIPPED (selected by user)' }
@@ -78,8 +85,8 @@ sys.exit(pytest.main(sys.argv[3:], plugins=[RegressionProgress()]))
 '@
         $failure = $null
         try {
-            Invoke-Logged 'Regression' python @('-', $countPath, $progressPath, 'ml/tests', '-q',
-                '-p', 'no:cacheprovider', '--basetemp', $testTemp, "--junitxml=$xmlPath") `
+            Invoke-Logged 'Regression' python (@('-', $countPath, $progressPath) + $testPaths + @('-q',
+                '-p', 'no:cacheprovider', '--basetemp', $testTemp, "--junitxml=$xmlPath")) `
                 -InputText $launcher -ProgressFile $progressPath
         } catch { $failure = $_ }
         if (Test-Path -LiteralPath $xmlPath -PathType Leaf) {

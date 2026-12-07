@@ -734,6 +734,75 @@ def verify_inference(root, budget, *, repeat=False, guards=False, retained=False
     print(f"{budget}: " + ("IRT replay passed after cleanup." if retained else "18 six-model replay requests passed."))
 
 
+def engineering_approval_fixture(features, final, request_path, out):
+    from adaptive_ml.experiments.approval import approval_request
+    from adaptive_ml.features.artifacts import load_feature_dataset
+
+    dataset = load_feature_dataset(features)
+    receipt = document(request_path)
+    if (dataset.provenance["source_kind"] != "synthetic" or dataset.provenance["formal_research_eligible"]
+            or dataset.raw_sha256 != receipt["binding"]["feature_raw_sha256"]):
+        raise ValueError("Engineering approval fixture requires bound synthetic data")
+    expected = approval_request(final, expected_final_fingerprint=receipt["binding"]["final_tuning_fingerprint"])
+    if receipt != expected:
+        raise ValueError("Engineering approval fixture does not match the approval request")
+    approval = {**expected, "decision": "approved", "reviewer": "synthetic-engineering-fixture",
+                "review_reference": "synthetic-acceptance-only"}
+    with out.open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(approval, sort_keys=True, allow_nan=False) + "\n")
+    print(json.dumps({"approval_fingerprint": fingerprint(approval), "purpose": "engineering_fixture"}))
+
+
+def verify_experiment(root, config_receipt):
+    configuration = document(config_receipt)
+    training = document(root / "tuned/run_report.json")
+    comparison = document(root / "comparison/manifest.json")
+    assert training["cost"]["completed_fits"] == configuration["planned_nested_fits"]
+    assert comparison["experiment"] == configuration["configuration_fingerprint"]
+    assert set(comparison["models"]) == MODELS and comparison["tuned"] == training["run_fingerprint"]
+    for name, expected in comparison["files"].items():
+        assert sha256(root / "comparison" / name) == expected, name
+    paired = rows(root / "comparison/paired_bootstrap_intervals.jsonl")
+    assert {(row["model_id"], row["k"], row["metric"]) for row in paired} == {
+        (model, prefix, metric) for model in MODELS for prefix in (None, *PREFIXES) for metric in METRICS
+    }
+    assert len(paired) == len(MODELS) * (1 + len(PREFIXES)) * len(METRICS)
+    assert all(row["comparison"] == "tuned_minus_baseline" for row in paired)
+    print(f"T10: six-model comparison, {len(paired)} paired intervals, {training['cost']['completed_fits']} nested fits.")
+
+
+def verify_approved_inference(bundle, vector_path, receipt_path, retained):
+    receipt = document(receipt_path)
+    vectors = document(vector_path)
+    manifest = document(bundle / "manifest.json")
+    version = receipt["model_version"]
+    assert vectors["schema_version"] == "t9-cross-language-v2"
+    assert manifest["schema_version"] == "t8-engineering-bundle-v2"
+    assert not manifest["formal_research_eligible"] and not vectors["bundle"]["formal_research_eligible"]
+    assert version == manifest["model_version"] == vectors["bundle"]["model_version"]
+    models = sorted(manifest["models"])
+    assert set(models) == set(receipt["models"]) == vectors["models"].keys()
+    cases = vectors["cases"]
+    assert set(cases) == {"empty_history", "three_response_prefix", "frozen_prefix"}
+    count = 0
+    for case_name, case in cases.items():
+        for model in models:
+            columns = manifest["models"][model]["ordered_feature_names"]
+            if columns is not None:
+                names = vectors["features"]["ordered_feature_names"]
+                expected = [{"question_id": row["question_id"], "values": [row["values"][names.index(name)]
+                                                                             for name in columns]}
+                            for row in case["features"]]
+                assert case["inputs_by_model"][model] == expected
+            if retained and (model != models[0] or case_name != "three_response_prefix"):
+                continue
+            payload = {**case["request"], "model_id": model}
+            output = predict_cli(bundle, version, payload)
+            verify_inference_result(output, case["expected_by_model"][model], payload, version)
+            count += 1
+    print(f"Approved v2 Bundle: {count} CLI replay requests passed. Vector SHA256 {sha256(vector_path)}")
+
+
 def main():
     if sys.flags.optimize:
         raise SystemExit("Run the artifact verifier without Python optimization to enable integrity checks.")
@@ -763,6 +832,16 @@ def main():
     inference.add_argument("--repeat", action="store_true")
     inference.add_argument("--guards", action="store_true")
     inference.add_argument("--retained", action="store_true")
+    fixture = commands.add_parser("approval-fixture")
+    for name in ("features", "final", "request", "out"):
+        fixture.add_argument(name, type=Path)
+    experiment = commands.add_parser("experiment")
+    experiment.add_argument("root", type=Path)
+    experiment.add_argument("config_receipt", type=Path)
+    approved = commands.add_parser("approved-inference")
+    for name in ("bundle", "vectors", "receipt"):
+        approved.add_argument(name, type=Path)
+    approved.add_argument("--retained", action="store_true")
     args = parser.parse_args()
     if args.command == "dataset":
         verify_dataset(args.root, args.children, args.seed)
@@ -774,6 +853,12 @@ def main():
         verify_bundle_repeat(args.original, args.repeated)
     elif args.command == "inference":
         verify_inference(args.root, args.budget, repeat=args.repeat, guards=args.guards, retained=args.retained)
+    elif args.command == "approval-fixture":
+        engineering_approval_fixture(args.features, args.final, args.request, args.out)
+    elif args.command == "experiment":
+        verify_experiment(args.root, args.config_receipt)
+    elif args.command == "approved-inference":
+        verify_approved_inference(args.bundle, args.vectors, args.receipt, args.retained)
     else:
         verify_evaluation(args.root, args.budget, args.path, subset=args.command == "subset")
 

@@ -101,7 +101,7 @@ function Get-RunSize($Directory, $PytestTemp) {
 function Test-RetainedOutputName($Name) {
     return $Name -in @('report.txt', 'logs', 'junit.xml', 'evidence', 'evaluation-full',
         'evaluation-smoke', 'evaluation-subset', 'engineering-bundle-full', 'engineering-bundle-smoke',
-        'inference-vectors-full.json', 'inference-vectors-smoke.json')
+        'inference-vectors-full.json', 'inference-vectors-smoke.json', 'experiment')
 }
 
 function Get-CleanupTargetItems($Path, $PytestTemp) {
@@ -307,6 +307,11 @@ function Show-AcceptanceProgress($Stage, $Timer, $ProgressFile, [switch]$Complet
                 $status += " ($percent%)"
             }
         }
+        elseif ($latest -match '^fits (\d+) (\d+)$') {
+            $done, $total = $Matches[1..2]
+            $status += " | $done/$total fits completed"
+            if ([int]$total -gt 0) { $percent = [int][Math]::Floor(100 * [int]$done / [int]$total) }
+        }
     }
     if ($run.Interactive) {
         Write-Progress -Id 1 -Activity $run.Activity -Status $status -PercentComplete $percent
@@ -399,6 +404,62 @@ function Invoke-Cli($Stage, [string[]]$Arguments, $ExpectedError, $FailureOutput
     Invoke-Step $Stage { Invoke-Logged $Stage python (@('-m', 'adaptive_ml.cli') + $Arguments) $ExpectedError $FailureOutput }
 }
 
+function Invoke-FitCli($Stage, [string[]]$Arguments) {
+    $progressPath = Join-Path $run.Logs "$Stage-progress.txt"
+    Invoke-Step $Stage {
+        Invoke-Logged $Stage python (@('-m', 'adaptive_ml.cli') + $Arguments + @('--progress-file', $progressPath)) `
+            -ProgressFile $progressPath
+    }
+}
+
+function Read-T10Config($ConfigPath) {
+    Invoke-Cli 'Experiment-Config' @('validate-experiment-config', '--config', $ConfigPath)
+    Read-Artifact "$($run.Logs)/Experiment-Config.log"
+}
+
+function Invoke-T10Experiment($ConfigPath, $DataRoot, $Baseline, $Destination) {
+    $configuration = Read-Artifact "$($run.Logs)/Experiment-Config.log"
+    $training = Read-Artifact "$Baseline/manifest.json"
+    $split = Read-Artifact "$DataRoot/folds/split_report.json"
+    if ($training.configuration_fingerprint -cne $configuration.baseline_training_fingerprint -or
+        $training.split_fingerprint -cne $split.fingerprints.split_fingerprint -or
+        $training.feature_dataset_fingerprint -cne $split.input_provenance.feature_dataset_fingerprint -or
+        $split.split_configuration.actual_n_splits -ne $configuration.resolved_config.tuning.split.outer_folds) {
+        throw 'Experiment config, Baseline and T5 bindings do not match.'
+    }
+    $null = [IO.Directory]::CreateDirectory($Destination)
+    $shared = @('--input', "$DataRoot/features", '--folds', "$DataRoot/folds", '--config', $ConfigPath)
+    Invoke-FitCli 'Nested-Training' (@('train-nested') + $shared + @('--out', "$Destination/tuned"))
+    $nested = Read-Artifact "$($run.Logs)/Nested-Training.log"
+    Invoke-Cli 'Compare-Experiment' (@('compare-experiment') + $shared + @('--baseline', $Baseline,
+        '--tuned', "$Destination/tuned", '--expected-tuned-fingerprint', $nested.run_fingerprint,
+        '--trusted-local', '--mode', 'both', '--out', "$Destination/comparison"))
+    $run.Summary.Add("T10 comparison: $Destination/comparison | Nested fits $($nested.cost.completed_fits)/$($nested.cost.planned_fits)")
+}
+
+function Invoke-T10Final($ConfigPath, $Features, $Comparison, $ComparisonFingerprint, $Destination, [string[]]$SelectedModels) {
+    Invoke-FitCli 'Final-Tuning' (@('tune-final', '--input', $Features, '--config', $ConfigPath,
+        '--comparison', $Comparison, '--expected-comparison-fingerprint', $ComparisonFingerprint,
+        '--out', "$Destination/final", '--models') + $SelectedModels)
+    $final = Read-Artifact "$($run.Logs)/Final-Tuning.log"
+    Invoke-Cli 'Approval-Request' @('request-approval', '--final', "$Destination/final",
+        '--expected-final-fingerprint', $final.final_tuning_fingerprint, '--out', "$Destination/approval-request.json")
+    $run.Summary.Add("Approval request: $Destination/approval-request.json | Final tuning scores are tuning only")
+}
+
+function Get-T10RefitArgs($ConfigPath, $Features, $Comparison, $Final, $Approval, $Fingerprint, $Destination, $Purpose) {
+    @('refit-approved', '--input', $Features, '--config', $ConfigPath, '--comparison', $Comparison,
+        '--final', $Final, '--approval', $Approval, '--expected-approval-fingerprint', $Fingerprint,
+        '--purpose', $Purpose, '--out', $Destination)
+}
+
+function Invoke-T10Vectors($Bundle, $Destination, $Version, $Stage = 'Approved-Vectors') {
+    Invoke-Step $Stage {
+        Invoke-Logged $Stage python @('ml/scripts/generate-inference-vectors.py', '--bundle', $Bundle,
+            '--bank', 'content/question_bank.json', '--expected-model-version', $Version, '--trusted-local', '--out', $Destination)
+    }
+}
+
 function Read-Artifact($Path) {
     Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
 }
@@ -456,13 +517,13 @@ function Read-Validation {
     return $quality
 }
 
-function Invoke-FeatureSplit($Source, $SplitMode) {
+function Invoke-FeatureSplit($Source, $SplitMode, $OuterFolds = 5) {
     $out = $run.Directory
     Invoke-Cli 'Features' @('features', '--input', "$out/clean", '--source-kind', $Source, '--out', "$out/features")
     $features = Read-Artifact "$out/features/feature_report.json"
     $run.Summary.Add("Features: $($features.feature_row_count) rows, $($features.schema_version), static=$($features.feature_set_dimensions.static), optimized=$($features.feature_set_dimensions.optimized)")
     $run.Summary.Add("Feature dataset fingerprint: $($features.feature_dataset_fingerprint)")
-    Invoke-Cli 'Split' @('split', '--input', "$out/features", '--mode', $SplitMode, '--out', "$out/folds")
+    Invoke-Cli 'Split' @('split', '--input', "$out/features", '--mode', $SplitMode, '--n-splits', "$OuterFolds", '--out', "$out/folds")
     $split = Read-Artifact "$out/folds/split_report.json"
     $run.Summary.Add("Split: $($split.split_configuration.split_mode), $($split.split_configuration.actual_n_splits) folds, $($split.dataset_summary.child_assignment_count) child assignments, $($split.dataset_summary.response_assignment_count) response assignments")
     $run.Summary.Add("Split fingerprint: $($split.fingerprints.split_fingerprint)")
@@ -487,7 +548,7 @@ function Confirm-PipelineFiles([string[]]$Budgets, [switch]$Verify) {
     }
 }
 
-function Invoke-ModelEvaluation($Budget, [switch]$Verify) {
+function Invoke-ModelTraining($Budget) {
     $out = $run.Directory
     Invoke-Cli "Train-$Budget" @('train', '--input', "$out/features", '--folds', "$out/folds",
         '--config', "ml/configs/training_$Budget.json", '--purpose', 'engineering', '--out', "$out/models-$Budget")
@@ -496,6 +557,11 @@ function Invoke-ModelEvaluation($Budget, [switch]$Verify) {
     $run.Summary.Add("Training $Budget fingerprint: $($trainingManifest.training_run_fingerprint)")
     $checks = $training.integrity.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value)" }
     $run.Summary.Add("Training ${Budget} integrity: $($checks -join ', ')")
+}
+
+function Invoke-ModelEvaluation($Budget, [switch]$Verify) {
+    $out = $run.Directory
+    Invoke-ModelTraining $Budget
     $evaluation = "$out/evaluation-$Budget"
     Invoke-Cli "Evaluate-$Budget" (Get-EvaluationArgs $Budget $evaluation)
     if ($Verify) {
