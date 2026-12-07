@@ -100,7 +100,8 @@ function Get-RunSize($Directory, $PytestTemp) {
 
 function Test-RetainedOutputName($Name) {
     return $Name -in @('report.txt', 'logs', 'junit.xml', 'evidence', 'evaluation-full',
-        'evaluation-smoke', 'evaluation-subset', 'engineering-bundle-full', 'engineering-bundle-smoke')
+        'evaluation-smoke', 'evaluation-subset', 'engineering-bundle-full', 'engineering-bundle-smoke',
+        'inference-vectors-full.json', 'inference-vectors-smoke.json')
 }
 
 function Get-CleanupTargetItems($Path, $PytestTemp) {
@@ -226,10 +227,11 @@ function Invoke-Run($Name, $Source, $Purpose, $Profile, $Destination, [string[]]
                     $run.Summary
                 ) | Set-Content -LiteralPath (Join-Path $run.Directory 'report.txt') -Encoding UTF8
                 Invoke-RunCleanup $run.Directory $Cleanup.Allowlist $Cleanup.Allowlist $Cleanup
+                if ($Cleanup.VerifyRetained) { & $Cleanup.VerifyRetained }
                 $Cleanup.Status = 'PASS'
                 $Cleanup.Retention = $Cleanup.SuccessRetention
                 if ($Category -eq 'synthetic') {
-                    $run.Summary.Add('Primary Engineering Bundles remain available for reload and T9 reuse. Fold models require rebuilding.')
+                    $run.Summary.Add('Primary Engineering Bundles and inference vectors remain available. Fold models require rebuilding.')
                 }
             }
         }

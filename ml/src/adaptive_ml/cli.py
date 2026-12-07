@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import json
+import sys
+from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -207,6 +209,19 @@ def _bundle_access(args):
     return {"model_version": args.expected_model_version, "models": sorted(models), "status": "passed"}
 
 
+def _predict(args):
+    from .delivery.inference import InferencePredictor
+    from .delivery.inference_contract import read_inference_request
+
+    raw = sys.stdin.buffer.read() if args.request == "-" else Path(args.request).read_bytes()
+    request = read_inference_request(raw)
+    predictor = InferencePredictor(
+        args.input, expected_model_version=args.expected_model_version, bank=_bundle_bank(args.bank),
+        trusted_local=args.trusted_local,
+    )
+    return asdict(predictor.predict(request))
+
+
 def main(argv=None, *, _test_registry=None):
     parser = argparse.ArgumentParser(prog="adaptive-ml")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -280,13 +295,16 @@ def main(argv=None, *, _test_registry=None):
     refit.add_argument("--bank", type=Path, help="Override content/question_bank.json")
 
     for name, help_text in (("validate-bundle", "Verify Engineering Bundle metadata and hashes"),
-                            ("reload-bundle", "Verify and reload a trusted local Engineering Bundle")):
+                            ("reload-bundle", "Verify and reload a trusted local Engineering Bundle"),
+                            ("predict", "Score the candidates in one JSON request")):
         bundle = commands.add_parser(name, help=help_text)
-        bundle.set_defaults(run=_bundle_access)
+        bundle.set_defaults(run=_predict if name == "predict" else _bundle_access)
         bundle.add_argument("--input", type=Path, required=True, help="Engineering Bundle directory")
         bundle.add_argument("--expected-model-version", required=True, help="Version from trusted export record")
         bundle.add_argument("--bank", type=Path, help="Override content/question_bank.json")
         bundle.add_argument("--trusted-local", action="store_true", help="Confirm a stable, trusted local artifact")
+        if name == "predict":
+            bundle.add_argument("--request", required=True, help="JSON request file or - for stdin")
 
     for command in (reader, generator, validator, features, split, train, evaluate, refit):
         command.add_argument("--out", type=Path, required=True, help="New output directory")

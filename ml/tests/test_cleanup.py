@@ -59,6 +59,7 @@ def test_automatic_cleans_mock_acceptance_tree_and_keeps_run_evidence(tmp_path):
     _write_files(tmp_path, (*retained, f"{fixture}/logs/Refit-smoke.log",
                             f"{fixture}/report.txt", f"{fixture}/junit.xml", f"{fixture}/evidence/result.txt",
                             f"{fixture}/engineering-bundle-smoke/manifest.json",
+                            f"{fixture}/inference-vectors-smoke.json",
                             f"{fixture}/evaluation-smoke/report/index.html"))
     result = _cleanup(tmp_path, "automatic", "pytest-temp")
     assert result.returncode == 0, (result.stdout, result.stderr)
@@ -69,11 +70,13 @@ def test_automatic_cleans_mock_acceptance_tree_and_keeps_run_evidence(tmp_path):
 def test_synthetic_cleans_repeat_and_intermediate_trees_only(tmp_path):
     retained = ("report.txt", "logs/Refit-full.log", "evidence/provenance.txt",
                 "evaluation-full/report/index.html", "evaluation-subset/manifest.json",
+                "inference-vectors-full.json", "inference-vectors-smoke.json", "evidence/inference.txt",
                 "engineering-bundle-full/manifest.json", "engineering-bundle-smoke/manifest.json")
     _write_files(tmp_path, (*retained, "engineering-bundle-repeat-full/manifest.json",
                             "evaluation-repeat-full/report/index.html", "features/features.jsonl",
-                            "protection/tampered-bundle/manifest.json"))
-    targets = ("engineering-bundle-repeat-full", "evaluation-repeat-full", "features", "protection")
+                            "protection/tampered-bundle/manifest.json", "inference-repeat-full/vectors.json"))
+    targets = ("engineering-bundle-repeat-full", "evaluation-repeat-full", "features", "protection",
+               "inference-repeat-full")
     result = _cleanup(tmp_path, "synthetic", *targets)
     assert result.returncode == 0, (result.stdout, result.stderr)
     assert all(not (tmp_path / name).exists() for name in targets)
@@ -85,6 +88,8 @@ def test_synthetic_cleans_repeat_and_intermediate_trees_only(tmp_path):
     ("synthetic", "evaluation-smoke", "evaluation-smoke/report/index.html", "retained-output"),
     ("synthetic", "features", "features/nested/report.txt", "retained-output"),
     ("synthetic", "features", "features/nested/engineering-bundle-smoke/manifest.json", "retained-output"),
+    ("synthetic", "features", "features/nested/inference-vectors-smoke.json", "retained-output"),
+    ("synthetic", "inference-vectors-full.json", "inference-vectors-full.json", "outside the allowlist"),
     ("automatic", "features", "features/features.jsonl", "pytest-temp boundary"),
     ("real", "features", "features/features.jsonl", "run-category"),
     ("synthetic", "../outside", "features/features.jsonl", "outside the allowlist"),
@@ -97,7 +102,7 @@ def test_cleanup_rejects_unsafe_targets_before_deleting(tmp_path, category, targ
     assert result.returncode == 2 and rule in result.stdout, (result.stdout, result.stderr)
     if rule == "retained-output":
         path = tmp_path / blocker
-        if path.name != "report.txt":
+        if path.name != "report.txt" and not path.name.startswith("inference-vectors-"):
             path = path.parent if target != "evaluation-smoke" else tmp_path / target
         assert str(path) in result.stdout
     _assert_retained(tmp_path, files)

@@ -106,14 +106,14 @@ def _historical_basic(profile, history, candidate):
 GROUP_BUILDERS = {"static": _static, "historical_basic": _historical_basic}
 
 
-def build_one(
+def validate_history_prefix(
     profile: ChildProfile,
     prior_responses: Sequence[PriorResponse],
     candidate: CandidateQuestion,
     *,
     mode: Literal["sequential", "frozen_prefix"] = "sequential",
-) -> dict[str, int | float | None]:
-    """Return candidate features using an already ordered, same-session prefix."""
+) -> None:
+    """Validate an ordered, same-session prefix before using its observations."""
     if mode not in ("sequential", "frozen_prefix"):
         raise ValueError(f"Unknown feature construction mode: {mode!r}")
     if candidate.context != profile.context:
@@ -127,6 +127,17 @@ def build_one(
         raise ValueError("History includes the candidate position or future responses")
     if mode == "sequential" and len(prior_responses) != candidate.seq_num - 1:
         raise ValueError("Sequential history must contain every prior response")
+
+
+def build_one(
+    profile: ChildProfile,
+    prior_responses: Sequence[PriorResponse],
+    candidate: CandidateQuestion,
+    *,
+    mode: Literal["sequential", "frozen_prefix"] = "sequential",
+) -> dict[str, int | float | None]:
+    """Return candidate features using an already ordered, same-session prefix."""
+    validate_history_prefix(profile, prior_responses, candidate, mode=mode)
     return {
         field.name: value
         for group, definitions in FEATURE_GROUPS.items()

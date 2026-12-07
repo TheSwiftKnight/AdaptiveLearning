@@ -53,9 +53,14 @@ T7 為 In Progress。Checkpoint A–D 共用 `run_evaluation(features_dir, folds
 
 Inference Module & Integration Guide。提供 Python 參考實作、輸入輸出契約、操作手冊與跨語言 test vectors。其他組員負責 TypeScript、適性選題及遊戲整合。
 
-- **相依與輸入**：T4、T8 bundle。`delivery/inference.py` 的 `load_model(path, expected_model_version, bank)` 回傳具 `predict_probability(child_profile, response_history, candidate_question) -> float` 的 predictor。profile 含月齡，history 含同場先前有序的作答，candidate 含版本、題號、原 seq 與可由 bank 驗證的 metadata。
-- **處理與輸出**：只用已儲存的前處理與相同 build_one；IRT 可另回 θ/SE。核對 version、bundle 完整性、歷史早於 candidate、同場且屬同版，拒絕未見版本、非法選項或未知題。每次呼叫只回指定題的有限答對機率。交付本機 Python 使用說明與可重現的合成空／三題 prefix 範例，不需服務或前端。
-- **驗收**：凍結 bundle 對相同輸入重複得同值，與 T6 batch 預測對齊；錯模型／題庫版本、混場與未來紀錄產生可定位錯誤。測試逐題更新與 T7 固定 prefix（candidate seq 可大於 history_count+1）。
+工程基準使用 `data/report/synthetic/20261207-001754-both-n140-seed42/engineering-bundle-full`。沿用 T8 本機信任、版本綁定與 Research Gate，全程使用凍結參數與已擬合的前處理。
+
+| Checkpoint | 範圍與驗收 |
+|---|---|
+| A · Inference Input／Output Contract | 定義單模型、多候選的版本化契約。綁定 Bundle 和題庫，驗證月齡、同場有序前綴、題序、題目及選項，並驗證機率及 IRT 診斷的輸出形狀。以 targeted tests 涵蓋逐題、固定前綴、拒絕路徑與版本綁定。[資料契約](DATA_SCHEMA.md#t9-checkpoint-a-推論契約) |
+| B · Python Inference Module | 用 T8 loader 重載模型，重用 T4 `build_one`、T6 欄位投影與 IRT EAP。用凍結 Bundle 驗證六個模型的重複推論一致性與 T6 batch／IRT replay 的對齊。 |
+| C · Integration Guide & Cross-language Test Vectors | 說明 Python 呼叫、版本核對與資料映射。交付空歷史、三題前綴與固定前綴的合成向量，綁定模型／題庫版本，記錄每題機率及適用的 θ／SE。以 Python 重算向量，供組員驗證跨語言 IRT θ／SE 誤差均小於 1e-6。[整合指南](INFERENCE_INTEGRATION_GUIDE.md) |
+| D · CLI & Unified Acceptance | 將 `predict` 接到同一個 Python 入口，串接既有驗收腳本，覆蓋版本錯配、跨場與未來資料拒絕，以及凍結 Bundle 的可重現推論。 |
 
 ## Milestone 5 · Pipeline Integration
 

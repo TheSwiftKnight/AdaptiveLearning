@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Generate a fresh Round 1 dataset and verify T1 through T8 in engineering mode.
+Verify T1 through T9 in engineering mode, or verify T9 with accepted Bundles.
 .PARAMETER Children
 Number of generated children. Defaults to 140. Formal split needs at least five.
 .PARAMETER Seed
@@ -10,13 +10,15 @@ Full (default), smoke, or both. Both shares the same generated data, features an
 .PARAMETER SkipProtection
 Skip the CLI guard checks and legal evaluation subset.
 .PARAMETER SkipReproducibility
-Skip byte-for-byte repeat evaluation and Engineering Bundle refit of each selected budget.
+Skip byte-for-byte repeat evaluation, Engineering Bundle refit and inference vector generation.
+.PARAMETER ReuseBundleRun
+Verify only T9 in a fresh output directory using trusted, accepted Full or Smoke Bundles and their export receipts.
 .PARAMETER SkipGitChecks
 Skip read-only verification of protected repository paths.
 .PARAMETER OutputDir
 New run directory under an existing parent. Defaults to data/report/synthetic/.
 .PARAMETER Cleanup
-Retain evaluation, Engineering Bundles and acceptance evidence, then remove rebuildable intermediates.
+Retain evaluation, Engineering Bundles, main inference vectors and acceptance evidence.
 .EXAMPLE
 .\ml\scripts\run-synthetic.ps1 -Budget both
 #>
@@ -24,7 +26,7 @@ param(
     [int]$Children = 140, [long]$Seed = 42,
     [ValidateSet('full','smoke','both')][string]$Budget = 'full',
     [switch]$SkipProtection, [switch]$SkipReproducibility, [switch]$SkipGitChecks,
-    [string]$OutputDir, [switch]$Help, [switch]$Cleanup
+    [string]$OutputDir, [switch]$Help, [switch]$Cleanup, [string]$ReuseBundleRun
 )
 
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
@@ -34,6 +36,8 @@ $profiles = @(if ($Budget -eq 'both') { 'full'; 'smoke' } else { $Budget.ToLower
 $modelStages = foreach ($profile in $profiles) { "Train-$profile"; "Evaluate-$profile"; "Verify-$profile" }
 $bundleStages = foreach ($profile in $profiles) { "Refit-$profile"; "Validate-Bundle-$profile"; "Reload-Bundle-$profile"; "Verify-Bundle-$profile" }
 $bundleRepeatStages = foreach ($profile in $profiles) { "Repeat-Refit-$profile"; "Verify-Bundle-Repeat-$profile" }
+$inferenceStages = foreach ($profile in $profiles) { "Inference-Vectors-$profile"; "Verify-Inference-$profile" }
+$retainedStages = @(if ($Cleanup) { foreach ($profile in $profiles) { "Verify-Retained-Inference-$profile" } })
 $repeatStages = @('Repeat-Evaluation', 'Verify-Repeat')
 if ($profiles.Count -gt 1) { $repeatStages += @('Repeat-Evaluation-smoke', 'Verify-Repeat-smoke') }
 $repeatStages += $bundleRepeatStages
@@ -56,6 +60,50 @@ function Get-RefitArgs($Profile, $Destination) {
 
 function Get-BundleBinding($Destination, $Version) {
     @('--input', $Destination, '--expected-model-version', $Version, '--trusted-local')
+}
+
+function Invoke-InferenceAcceptance($Profile) {
+    $out = $run.Directory
+    $bundle = "$out/engineering-bundle-$Profile"
+    $receipt = Read-Artifact "$($run.Logs)/Refit-$Profile.log"
+    $argsForVectors = @('ml/scripts/generate-inference-vectors.py', '--bundle', $bundle,
+        '--bank', 'content/question_bank.json', '--expected-model-version', $receipt.model_version, '--trusted-local')
+    Invoke-Step "Inference-Vectors-$Profile" {
+        Invoke-Logged "Inference-Vectors-$Profile" python ($argsForVectors + @('--out', "$out/inference-vectors-$Profile.json"))
+        if (!$SkipReproducibility) {
+            $repeat = [IO.Directory]::CreateDirectory("$out/inference-repeat-$Profile").FullName
+            Invoke-Logged "Repeat-Inference-Vectors-$Profile" python ($argsForVectors + @('--out', "$repeat/vectors.json"))
+        }
+    }
+    Invoke-Step "Verify-Inference-$Profile" {
+        $verify = @('ml/scripts/_verify-pipeline.py', 'inference', $out, $Profile)
+        if (!$SkipReproducibility) { $verify += '--repeat' }
+        if (!$SkipProtection) { $verify += '--guards' }
+        Invoke-Logged "Verify-Inference-$Profile" python $verify
+        Add-LogSummary "Verify-Inference-$Profile"
+    }
+}
+
+function Save-InferenceEvidence {
+    $directory = [IO.Directory]::CreateDirectory("$($run.Directory)/evidence").FullName
+    $lines = foreach ($profile in $profiles) {
+        foreach ($name in "engineering-bundle-$profile/manifest.json", "inference-vectors-$profile.json") {
+            $hash = (Get-FileHash -LiteralPath (Join-Path $run.Directory $name)).Hash.ToLowerInvariant()
+            "SHA256 $hash | $name"
+        }
+        "Verify-Inference-$profile $($run.Stages["Verify-Inference-$profile"])"
+    }
+    $lines | Set-Content -LiteralPath "$directory/inference.txt" -Encoding UTF8
+}
+
+function Test-RetainedInference {
+    foreach ($profile in $profiles) {
+        Invoke-Step "Verify-Retained-Inference-$profile" {
+            Invoke-Logged "Verify-Retained-Inference-$profile" python @(
+                'ml/scripts/_verify-pipeline.py', 'inference', $run.Directory, $profile, '--retained')
+            Add-LogSummary "Verify-Retained-Inference-$profile"
+        }
+    }
 }
 
 function Invoke-BundleAcceptance($Profile) {
@@ -201,9 +249,11 @@ $retention = @{
     Reason = $(if (!$Cleanup) { 'not_requested' })
     Allowlist = @('generated', 'raw', 'clean', 'features', 'folds', 'models-full', 'models-smoke',
         'protection', 'evaluation-repeat-full', 'evaluation-repeat-smoke',
-        'engineering-bundle-repeat-full', 'engineering-bundle-repeat-smoke')
+        'engineering-bundle-repeat-full', 'engineering-bundle-repeat-smoke',
+        'inference-repeat-full', 'inference-repeat-smoke')
     Removed = [Collections.Generic.List[string]]::new()
     SuccessRetention = 'evidence_and_engineering_bundles'
+    VerifyRetained = { Test-RetainedInference }
     SaveEvidence = {
         Assert-PlainPath $run.Directory
         $null = @(Get-SafeRunItems $run.Directory)
@@ -233,16 +283,42 @@ $retention = @{
         }
         $inventory | Set-Content -LiteralPath "$root/evidence/provenance.txt" -Encoding UTF8
         $verification = [IO.Directory]::CreateDirectory("$root/evidence/verification").FullName
-        $checks = foreach ($stage in @('Verify-Data') + $modelStages + $bundleStages + $protectionStages + $repeatStages) {
+        $checks = foreach ($stage in @('Verify-Data') + $modelStages + $bundleStages + $inferenceStages + $protectionStages + $repeatStages) {
             if ($run.Stages[$stage]) { "$stage $($run.Stages[$stage])" }
         }
         $checks | Set-Content -LiteralPath "$verification/checks.txt" -Encoding UTF8
+        Save-InferenceEvidence
     }
+}
+
+if ($ReuseBundleRun) {
+    $sourceRun = (Resolve-Path -LiteralPath $ReuseBundleRun).Path
+    Assert-PlainPath $sourceRun
+    $retention.Allowlist = @('inference-repeat-full', 'inference-repeat-smoke')
+    $retention.SaveEvidence = { Save-InferenceEvidence }
+    $copyStages = foreach ($profile in $profiles) { "Reuse-Bundle-$profile" }
+    exit (Invoke-Run 'run-synthetic (inference reuse)' 'synthetic' 'engineering' ($Budget.ToLowerInvariant()) $OutputDir (
+        @($copyStages) + @($inferenceStages) + $retainedStages
+    ) {
+        foreach ($profile in $profiles) {
+            Invoke-Step "Reuse-Bundle-$profile" {
+                $sourceBundle = "$sourceRun/engineering-bundle-$profile"
+                $receiptPath = "$sourceRun/logs/Refit-$profile.log"
+                Assert-PlainPath $receiptPath
+                $receipt = Read-Artifact $receiptPath
+                Invoke-Logged "Reuse-Bundle-$profile" python (@('-m', 'adaptive_ml.cli', 'validate-bundle') +
+                    (Get-BundleBinding $sourceBundle $receipt.model_version))
+                Copy-Item -LiteralPath $sourceBundle -Destination "$($run.Directory)/engineering-bundle-$profile" -Recurse
+                [IO.File]::Copy($receiptPath, "$($run.Logs)/Refit-$profile.log")
+            }
+            Invoke-InferenceAcceptance $profile
+        }
+    } 'synthetic' "-inference-$($Budget.ToLowerInvariant())" $retention @($sourceRun))
 }
 
 exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvariant()) $OutputDir (@(
     'Inputs', 'Environment', 'Dependencies', 'Generate', 'Ingest', 'Validate', 'Features', 'Split', 'Verify-Data'
-) + $modelStages + $bundleStages + $protectionStages + $repeatStages + @('Git-Checks')) {
+) + $modelStages + $bundleStages + $inferenceStages + $protectionStages + $repeatStages + @('Git-Checks') + $retainedStages) {
     if ($SkipProtection) {
         foreach ($stage in $protectionStages) { $run.Stages[$stage] = 'SKIPPED (selected by user)' }
     }
@@ -265,6 +341,7 @@ exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvar
     }
     foreach ($profile in $profiles) { Invoke-ModelEvaluation $profile -Verify }
     foreach ($profile in $profiles) { Invoke-BundleAcceptance $profile }
+    foreach ($profile in $profiles) { Invoke-InferenceAcceptance $profile }
     $primary = $profiles[0]
     if (!$SkipProtection) {
         Invoke-ProtectionChecks $primary

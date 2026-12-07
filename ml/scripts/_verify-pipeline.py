@@ -5,6 +5,7 @@ import csv
 import hashlib
 import json
 import math
+import subprocess
 import sys
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
@@ -624,6 +625,115 @@ def verify_bundle_repeat(original, repeated):
     print("Engineering Bundle manifest and all artifacts are byte-identical after an independent refit.")
 
 
+def predict_cli(bundle, version, request, *, trusted=True, error=None):
+    command = [sys.executable, "-m", "adaptive_ml.cli", "predict", "--input", str(bundle),
+               "--expected-model-version", version, "--request", "-"]
+    if trusted:
+        command.append("--trusted-local")
+    result = subprocess.run(command, input=json.dumps(request), capture_output=True, text=True, encoding="utf-8")
+    if error:
+        assert result.returncode == 2 and not result.stdout and error in result.stderr, result
+        return
+    assert result.returncode == 0 and not result.stderr, result
+    return json.loads(result.stdout)
+
+
+def verify_inference_result(actual, expected, request, version):
+    assert actual.keys() == expected.keys()
+    assert actual["model_version"] == expected["model_version"] == version
+    assert actual["model_id"] == expected["model_id"] == request["model_id"]
+    assert actual["seq_num"] == expected["seq_num"] == request["seq_num"]
+    assert actual["schema_version"] == expected["schema_version"] == "t9-inference-v1"
+    assert actual["purpose"] == expected["purpose"] == "engineering"
+    assert actual["formal_research_eligible"] is expected["formal_research_eligible"] is False
+    candidates = request["candidate_question_ids"]
+    assert [row["question_id"] for row in actual["predictions"]] == candidates
+    assert [row["question_id"] for row in expected["predictions"]] == candidates
+    atol = 1e-7 if request["model_id"].startswith("xgboost_") else 1e-12
+    for result, reference in zip(actual["predictions"], expected["predictions"], strict=True):
+        assert 0 <= result["p_correct"] <= 1 and 0 <= reference["p_correct"] <= 1
+        assert math.isclose(result["p_correct"], reference["p_correct"], rel_tol=0, abs_tol=atol)
+    if request["model_id"] == "per_level_irt":
+        assert actual["irt"].keys() == expected["irt"].keys() == {"theta_before", "se_before"}
+        for metric in actual["irt"]:
+            close(actual["irt"][metric], expected["irt"][metric])
+        if not request["response_history"]:
+            assert actual["irt"] == {"theta_before": 0.0, "se_before": 1.0}
+    else:
+        assert actual["irt"] is expected["irt"] is None
+
+
+def verify_inference(root, budget, *, repeat=False, guards=False, retained=False):
+    bundle = root / f"engineering-bundle-{budget}"
+    primary = root / f"inference-vectors-{budget}.json"
+    logs = root / "logs"
+    manifest = document(bundle / "manifest.json")
+    hashes = manifest["artifact_raw_sha256"]
+    assert relative_files(bundle) == hashes.keys() | {"manifest.json"}
+    assert all(sha256(bundle / name) == digest for name, digest in hashes.items())
+    receipt = document(logs / f"Refit-{budget}.log")
+    version = receipt["model_version"]
+    assert version == manifest["model_version"] and receipt["prediction_parity"] == "passed"
+    assert document(bundle / "refit_config.json")["training_configuration"]["budget"] == budget
+    vectors = document(primary)
+    assert vectors["source"] == "fabricated" and vectors["schema_version"] == "t9-cross-language-v1"
+    assert vectors["inference_schema_version"] == "t9-inference-v1"
+    assert vectors["bundle"]["model_version"] == version
+    for key in ("bank_version", "bank_fingerprint", "feature_schema_version", "feature_schema_fingerprint"):
+        assert vectors["bundle"][key] == manifest["input_provenance"][key]
+    assert vectors["bundle"]["purpose"] == "engineering" and vectors["bundle"]["formal_research_eligible"] is False
+    assert vectors["models"].keys() == manifest["models"].keys() == MODELS
+    if repeat:
+        assert primary.read_bytes() == (root / f"inference-repeat-{budget}/vectors.json").read_bytes()
+        print("Vector regeneration is byte-identical.")
+
+    cases = vectors["cases"]
+    coverage = {"empty_history": (1, 0, "sequential"), "three_response_prefix": (4, 3, "sequential"),
+                "frozen_prefix": (8, 3, "frozen_prefix")}
+    assert cases.keys() == coverage.keys()
+    if retained:
+        for name in ("features", "folds", f"models-{budget}", f"inference-repeat-{budget}"):
+            assert not (root / name).exists(), name
+        assert (root / "report.txt").is_file()
+        evidence = (root / "evidence/inference.txt").read_text(encoding="utf-8-sig").splitlines()
+        for artifact in (primary, bundle / "manifest.json"):
+            assert f"SHA256 {sha256(artifact)} | {artifact.relative_to(root).as_posix()}" in evidence
+        proof = (logs / f"Verify-Inference-{budget}.log").read_text(encoding="utf-8-sig")
+        assert f"Vector SHA256 {sha256(primary)}" in proof
+        coverage = {"three_response_prefix": coverage["three_response_prefix"]}
+    width = len(vectors["features"]["ordered_feature_names"])
+    assert width == 15
+    for case_id, (seq_num, count, mode) in coverage.items():
+        case = cases[case_id]
+        request = case["request"]
+        assert (request["seq_num"], len(request["response_history"]), request["mode"]) == (seq_num, count, mode)
+        candidates = request["candidate_question_ids"]
+        assert len(set(candidates)) == len(candidates) >= 2
+        assert [row["question_id"] for row in case["features"]] == candidates
+        for row in case["features"]:
+            assert len(row["values"]) == width and row["values"][10] == count
+            assert (row["values"][11:] == [None] * 4) if not count else all(v is not None for v in row["values"])
+        assert case["expected_by_model"].keys() == MODELS
+        model_ids = ("per_level_irt",) if retained else sorted(MODELS)
+        for model_id in model_ids:
+            payload = {**request, "model_id": model_id}
+            output = predict_cli(bundle, version, payload)
+            verify_inference_result(output, case["expected_by_model"][model_id], payload, version)
+
+    if guards:
+        later = {**cases["three_response_prefix"]["request"], "model_id": "per_level_irt"}
+        history = later["response_history"]
+        mixed = [{**history[0], "context": {**history[0]["context"], "session_id": "other-session"}}, *history[1:]]
+        predict_cli(bundle, version, {**later, "response_history": mixed}, error="same session context")
+        predict_cli(bundle, version, {**later, "seq_num": 3}, error="future responses")
+        predict_cli(bundle, version, {**later, "candidate_question_ids": "invalid"}, error="must be JSON arrays")
+        predict_cli(bundle, version, later, trusted=False, error="trusted_local=True")
+        predict_cli(bundle, "t8-eng-" + "0" * 64, later, error="model_version mismatch")
+        print("Five prediction rejection cases passed (exit 2 with no JSON response).")
+    print(f"Vector SHA256 {sha256(primary)}")
+    print(f"{budget}: " + ("IRT replay passed after cleanup." if retained else "18 six-model replay requests passed."))
+
+
 def main():
     if sys.flags.optimize:
         raise SystemExit("Run the artifact verifier without Python optimization to enable integrity checks.")
@@ -647,6 +757,12 @@ def main():
     bundle_repeat = commands.add_parser("bundle-repeat")
     bundle_repeat.add_argument("original", type=Path)
     bundle_repeat.add_argument("repeated", type=Path)
+    inference = commands.add_parser("inference")
+    inference.add_argument("root", type=Path)
+    inference.add_argument("budget", choices=("full", "smoke"))
+    inference.add_argument("--repeat", action="store_true")
+    inference.add_argument("--guards", action="store_true")
+    inference.add_argument("--retained", action="store_true")
     args = parser.parse_args()
     if args.command == "dataset":
         verify_dataset(args.root, args.children, args.seed)
@@ -656,6 +772,8 @@ def main():
         verify_bundle(args.root, args.budget)
     elif args.command == "bundle-repeat":
         verify_bundle_repeat(args.original, args.repeated)
+    elif args.command == "inference":
+        verify_inference(args.root, args.budget, repeat=args.repeat, guards=args.guards, retained=args.retained)
     else:
         verify_evaluation(args.root, args.budget, args.path, subset=args.command == "subset")
 
