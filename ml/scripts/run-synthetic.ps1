@@ -19,6 +19,12 @@ Skip read-only verification of protected repository paths.
 New run directory under an existing parent. Defaults to data/report/synthetic/.
 .PARAMETER Cleanup
 Retain evaluation, Engineering Bundles, main inference vectors and acceptance evidence.
+.PARAMETER ExperimentConfig
+Optional T10 config. Run one Nested Search for its configured Baseline budget.
+.PARAMETER EngineeringApprovalFixture
+Exercise the approved v2 delivery path using synthetic-only approval evidence.
+.PARAMETER EngineeringModels
+Explicit model IDs for the synthetic approval acceptance path.
 .EXAMPLE
 .\ml\scripts\run-synthetic.ps1 -Budget both
 #>
@@ -26,18 +32,36 @@ param(
     [int]$Children = 140, [long]$Seed = 42,
     [ValidateSet('full','smoke','both')][string]$Budget = 'full',
     [switch]$SkipProtection, [switch]$SkipReproducibility, [switch]$SkipGitChecks,
-    [string]$OutputDir, [switch]$Help, [switch]$Cleanup, [string]$ReuseBundleRun
+    [string]$OutputDir, [switch]$Help, [switch]$Cleanup, [string]$ReuseBundleRun,
+    [string]$ExperimentConfig, [switch]$EngineeringApprovalFixture, [string[]]$EngineeringModels
 )
 
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 . "$PSScriptRoot/_common.ps1"
+
+if ($ReuseBundleRun -and $ExperimentConfig) { throw 'Bundle replay and a new experiment are separate modes.' }
+if ($EngineeringApprovalFixture -and (!$ExperimentConfig -or !$EngineeringModels)) {
+    throw 'The Engineering Approval Fixture requires -ExperimentConfig and explicit -EngineeringModels.'
+}
+if ($EngineeringModels -and !$EngineeringApprovalFixture) { throw '-EngineeringModels requires -EngineeringApprovalFixture.' }
+if ($ExperimentConfig) {
+    $ExperimentConfig = (Resolve-Path -LiteralPath $ExperimentConfig).ProviderPath
+    Assert-PlainPath $ExperimentConfig
+}
 
 $profiles = @(if ($Budget -eq 'both') { 'full'; 'smoke' } else { $Budget.ToLowerInvariant() })
 $modelStages = foreach ($profile in $profiles) { "Train-$profile"; "Evaluate-$profile"; "Verify-$profile" }
 $bundleStages = foreach ($profile in $profiles) { "Refit-$profile"; "Validate-Bundle-$profile"; "Reload-Bundle-$profile"; "Verify-Bundle-$profile" }
 $bundleRepeatStages = foreach ($profile in $profiles) { "Repeat-Refit-$profile"; "Verify-Bundle-Repeat-$profile" }
 $inferenceStages = foreach ($profile in $profiles) { "Inference-Vectors-$profile"; "Verify-Inference-$profile" }
+$experimentStages = @(if ($ExperimentConfig) { 'Experiment-Config'; 'Nested-Training'; 'Compare-Experiment'; 'Verify-Experiment' })
+$approvalStages = @(if ($EngineeringApprovalFixture) {
+    'Final-Tuning'; 'Approval-Request'; 'Engineering-Approval-Fixture'; 'Approval-Request-Rejection';
+    'Synthetic-Research-Rejection'; 'Approved-Refit'; 'Approved-Vectors'; 'Verify-Approved-Inference';
+    'Repeat-Approved-Vectors'; 'Verify-Repeat-Approved-Vectors'
+})
 $retainedStages = @(if ($Cleanup) { foreach ($profile in $profiles) { "Verify-Retained-Inference-$profile" } })
+if ($Cleanup -and $EngineeringApprovalFixture) { $retainedStages += 'Verify-Retained-Approved-Inference' }
 $repeatStages = @('Repeat-Evaluation', 'Verify-Repeat')
 if ($profiles.Count -gt 1) { $repeatStages += @('Repeat-Evaluation-smoke', 'Verify-Repeat-smoke') }
 $repeatStages += $bundleRepeatStages
@@ -102,6 +126,68 @@ function Test-RetainedInference {
             Invoke-Logged "Verify-Retained-Inference-$profile" python @(
                 'ml/scripts/_verify-pipeline.py', 'inference', $run.Directory, $profile, '--retained')
             Add-LogSummary "Verify-Retained-Inference-$profile"
+        }
+    }
+    if ($EngineeringApprovalFixture) { Invoke-ApprovedVerification 'Verify-Retained-Approved-Inference' -Retained }
+}
+
+function Invoke-ApprovedVerification($Stage, [switch]$Retained) {
+    $experiment = "$($run.Directory)/experiment"
+    $verify = @('ml/scripts/_verify-pipeline.py', 'approved-inference', "$experiment/v2-bundle",
+        "$experiment/v2-vectors.json", "$($run.Logs)/Approved-Refit.log")
+    if ($Retained) { $verify += '--retained' }
+    Invoke-Step $Stage { Invoke-Logged $Stage python $verify; Add-LogSummary $Stage }
+}
+
+function Invoke-SyntheticExperiment($Profile) {
+    $out = $run.Directory
+    $experiment = "$out/experiment"
+    Invoke-T10Experiment $ExperimentConfig $out "$out/models-$Profile" $experiment
+    Invoke-Step 'Verify-Experiment' {
+        Invoke-Logged 'Verify-Experiment' python @('ml/scripts/_verify-pipeline.py', 'experiment', $experiment,
+            "$($run.Logs)/Experiment-Config.log")
+        Add-LogSummary 'Verify-Experiment'
+    }
+    if (!$EngineeringApprovalFixture) { return }
+
+    $comparison = Read-Artifact "$($run.Logs)/Compare-Experiment.log"
+    Invoke-T10Final $ExperimentConfig "$out/features" "$experiment/comparison" $comparison.comparison_fingerprint `
+        $experiment $EngineeringModels
+    $approval = "$experiment/engineering-approval-fixture.json"
+    $request = "$experiment/approval-request.json"
+    Invoke-Step 'Engineering-Approval-Fixture' {
+        Invoke-Logged 'Engineering-Approval-Fixture' python @('ml/scripts/_verify-pipeline.py', 'approval-fixture',
+            "$out/features", "$experiment/final", $request, $approval)
+    }
+    $receipt = Read-Artifact "$($run.Logs)/Engineering-Approval-Fixture.log"
+    $pin = $receipt.approval_fingerprint
+    if ($SkipProtection) {
+        $run.Stages['Approval-Request-Rejection'] = 'SKIPPED (selected by user)'
+        $run.Stages['Synthetic-Research-Rejection'] = 'SKIPPED (selected by user)'
+    } else {
+        $invalid = "$experiment/unapproved-bundle"
+        Invoke-Cli 'Approval-Request-Rejection' (Get-T10RefitArgs $ExperimentConfig "$out/features" `
+            "$experiment/comparison" "$experiment/final" $request $pin $invalid 'engineering') 'explicit' $invalid
+        $invalid = "$experiment/research-bundle"
+        Invoke-Cli 'Synthetic-Research-Rejection' (Get-T10RefitArgs $ExperimentConfig "$out/features" `
+            "$experiment/comparison" "$experiment/final" $approval $pin $invalid 'research') 'eligible current real' $invalid
+    }
+    $bundle = "$experiment/v2-bundle"
+    Invoke-Cli 'Approved-Refit' (Get-T10RefitArgs $ExperimentConfig "$out/features" "$experiment/comparison" `
+        "$experiment/final" $approval $pin $bundle 'engineering')
+    $version = (Read-Artifact "$($run.Logs)/Approved-Refit.log").model_version
+    Invoke-T10Vectors $bundle "$experiment/v2-vectors.json" $version
+    Invoke-ApprovedVerification 'Verify-Approved-Inference'
+    if ($SkipReproducibility) {
+        $run.Stages['Repeat-Approved-Vectors'] = 'SKIPPED (selected by user)'
+        $run.Stages['Verify-Repeat-Approved-Vectors'] = 'SKIPPED (selected by user)'
+    } else {
+        $repeat = "$experiment/v2-vectors-repeat.json"
+        Invoke-T10Vectors $bundle $repeat $version 'Repeat-Approved-Vectors'
+        Invoke-Step 'Verify-Repeat-Approved-Vectors' {
+            if ((Get-FileHash -LiteralPath "$experiment/v2-vectors.json").Hash -ne (Get-FileHash -LiteralPath $repeat).Hash) {
+                throw 'Approved v2 inference vectors changed on replay.'
+            }
         }
     }
 }
@@ -283,7 +369,7 @@ $retention = @{
         }
         $inventory | Set-Content -LiteralPath "$root/evidence/provenance.txt" -Encoding UTF8
         $verification = [IO.Directory]::CreateDirectory("$root/evidence/verification").FullName
-        $checks = foreach ($stage in @('Verify-Data') + $modelStages + $bundleStages + $inferenceStages + $protectionStages + $repeatStages) {
+        $checks = foreach ($stage in @('Verify-Data') + $modelStages + $bundleStages + $inferenceStages + $protectionStages + $repeatStages + $experimentStages + $approvalStages) {
             if ($run.Stages[$stage]) { "$stage $($run.Stages[$stage])" }
         }
         $checks | Set-Content -LiteralPath "$verification/checks.txt" -Encoding UTF8
@@ -318,7 +404,7 @@ if ($ReuseBundleRun) {
 
 exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvariant()) $OutputDir (@(
     'Inputs', 'Environment', 'Dependencies', 'Generate', 'Ingest', 'Validate', 'Features', 'Split', 'Verify-Data'
-) + $modelStages + $bundleStages + $inferenceStages + $protectionStages + $repeatStages + @('Git-Checks') + $retainedStages) {
+) + $modelStages + $bundleStages + $inferenceStages + $protectionStages + $repeatStages + $experimentStages + $approvalStages + @('Git-Checks') + $retainedStages) {
     if ($SkipProtection) {
         foreach ($stage in $protectionStages) { $run.Stages[$stage] = 'SKIPPED (selected by user)' }
     }
@@ -331,6 +417,13 @@ exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvar
     $requiredProfiles = if ($SkipProtection) { $profiles } else { @('full') + $profiles | Select-Object -Unique }
     Confirm-PipelineFiles $requiredProfiles -Verify
     Confirm-Environment
+    if ($ExperimentConfig) {
+        $receipt = Read-T10Config $ExperimentConfig
+        $experimentBudget = $receipt.resolved_config.baseline.training.budget
+        if ($experimentBudget -notin $profiles -or $receipt.resolved_config.tuning.split.outer_folds -ne 5) {
+            throw 'Synthetic T10 requires five outer folds and a Baseline budget selected by -Budget.'
+        }
+    }
     $out = $run.Directory
     Invoke-SyntheticData $out $Children $Seed
     $null = Read-Validation
@@ -342,6 +435,7 @@ exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvar
     foreach ($profile in $profiles) { Invoke-ModelEvaluation $profile -Verify }
     foreach ($profile in $profiles) { Invoke-BundleAcceptance $profile }
     foreach ($profile in $profiles) { Invoke-InferenceAcceptance $profile }
+    if ($ExperimentConfig) { Invoke-SyntheticExperiment $experimentBudget }
     $primary = $profiles[0]
     if (!$SkipProtection) {
         Invoke-ProtectionChecks $primary
@@ -379,4 +473,4 @@ exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvar
             if (Test-Path -LiteralPath $mergePath) { throw 'An unfinished merge is present.' }
         }
     }
-} 'synthetic' "-$($Budget.ToLowerInvariant())-n$Children-seed$Seed" $retention)
+} 'synthetic' "-$($Budget.ToLowerInvariant())-n$Children-seed$Seed" $retention @($ExperimentConfig))

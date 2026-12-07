@@ -6,7 +6,7 @@
 
 ## 架構與相依
 
-T2 generate 或本機 JSON → T1 ingest → T3 validate → T4 features → T5 split → T6 train → T7 evaluate → T8 匯出機制 → 團隊選模 → 正式凍結 → T9 inference → T10 experiment interface。JSONL + JSON 為已實作的離線契約；舊 CSV 提案只供歷史參考。操作以 ML README 與 CLI help 為準。
+T2 generate 或本機 JSON → T1 ingest → T3 validate → T4 features → T5 split → T6/T10 固定 Baseline 與 Nested CV 自動調參 → T7 六模型比較 → 人工選模 → 全資料自動調參 → 人工核准 → T8 Refit & Freeze → T9 inference。JSONL + JSON 為已實作的離線契約。T8/T9 已完成的工程入口可獨立重播。
 
 ## 已完成 T1–T6（查契約，不重讀歷史）
 
@@ -27,7 +27,7 @@ M3.1 已完成；現行 v0.5.0/v5，歷史 v0.4.2/v4 隔離。不得用 outer te
 
 Model Evaluation Report, Figures & Data。每次實驗依實際模型集合自動交付 HTML、CSV、SVG 及統計分析。
 
-T7 為 In Progress。Checkpoint A–D 共用 `run_evaluation(features_dir, folds_dir, training_dir, config, out)` 或 `adaptive-ml evaluate`。D 實作 Deliverable 3，完整驗收與正式研究仍待確認。 [Development Progress](DEVELOPMENT_PROGRESS.md)
+T7 A–D 已完成固定 Baseline 的工程驗收。Checkpoint A–D 共用 `run_evaluation(features_dir, folds_dir, training_dir, config, out)` 或 `adaptive-ml evaluate`。Tuned 比較由 T10 C 整合。 [Development Progress](DEVELOPMENT_PROGRESS.md)
 
 日常工程操作與驗收請見 [ML README](../../ml/README.md#3-usage--acceptance) 及 [Development Progress](DEVELOPMENT_PROGRESS.md)。
 
@@ -64,22 +64,16 @@ Inference Module & Integration Guide。提供 Python 參考實作、輸入輸出
 
 ## Milestone 5 · Pipeline Integration
 
-### T10　CLI、重現性及測試
+### T10　自動調參與實驗介面
 
-Experiment Guide & Interface。透過 Config、CLI 與既有 scripts 免改原始碼執行及比較實驗。P0 為固定 baseline 比較、調參與模型子集比較，P1 為特徵消融與 seed 敏感度，P2 的學習曲線與合成資料擴增待核准。
+保留 T6 的 Full／Smoke 固定 Baseline、Golden Fingerprints、T1–T5 資料隔離、Research Gate 與 677 項回歸基準。工程設定先行，正式研究政策待團隊核准。P2 學習曲線與合成資料擴增維持待決。
 
-依賴 T1–T9。`cli.py` 僅編排相同模組，`ml/README.md` 記錄安裝、來源宣告、CLI、輸出、錯誤處理、選模交付與重跑範例。提案指令以下由 repo root 執行，套件已依 ml/pyproject.toml 安裝；路徑為後續實作的介面約定。
-
-```sh
-adaptive-ml run fixture --input data/synthetic/round1_test_session.json
-adaptive-ml run smoke --children 30 --seed 42 --config ml/configs/smoke.json
-adaptive-ml run formal --input data/raw/round1.json --format root --config ml/configs/formal.json
-adaptive-ml export --run data/processed/real/r1 --selection data/raw/approved-model.json
-```
-
-fixture 執行 T1/T3/T4；smoke 先生成 JSON，再用共同 stages 執行六模型 OOF、報告、測試重訓／匯出及推論；formal 僅對本機授權 real export 執行至比較報告。final export 讀 selection 的模型、配置、研究版號與 run hash。可指定 run_id（例 r1）；已有完成的 run 不覆寫。各階段亦可用 `generate / ingest / validate / features / split / train / evaluate / export / predict` 子命令，首階段讀明確輸入，其餘讀前段 run manifest。metadata 保存 resolved config，出錯回非零碼及具體 reason，重跑須驗證上游 hash。
-
-**測試／驗收**：各 T 自帶 unit/regression tests；integration 測四種來源／envelope 經相同清理及 synthetic→OOF→reload；端到端執行四種 CLI 模式（正式路徑以暫存的 RTDB 結構測例驗 orchestrator 與 release guard，實收驗收另列 UNVERIFIED）。相同 seed/config/input 重跑比對 folds、特徵、預測容差與報告計數，將 run ID／執行時間等非決定性 metadata 排除。測單階段重跑、缺套件、錯 bank、舊 manifest、寫入失敗與來源混用。通過 pytest 與 Python/TS parity 才記實作完成。
+| Checkpoint | 交付與驗收 |
+|---|---|
+| A · Experiment Config、Feature Set、Search Space、Tuning Policy | 以 `t10-experiment-v1` 組合既有 T6/T7 設定，驗證有序特徵投影、搜尋值、預算、seed、指標及同分政策。驗證版本指紋、非法設定與既有 Baseline 契約。 [資料契約](DATA_SCHEMA.md#t10-checkpoint-a-實驗設定契約) |
+| B · Nested Group CV、Automated Tuning、Outer Refit & OOF | `run_nested_training` 重用且核對 T5 共同 outer assignments。各 outer train 建立共用的 child-grouped inner folds，由 inner validation 合併逐題分數決定欄位與超參數。以勝出組合從頭 refit 完整 outer train，outer test 用於 OOF 及重載驗證。輸出版本化搜尋、外折模型、OOF 及執行診斷，通過共同覆蓋與預測重載後原子發布。 [資料契約](DATA_SCHEMA.md#t10-checkpoint-b-tuned-產物) |
+| C · T7、Baseline vs. Tuned、Final Tuning、Manual Approval、T8 Handoff | `run_comparison` 以共用評估鍵交付六模型 T7 評估、配對差值與幼兒 bootstrap CI。`run_final_tuning` 僅搜尋人工指定模型，分數限供調參。`approval_request` 提供明示核准綁定，由 `refit_approved_models` 驗證後串接 T8 v2 工程 Bundle 和 T9 有序特徵推論／向量。正式 Research Refit 仍受現行資料資格與政策限制。 [交接契約](DATA_SCHEMA.md#t10-checkpoint-c-比較核准與交接) |
+| D · Experiment Guide、CLI、Unified Acceptance | CLI 串接 A–C。既有 Automatic 提供 T10 targeted scope，Synthetic 提供明示工程核准測例與 v2 清理後重播，Real 提供可重用產物的分階段操作。實作完成且小型驗證已執行。完整 Regression、140 人 Full Nested Search、Unified Acceptance 與正式實收驗收待依實際結果記錄。 [操作與驗收](EXPERIMENT_GUIDE.md) |
 
 ## 實作次序與 milestone 驗收門檻
 

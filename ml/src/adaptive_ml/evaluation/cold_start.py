@@ -50,23 +50,24 @@ def _frozen_inputs(records, k, include_irt):
     return targets, features, irt_inputs
 
 
-def _predict_fold(inputs, training_dir, fold_id):
+def _predict_fold(inputs, training_dir, fold_id, load_model=None):
     partition = inputs.split.get_fold(fold_id)
     manifest = inputs.manifest
     models = {
-        model_id: load_fold_model(training_dir, model_id, fold_id,
+        model_id: load_model(model_id, fold_id) if load_model is not None else (
+            load_fold_model(training_dir, model_id, fold_id,
                                   expected_dataset=manifest["feature_dataset_fingerprint"],
-                                  expected_split=manifest["split_fingerprint"])
+                                  expected_split=manifest["split_fingerprint"]), REGISTRY[model_id])
         for model_id in inputs.models
     }
     for k in COLD_START_K:
         targets, features, irt_inputs = _frozen_inputs(partition.test_records, k, IRT_MODEL_ID in models)
-        for model_id, model in models.items():
+        for model_id, (model, spec) in models.items():
             if model_id == IRT_MODEL_ID:
                 values, diagnostics = zip(*(model.predict(candidate, history)
                                             for candidate, history in irt_inputs), strict=True)
             else:
-                values = model.predict(project_model_inputs(REGISTRY[model_id], features))
+                values = model.predict(project_model_inputs(spec, features))
                 diagnostics = ({"theta_before": None, "se_before": None},) * len(targets)
             for row, value, ability in zip(targets, probabilities(values, len(targets)), diagnostics, strict=True):
                 yield {
@@ -108,10 +109,11 @@ def _validate_predictions(rows, responses, models):
             for k in COLD_START_K}
 
 
-def cold_start_tables(inputs, training_dir):
+def cold_start_tables(inputs, training_dir, *, load_model=None):
     fold_count = inputs.training_report["run"]["actual_fold_count"]
     responses = tuple(row for row in inputs.responses if row.seq_num in COLD_START_SEQUENCES)
-    predictions = [row for fold_id in range(fold_count) for row in _predict_fold(inputs, training_dir, fold_id)]
+    predictions = [row for fold_id in range(fold_count)
+                   for row in _predict_fold(inputs, training_dir, fold_id, load_model)]
     aligned = _validate_predictions(predictions, responses, inputs.models)
     metrics = []
     for k, by_model in aligned.items():

@@ -287,7 +287,21 @@ Round 1 離線特徵契約 `m2-v1` 固定為 10 個靜態欄及 5 個同場答�
 
 Round 1 的分關平均只使用難度。Logistic Regression 與 Random Forest 均使用全部 15 個答前特徵，逐折以訓練資料估計中位數，Logistic Regression 再逐折標準化。固定設定及例外處理見 [ML Research Decisions](docs/ml/RESEARCH_DECISIONS.md)。
 
-Static XGBoost 使用 10 個靜態欄位，Optimized XGBoost 使用全部 15 個答前欄位，由 XGBoost 原生處理缺值。兩者在每個外折的訓練集合內共用按幼兒分組的 80／20 驗證切分，各自依驗證 log loss 選擇輪數，再用完整外折訓練集合從頭重訓。外折測試資料僅供最終預測與 OOF 對照。內切資料不足時採預定固定輪數，外折訓練標籤只有一類時停止訓練。
+T6 固定 Baseline 的 Static XGBoost 使用 10 個靜態欄位，Optimized XGBoost 使用全部 15 個答前欄位，由 XGBoost 原生處理缺值。兩者在每個外折的訓練集合內共用按幼兒分組的 80／20 驗證切分，各自依驗證 log loss 選擇輪數，再用完整外折訓練集合從頭重訓。外折測試資料僅供最終預測與 OOF 對照。內切資料不足時採預定固定輪數，外折訓練標籤只有一類時停止訓練。
+
+### T10 自動調參實驗
+
+目標流程為 T1–T5 資料準備 → T6/T10 Baseline 與 Nested CV 自動調參 → T7 六模型比較報告 → 人工選模 → 全資料自動調參 → 人工核准 → T8 Refit & Freeze → T9 Inference。
+
+Checkpoint A 新增工程用 Experiment Config，引用固定 T6/T7 profiles 並保留 Baseline 身分與既有產物。T4 繼續產出完整 15 欄。Static、Optimized、自訂子集及消融作為版本化的模型欄位投影。Mean 與 IRT 沿用固定設定。兩版 XGBoost 共用搜尋空間、方法和預算。預設為 Outer 5-fold、Inner 4-fold，均以 `child_id` 分組；調參、欄位搜尋與所有需擬合的前處理限於 inner 流程。每折只以該折 inner 結果決定設定，再從頭擬合完整 outer train 並產生 held-out OOF。預設以 pooled inner Sequential Brier 最小化；搜尋與同分政策見 [資料契約](docs/ml/DATA_SCHEMA.md#t10-checkpoint-a-實驗設定契約)。
+
+Checkpoint B 使用獨立的工程 Tuned 產物版本。完整結果包含六模型的外折模型、候選評分、OOF、模型重載核對及資料、切分和配置指紋，驗證後才原子發布。Mean／IRT 使用既有固定配置及 Baseline fold seed；Tuned XGBoost 各候選使用明示的固定輪數。執行成本、進度與失敗診斷獨立記錄。
+
+後續 T7 以相同外折與評估鍵呈現六個模型的 Baseline／Tuned 比較。團隊選定模型後，於合格的完整 Round 1 訓練資料上以分組 CV 決定最終設定。核准證據須綁定資料、比較報告及全資料搜尋結果，T8 才能依核准設定全量重訓與凍結。T9 依版本化 Bundle 的有序欄位及已擬合前處理推論。正式研究指標、搜尋範圍、選模及凍結仍須團隊核准 **[TBD]**。
+
+Checkpoint C 交付工程比較、人工指定模型的全資料分組搜尋及明示核准契約。全資料 CV 分數只作調參。使用工程來源驗證核准交接與 v2 Bundle 的自訂欄序、固定 boosting rounds、重載及推論。正式研究 Refit 仍受既有研究資格及政策核准限制。
+
+Checkpoint D 將上述階段接入現有 CLI 與驗收腳本。Synthetic 以明示啟用的工程核准測例演練完整交接。Real 將實驗、人工選模後的最終搜尋與人工核准後的 Delivery 分開執行，重用已綁定產物。核准測例僅適用 synthetic。完整回歸、140 人 Full Nested Search、Unified Acceptance 及實收研究資格各自記錄結果。
 
 ### 任務 B：能力估計（IRT，固定猜測參數）
 
@@ -305,7 +319,7 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 
 ### T8 指定模型全量重訓
 
-工程重訓使用已驗證的 Synthetic／Fixture Round 1 特徵，依明示的模型及版本化設定，重新擬合完整資料的前處理與模型。兩版 XGBoost 各需明示工程 boosting rounds，最終 fit 使用固定輪數。折模型及 held-out OOF 留在比較流程。正式選模與 Research Bundle 待完整合格的當前真實資料、團隊核准配置及正式 XGBoost 輪數政策 **[TBD]**。
+現行工程重訓使用已驗證的 Synthetic／Fixture Round 1 特徵，依明示的模型及版本化設定，重新擬合完整資料的前處理與模型。兩版 XGBoost 各需明示工程 boosting rounds，最終 fit 使用固定輪數。折模型及 held-out OOF 留在比較流程。正式重訓依 T10 核准流程交接，Research Bundle 待完整合格的當前真實資料、團隊核准配置及正式 XGBoost 輪數政策 **[TBD]**。
 
 Engineering Bundle 以新目錄原子發布，記錄模型版本、來源與訓練身分、特徵契約、fitted model 與前處理、合計訓練摘要及逐檔 SHA-256。推論範例由綁定題庫及虛構場次建立。匯出格式供本機 Python 使用，正式部署格式 **[TBD]**。
 

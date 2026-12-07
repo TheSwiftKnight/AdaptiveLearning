@@ -91,7 +91,7 @@ def _cold_start_summary(tables, models):
     }
 
 
-def write_evaluation(stage, inputs, config, tables, unrequested, xgboost):
+def write_evaluation(stage, inputs, config, tables, unrequested, xgboost, *, training_details=None):
     table_metadata = _write_tables(stage, tables)
     provenance = dict(inputs.split.report["input_provenance"])
     provenance.pop("input_artifact_sha256")
@@ -125,12 +125,16 @@ def write_evaluation(stage, inputs, config, tables, unrequested, xgboost):
         summary["cold_start"] = _cold_start_summary(tables, inputs.models)
     metrics = tables.get("sequential_metrics.jsonl", []) + tables.get("cold_start_metrics.jsonl", [])
     undefined = Counter(row["reason"] for row in metrics if row["reason"] is not None)
+    if training_details is None:
+        training_details = {
+            "training_settings": {model: inputs.training_config.document()["model_settings"][model]
+                                  for model in inputs.models},
+            "training_seed": inputs.training_config.document()["master_seed"],
+            "training_config_version": inputs.training_config.document()["schema_version"],
+        }
     write_json(stage / "evaluation_config.json", config.document())
     write_json(stage / "evaluation_report.json", {
-        **summary, "training_settings": {model: inputs.training_config.document()["model_settings"][model]
-                                         for model in inputs.models},
-        "training_seed": inputs.training_config.document()["master_seed"],
-        "training_config_version": inputs.training_config.document()["schema_version"],
+        **summary, **training_details,
         "metric_definitions": {key: {"direction": direction, "ideal_value": ideal}
                                           for key, (direction, ideal) in METRIC_DIRECTIONS.items()},
         "unrequested_comparisons": unrequested, "undefined_metric_counts": dict(undefined),

@@ -222,6 +222,124 @@ def _predict(args):
     return asdict(predictor.predict(request))
 
 
+def _experiment_progress(args, operation, *operation_args, **kwargs):
+    if args.progress_file is None:
+        return operation(*operation_args, **kwargs)
+    destination = args.progress_file.resolve()
+    sources = (args.input, args.out, getattr(args, "folds", None), getattr(args, "comparison", None))
+    if any(destination.is_relative_to(source.resolve()) for source in sources if source is not None):
+        raise ValueError("Progress file must be outside the evidence inputs and output directory")
+    with destination.open("x", encoding="ascii", newline="\n") as stream:
+        def progress(event):
+            stream.write(f"fits {event['completed_fits']} {event['planned_fits']}\n")
+            stream.flush()
+
+        return operation(*operation_args, progress=progress, **kwargs)
+
+
+def _experiment(args):
+    from .experiments.config import TABULAR_MODELS, load_experiment_config
+
+    config = load_experiment_config(args.config)
+    if args.command == "validate-experiment-config":
+        from .experiments.search import parameter_candidates
+
+        counts = {model: len(config.feature_sets[model]) * len(parameter_candidates(config.tuning, family))
+                  for model, family in TABULAR_MODELS.items()}
+        return {"status": "passed", "configuration_fingerprint": config.fingerprint,
+                "baseline_training_fingerprint": config.training.fingerprint,
+                "resolved_config": config.document(), "candidates_per_outer_fold": counts,
+                "planned_nested_fits": config.tuning.outer_folds * (
+                    config.tuning.inner_folds * sum(counts.values()) + len(config.training.models))}
+    if args.command == "train-nested":
+        from .experiments.nested import run_nested_training
+
+        return _experiment_progress(args, run_nested_training, args.input, args.folds, config, args.out)
+    if args.command == "compare-experiment":
+        from .experiments.evaluation import run_comparison
+
+        return run_comparison(args.input, args.folds, args.baseline, args.tuned, config, args.out,
+                              expected_tuned_fingerprint=args.expected_tuned_fingerprint,
+                              mode=args.mode, trusted_local=args.trusted_local)
+    if args.command == "tune-final":
+        from .experiments.approval import run_final_tuning
+
+        return _experiment_progress(args, run_final_tuning, args.input, args.comparison, config, args.out,
+                                    model_ids=args.models, expected_comparison_fingerprint=args.expected_comparison_fingerprint)
+    from .delivery.bundle import check_bundle_destination, export_model_bundle
+    from .delivery.refit import refit_approved_models
+    from .models.config import _unique_object
+
+    out = check_bundle_destination(args.out, args.input)
+    if any(out.is_relative_to(path.resolve()) for path in (args.comparison, args.final)):
+        raise ValueError("Bundle output must be outside comparison and final tuning evidence")
+    approval = json.loads(args.approval.read_bytes(), object_pairs_hook=_unique_object)
+    bank = _bundle_bank(args.bank)
+    result = refit_approved_models(args.input, config, args.comparison, args.final, approval=approval,
+                                   expected_approval_fingerprint=args.expected_approval_fingerprint,
+                                   purpose=args.purpose)
+    manifest = export_model_bundle(result, out, bank=bank)
+    return {"schema_version": manifest["schema_version"], "model_version": manifest["model_version"],
+            "models": sorted(manifest["models"]), "purpose": manifest["purpose"],
+            "formal_research_eligible": manifest["formal_research_eligible"], "prediction_parity": "passed"}
+
+
+def _request_approval(args):
+    from .data.ingest import canonical
+    from .experiments.approval import approval_request
+
+    request = approval_request(args.final, expected_final_fingerprint=args.expected_final_fingerprint)
+    out = args.out.resolve()
+    if out.is_relative_to(args.final.resolve()):
+        raise ValueError("Approval request output must be outside final tuning evidence")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("xb") as stream:
+        stream.write(canonical(request) + b"\n")
+    return request
+
+
+def _register_experiment_commands(commands, modes):
+    validate = commands.add_parser("validate-experiment-config", help="Resolve a T10 engineering experiment")
+    validate.add_argument("--config", type=Path, required=True)
+    validate.set_defaults(run=_experiment)
+    for name, help_text in (
+        ("train-nested", "Run Nested Group CV on existing T4/T5 artifacts"),
+        ("compare-experiment", "Compare Baseline and Tuned predictions on shared evaluation keys"),
+        ("tune-final", "Tune manually selected models over the complete dataset"),
+        ("refit-approved", "Verify explicit approval and export an eligible Bundle"),
+    ):
+        command = commands.add_parser(name, help=help_text)
+        command.set_defaults(run=_experiment)
+        for argument in ("input", "config", "out"):
+            command.add_argument(f"--{argument}", type=Path, required=True)
+        if name in ("train-nested", "compare-experiment"):
+            command.add_argument("--folds", type=Path, required=True)
+        if name in ("train-nested", "tune-final"):
+            command.add_argument("--progress-file", type=Path, help="New fit-count sidecar outside inputs and output")
+        if name == "compare-experiment":
+            command.add_argument("--baseline", type=Path, required=True)
+            command.add_argument("--tuned", type=Path, required=True)
+            command.add_argument("--expected-tuned-fingerprint", required=True)
+            command.add_argument("--trusted-local", action="store_true")
+            command.add_argument("--mode", choices=modes, default="both")
+        if name in ("tune-final", "refit-approved"):
+            command.add_argument("--comparison", type=Path, required=True)
+        if name == "tune-final":
+            command.add_argument("--expected-comparison-fingerprint", required=True)
+            command.add_argument("--models", nargs="+", required=True, metavar="MODEL_ID")
+        if name == "refit-approved":
+            command.add_argument("--final", type=Path, required=True)
+            command.add_argument("--approval", type=Path, required=True)
+            command.add_argument("--expected-approval-fingerprint", required=True)
+            command.add_argument("--purpose", choices=("engineering", "research"), required=True)
+            command.add_argument("--bank", type=Path)
+    request = commands.add_parser("request-approval", help="Write an unsigned, undecided approval request")
+    request.set_defaults(run=_request_approval)
+    request.add_argument("--final", type=Path, required=True)
+    request.add_argument("--expected-final-fingerprint", required=True)
+    request.add_argument("--out", type=Path, required=True, help="New JSON file outside final tuning evidence")
+
+
 def main(argv=None, *, _test_registry=None):
     parser = argparse.ArgumentParser(prog="adaptive-ml")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -273,6 +391,8 @@ def main(argv=None, *, _test_registry=None):
     train.add_argument("--models", nargs="+", metavar="MODEL_ID")
 
     from .evaluation.config import EVALUATION_MODES
+
+    _register_experiment_commands(commands, EVALUATION_MODES)
 
     evaluate = commands.add_parser("evaluate", help="Evaluate held-out responses and generate an offline report")
     evaluate.add_argument("--input", type=Path, required=True, help="Output directory from features")

@@ -33,7 +33,7 @@ def _interval(samples, replicates):
     }
 
 
-def _estimate_rows(tables, scenarios):
+def _estimate_rows(tables, scenarios, model_pairs):
     points = {(row["k"], row["model_id"], row["metric"]): row
               for name in ("sequential_metrics.jsonl", "cold_start_metrics.jsonl")
               for row in tables.get(name, ()) if row["scope"] == "pooled"}
@@ -44,7 +44,7 @@ def _estimate_rows(tables, scenarios):
     for left, point in points.items():
         k, model, metric = left
         comparisons = [("model_metric", None)]
-        comparisons.extend(("model_pair", (k, other, metric)) for candidate, other in PAIRS
+        comparisons.extend(("model_pair", (k, other, metric)) for candidate, other in model_pairs
                            if candidate == model and (k, other, metric) in points)
         comparisons.extend(("prefix_pair", (shorter, model, metric))
                            for shorter, longer in prefix_pairs
@@ -96,7 +96,7 @@ def _calibration_intervals(scenario, bins, ordered, draws):
     return intervals
 
 
-def bootstrap_tables(scenarios, tables, profile):
+def bootstrap_tables(scenarios, tables, profile, *, model_pairs=PAIRS):
     """Use the same child multiplicities for all prediction sets and comparisons."""
     population = (row.child_id for responses, _ in scenarios.values() for row in responses)
     ordered, draws = child_draws(population, BOOTSTRAP_REPLICATES[profile])
@@ -105,7 +105,7 @@ def bootstrap_tables(scenarios, tables, profile):
         children = np.asarray([ordered[row.child_id] for row in responses], dtype=int)
         labels = np.asarray([row.label for row in responses], dtype=int)
         prepared[k] = (children, labels, {model: np.asarray(p) for model, p in by_model.items()})
-    estimates = [(left, right, row, []) for left, right, row in _estimate_rows(tables, scenarios)]
+    estimates = [(left, right, row, []) for left, right, row in _estimate_rows(tables, scenarios, model_pairs)]
     for draw in draws:
         scores = {}
         for k, (children, labels, by_model) in prepared.items():

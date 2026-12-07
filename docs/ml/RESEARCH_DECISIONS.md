@@ -103,7 +103,15 @@ ROC-AUC、Brier、Accuracy 與 ECE 使用原始 p，Accuracy 對 `p >= 0.5` 判�
 
 Checkpoint D 的工程區間在完整 held-out 幼兒母集合上以 PCG64 seed 42 有放回抽樣。每次抽回與原樣本相同數量的幼兒，保留所有評估作答與重數。Full 1,000 次，Smoke 50 次。Pooled ECE 在每次抽樣重建等頻箱，Reliability 圖則用原箱邊界重算觀察答對率。配對區間只納入兩側同次皆有定義的差值。各區間用有效值的第 2.5 及 97.5 百分位（線性插值），只剩一個有效值時兩端相同。區間條件於固定 held-out 預測，未含重訓、選模、多重比較修正或因果識別。正式研究協定、主要指標與模型選擇留待團隊核准。
 
-T7–T10 依序交付實驗報表、凍結模型、Python 推論指南及 Config／CLI／Scripts 實驗介面。先建置重訓與匯出機制，團隊實驗選模後以選定配置及完整合格資料重訓，凍結前處理、特徵契約、適用的 IRT 參數與版本資訊。提供 Python 參考實作、輸入輸出契約、操作手冊與跨語言 test vectors。其他組員負責 TypeScript、適性選題及遊戲整合。透過 Config、CLI 與既有 scripts 免改原始碼執行及比較實驗。P0 為固定 baseline 比較、調參與模型子集比較，P1 為特徵消融與 seed 敏感度，P2 的學習曲線與合成資料擴增待核准。 各實驗沿用幼兒分組、折內 fit 與正式研究資格限制。
+## T10 工程搜尋政策
+
+T10 A 以既有 T6/T7 Baseline 為對照，新增工程用搜尋設定。Mean 與 IRT 維持既定政策。預設保留 Static XGBoost 的 10 欄、Optimized XGBoost／LR／RF 的 15 欄，並允許在明示的工程實驗中使用合法子集或消融。Static XGBoost 的候選僅取靜態欄；Optimized 分支在自訂實驗中可移除部分或全部歷史欄，報告應顯示實際投影。兩版 XGBoost 共用超參數候選清單、搜尋方法及每投影預算；欄位差異與各自 inner 選出的超參數須在結果中記錄。
+
+工程預設為 5 outer／4 inner `GroupKFold`，以 `child_id` 分組，Sequential Brier 為主要搜尋指標。以合併的 inner validation 列計算候選分數，單類驗證折仍可評分。所有需 fit 的量均在該 inner train 擬合，Tuned XGBoost 將固定 boosting rounds 視為搜尋維度。既有 Baseline 的 grouped early stopping 政策繼續適用於 Baseline。B 以同一批候選重用各 outer folds 的搜尋預算，Mean／IRT 沿用 Baseline 的 fold seed。Grid、Random、合法範圍、seed、同分與失敗政策見 [資料契約](DATA_SCHEMA.md#t10-checkpoint-a-實驗設定契約)。
+
+T7 呈現六模型與 Baseline／Tuned 對照，由團隊選定模型。全資料分組搜尋僅使用合格 Round 1 資料，結果與選模證據須人工核准，再交給 T8 全量 refit 及 freeze。T9 使用核准且凍結的版本及實際欄序。正式研究的搜尋空間、主要指標、選模與核准規則均為 Pending，既有資料資格及 Research Gate 繼續適用。
+
+Checkpoint C 的配對區間共用同一組幼兒重抽樣，條件於兩組已生成的 held-out 預測。全資料 Group CV 的分數只用於所選模型的最終調參。人工核准契約已可用 Synthetic／Fixture 驗證全量重訓與交接。研究者核准紀錄綁定精確證據，正式研究政策與 Research Bundle 仍待團隊核准。
 
 ## 待團隊確認
 
