@@ -133,3 +133,7 @@ eligible_formal_round1 = eligible_round1 and source_kind == "real"
 | Real R1 副本 | deduplicated | false | false |
 
 每個 session 與其 rows 共用上述旗標，quality report 對 session 旗標加總。命令成功而所有場次被隔離時，cleaned 可為空。輸入解析失敗可發布診斷並回傳 1；設定或檔案例外通常回傳 2，正式結果目錄不發布。
+
+## 正式實驗交接
+
+本政策的 valid／eligible 標記僅說明已納入場次，不能證明完整收案。Research Config 仍須由實際 T4/T5 資格與正式切分通過後方可進行研究比較。保留原始授權匯出、清理摘要及完整正式 run 於受控位置；不得提交真實資料、逐筆作答或可連結幼兒的識別資訊至 Git。研究報告優先使用彙總數據。

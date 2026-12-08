@@ -24,26 +24,28 @@
 | T10 A / M5 | Completed | 工程 Experiment Config、特徵子集與消融、搜尋空間及調參政策 |
 | T10 B / M5 | Completed | 共用 Nested Group CV、六模型外折重訓與 OOF、搜尋與重載驗證產物 |
 | T10 C / M5 | Completed | 六模型 T7 配對比較、人工選模後的全資料搜尋、核准契約與 v2 工程 Bundle 交接 |
-| T10 D / M5 | Completed | CLI、三支既有驗收腳本、指南與 v2 工程交接。完整驗收待執行。 |
+| T10 D / M5 | Completed | CLI、三支既有驗收腳本、指南與 v2 工程交接，完整工程驗收通過。 |
 
 T7、T8 A–D Engineering 與 T9 A–D 已完成。Real Data Acceptance 待取得合格真實資料。
 
 ## 最新工程與本機驗收
 
-- T10 D 實作完成。Automatic `-Scope Experiment` 為 **48 passed，0 failed/errors/skipped**，Cleanup 通過。15 人 Synthetic Smoke 完成 90 次 Nested fit、168 筆配對 CI、6 次 Final fit、v1／v2 推論重播、輸出防護及 Cleanup 後重播。Real 腳本以明示 Fixture 驗證 Experiment 重用 T4/T5/T6、FinalTuning 與工程 Delivery。完整 Regression 收集 **725 項**，尚未執行。140 人 Full Nested Search 與完整 Unified Acceptance 亦待執行。
+- Research Gate 簡化：222 項 targeted tests 通過。隔離的 15 位模擬幼兒匯出僅用於測試 Real 程式分支，三次 `run-real.ps1` 通過；正式五折、六模型、70/70 次 Nested fit、168 筆配對區間，指定單一 XGBoost 完成 2/2 次 Final fit。Delivery 從預設 `approval.json` 交付 v2 並通過三種 CLI 向量重播。此為本機工程驗證，實收驗收仍待執行。
+
+- Research Gate 簡化後完整 Automatic Regression：**728 collected / 728 passed / 0 failed / 0 errors / 0 skipped**，總耗時 595.28 s，Cleanup PASS；`data/report/automatic/20261207-213837/report.txt`。
+- Research Gate 簡化後完整 Synthetic Unified Acceptance：**PASS**，140 人、1,400 筆，Full/Smoke Golden Fingerprints 相符，1,630/1,630 Nested fits、168 paired CI、v1/v2 replay、Research rejection、重現性及 Cleanup 通過；總耗時 2,942.79 s。`data/report/synthetic/20261207-222109-both-n140-seed42/report.txt`。以上本機報告可另存證據，不要求組員取得全部歷史輸出。
+- T10 D 實作完成。Automatic `-Scope Experiment` 為 **48 passed，0 failed/errors/skipped**，Cleanup 通過。15 人 Synthetic Smoke 完成 90 次 Nested fit、168 筆配對 CI、6 次 Final fit、v1／v2 推論重播、輸出防護及 Cleanup 後重播。Real 腳本以明示 Fixture 驗證 Experiment 重用 T4/T5/T6、FinalTuning 與工程 Delivery。團隊確認 T10 基準：完整 Regression **725/725**、140 人 Full Nested **1,630/1,630 fits**、完整 Synthetic Unified Acceptance 通過。
 - T10 C targeted tests **20 passed**，涵蓋六模型共用評估鍵、配對 bootstrap、Final Tuning 重現性、核准與證據變異拒絕、v2 自訂特徵重訓／重載／推論及 v1 相容性。工程交接使用 15 位 synthetic 幼兒與 2／2 折小型搜尋，正式研究仍為 Pending。
-- T10 B targeted tests **52 passed**，涵蓋 A 設定、Nested CV 隔離、Outer Test 變異、搜尋重現與預算、六模型 OOF、重載、自訂欄序、Golden Fingerprints、Research Gate 與 T8/T9 v1 相容性。本次以 15 位 synthetic 幼兒執行 2／2 折小型驗證。Grid 為 48 次 fit（36 inner、12 outer），Random 每次 32 次 fit（20 inner、12 outer）。完整 Nested Search 和 677 項基準回歸排在適用 checkpoint。
+- T10 B targeted tests **52 passed**，涵蓋 A 設定、Nested CV 隔離、Outer Test 變異、搜尋重現與預算、六模型 OOF、重載、自訂欄序、Golden Fingerprints、Research Gate 與 T8/T9 v1 相容性。本次以 15 位 synthetic 幼兒執行 2／2 折小型驗證。Grid 為 48 次 fit（36 inner、12 outer），Random 每次 32 次 fit（20 inner、12 outer）。後續完整驗收見上述 T10 基準。
 - T9 A–D Engineering 最終驗收通過。Automatic Regression Baseline 為 **677 passed，0 failed/errors/skipped**，Cleanup 通過。紀錄位於 `data/report/automatic/20261207-032101/`。
 - Synthetic Full／Smoke（140 人、seed 42）各通過六模型推論、18 筆 CLI 重播、5 項拒絕案例、向量逐位元重現、Cleanup 與清理後獨立 IRT 推論。紀錄位於 `data/report/synthetic/20261207-032933-both-n140-seed42/`。
 
 ## 下一步與可重用輸入
 
-- 使用最終驗收目錄內同一 budget 的 Engineering Bundle、`logs/Refit-<budget>.log` 與 `inference-vectors-<budget>.json`。Guide 範例對應 T9 Full，repo 的 `data/synthetic/t9_inference_vectors.json` 對應 T8 Full。 [推論操作指南](INFERENCE_INTEGRATION_GUIDE.md)
-- 逐一比對 T8 與 T9 的 Full、Smoke，模型檔雜湊及特徵資料指紋均相同。兩次 run 的來源路徑不同，T4 的 `feature_report.json` 記錄了不同的上游檔案雜湊。其原始檔 SHA-256 納入 manifest，因此產生不同的 `model_version`。
-- 依 [Experiment Guide](EXPERIMENT_GUIDE.md#完整驗收) 執行完整 Regression、140 人 Full Nested Search 與 Unified Acceptance。TypeScript 移植為 Pending。
-- 正式選模與 Research Bundle 保留 Pending，待完整合格的當前真實 R1 資料及團隊核准。Real Data Acceptance、正式研究統計政策、選模準則、正式參數範圍、XGBoost 全量輪數政策與部署格式仍待確認。T10 P2 尚待核准。
-- 選用本機完整現行工程 bundle（不保證其他組員持有）：`data/processed/t7 unified synthetic verified`（保留 T4、T5、Full/Smoke T6）；先驗配對與來源，再使用。兩組 manifest 各 68 檔已核對 SHA-256。若不存在，使用新版 Synthetic script 不加 Cleanup 重建（見 ML README），不要求取得本機歷史目錄。
-- 歷史 v0.4.2 的 metadata fixture、`data/processed/synthetic/manual_test_v042_140`、原 M3.1 manual 與 historical model 仍保留；需要歷史相容性才查 archive。歷史 35 場/350 筆退出新版正式研究。
+- 推論端向交付人取得同 run 的 Bundle、匯出 receipt 與配對 vectors；repo 的舊 vectors 僅對應自己的模型版本。 [推論操作指南](INFERENCE_INTEGRATION_GUIDE.md)
+- Research Gate 簡化後的完整回歸與 Synthetic Unified Acceptance 已通過。剩餘：實收 Real Data Acceptance、團隊研究決策與 TypeScript 遊戲整合。正式 run 保留完整資料與證據；跨電腦續跑尚未驗證，見 [Experiment Guide](EXPERIMENT_GUIDE.md)。
+- 既有三階段支援合格 Real R1；實際選模、確認及實收 Bundle 須使用團隊授權的當前資料。Real Data Acceptance、正式研究統計政策、選模準則、正式參數範圍、XGBoost 全量輪數政策與部署格式仍待確認。T10 P2 尚待核准。
+- 歷史 metadata fixture 隨 Git 提供。歷史手動檢查及工作目錄僅供重現當時結果；目前流程使用當次產物。舊版 35 場／350 筆不納入新版研究。
 
 ## 版本與尚待決策
 
@@ -53,7 +55,7 @@ T10 A 的工程設定為 `t10-experiment-v1`，綁定既有 Baseline 設定與 `
 
 T10 B 使用 `t10-tuned-artifacts-v1` 保存通過 OOF 覆蓋與重載驗證的 Nested CV 結果。Full 範本按設定計算為 1,600 次 inner fit 與 30 次 outer refit。 [Tuned 產物契約](DATA_SCHEMA.md#t10-checkpoint-b-tuned-產物)
 
-T10 C 交付 `t10-comparison-v1`、`t10-final-tuning-v1`、`t10-manual-approval-v1` 及 `t8-engineering-bundle-v2`。T9 沿用 v1 請求／回應介面，v2 vectors 另保存各模型有序投影。正式 Research Refit 仍受既有資格及政策限制。 [交接契約](DATA_SCHEMA.md#t10-checkpoint-c-比較核准與交接)
+T10 C 交付 `t10-comparison-v1`、`t10-final-tuning-v1`、`t10-manual-approval-v1` 及 `t8-engineering-bundle-v2`。T9 沿用 v1 請求／回應介面，v2 vectors 另保存各模型有序投影。Research Refit 驗證當前合格 Real R1、六模型比較與人工確認子集。 [交接契約](DATA_SCHEMA.md#t10-checkpoint-c-比較核准與交接)
 
 T8 A 的記憶體 refit 設定為 `t8-refit-v1`，綁定 T4 輸入及 T6 resolved config。XGBoost 工程輪數由呼叫端按模型明示，使用 profile 的輪數上限。
 

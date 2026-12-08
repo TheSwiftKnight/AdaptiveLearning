@@ -155,11 +155,11 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
 
 | 欄位 | 型別 | 說明 |
 |---|---|---|
-| `item_id` | string（唯一） | 題目代號，例如 `color_shape_003` |
+| `item_id` | string（唯一） | 題目代號，例如 `v5_level1_01` |
 | `level` | int | 關卡 0–5 |
 | `question_type` | string | `practice` / `color` / `size` / `shape` / `knowledge` / `logic`（`hybrid` 保留相容歷史紀錄） |
 | `prompt_text` | string | 實際念給孩子聽的指令，例如「請找出紅色的」 |
-| `audio_ref` | string | 音檔路徑，例如 `audio/color_shape_003.mp3` |
+| `audio_ref` | string | 音檔路徑，例如 `audio/red.mp3` |
 | `target_features` | object | 單特徵題的條件；規則題為空物件，不同時使用兩種判斷方式 |
 | `target_rule` | object（選用） | 遞迴條件：`{"all":[規則,…]}` 為 AND、`{"any":[規則,…]}` 為 OR，葉節點 `{"feature":"color","value":"red"}`；可用 color/shape/size/legs/wings |
 | `options` | array | 所有選項。陣列順序就是畫面上的位置（0 起算） |
@@ -215,9 +215,9 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
 | `theta_before`, `se_before`, `p_predicted`, `theta_after`, `se_after` | float | 只有條件 B 才有 |
 
 ### 5.3 分析用格式（一列 = 一次作答）
-- 匯出時把 session 的欄位（`child_id`、`age_month`、`round`、`condition`、`started_at`…）**複製到每一列 response**，變成一張平的表。
+- 離線匯入時把 session 的欄位（`child_id`、`age_month`、`round`、`condition`、`started_at`…）**複製到每一列 response**，變成一張平的表。
 - 每一列的欄位包含：`child_id`、`age_month`、`response_time`、`session_id`、`time_stamp`（= `started_at`）、`question_difficulty`、`is_correct`、`question_type`、`question_id`、`selected_option`、`seq_num`。
-- 匯出腳本：`ml/scripts/export_rtdb.py`。它用 Admin SDK 和 service account 讀取資料，金鑰**不進 git**。也可以從 Firebase Console 手動匯出 JSON。
+- 由授權組員從 Firebase Console 匯出 RTDB JSON 至本機 `data/real/`，再由 `ml/scripts/run-real.ps1` 讀取。
 
 ML pipeline 匯入時保留原始 `bank_version` 與題號，清理時依配對的題庫和出題表驗證。正式特徵只接受符合當前 metadata 指紋且具研究資格的清理資料。特徵、切分與訓練產物以各自的指紋和輸入 SHA-256 綁定，歷史快照可供獨立工程回歸驗收。詳見 [ML Data Schema](docs/ml/DATA_SCHEMA.md)。
 
@@ -250,7 +250,7 @@ ML pipeline 匯入時保留原始 `bank_version` 與題號，清理時依配對�
 }
 ```
 
-- 不允許從前端讀取、覆寫或刪除，資料只能由 Admin SDK 匯出。
+- 不允許從前端讀取、覆寫或刪除，授權組員可從 Firebase Console 匯出資料。
 - 這對 Pilot Study 足夠。如果之後要更安全，可以開 **Anonymous Auth**：孩子和施測者都不會看到登入畫面，但 rules 能限制寫入者，而且同樣免費。
 - 作答資料沿用匿名 `child_id` 作為分組欄位。前端使用隨機產生的 6 碼 A–Z／2–9 匿名識別值，Round 2 兩場共用此欄位。完成 10 題後才建立 `/children` 並上傳 `/sessions`；測試版完全不寫入。
 
@@ -291,6 +291,8 @@ T6 固定 Baseline 的 Static XGBoost 使用 10 個靜態欄位，Optimized XGBo
 
 ### T10 自動調參實驗
 
+Real 三階段共用同一份 Experiment Config 與用途。Research 比較須使用當前合格 R1 全資料、正式五折與 Full 六模型。FinalTuning 只搜尋人工選定的模型；Delivery 從該次 Final 的 approval.json 核對人工確認與實驗證據，內部計算核准指紋，並接受舊呼叫提供的指紋。核准子集沿用 Bundle v2 與 T9 推論契約，從已驗證的來源與用途標記研究資格。Synthetic／Fixture 僅供工程驗證。研究政策由團隊討論並記錄於研究決策文件。
+
 目標流程為 T1–T5 資料準備 → T6/T10 Baseline 與 Nested CV 自動調參 → T7 六模型比較報告 → 人工選模 → 全資料自動調參 → 人工核准 → T8 Refit & Freeze → T9 Inference。
 
 Checkpoint A 新增工程用 Experiment Config，引用固定 T6/T7 profiles 並保留 Baseline 身分與既有產物。T4 繼續產出完整 15 欄。Static、Optimized、自訂子集及消融作為版本化的模型欄位投影。Mean 與 IRT 沿用固定設定。兩版 XGBoost 共用搜尋空間、方法和預算。預設為 Outer 5-fold、Inner 4-fold，均以 `child_id` 分組；調參、欄位搜尋與所有需擬合的前處理限於 inner 流程。每折只以該折 inner 結果決定設定，再從頭擬合完整 outer train 並產生 held-out OOF。預設以 pooled inner Sequential Brier 最小化；搜尋與同分政策見 [資料契約](docs/ml/DATA_SCHEMA.md#t10-checkpoint-a-實驗設定契約)。
@@ -319,7 +321,7 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 
 ### T8 指定模型全量重訓
 
-現行工程重訓使用已驗證的 Synthetic／Fixture Round 1 特徵，依明示的模型及版本化設定，重新擬合完整資料的前處理與模型。兩版 XGBoost 各需明示工程 boosting rounds，最終 fit 使用固定輪數。折模型及 held-out OOF 留在比較流程。正式重訓依 T10 核准流程交接，Research Bundle 待完整合格的當前真實資料、團隊核准配置及正式 XGBoost 輪數政策 **[TBD]**。
+現行工程重訓使用已驗證的 Synthetic／Fixture Round 1 特徵，依明示的模型及版本化設定，重新擬合完整資料的前處理與模型。兩版 XGBoost 各需明示工程 boosting rounds，最終 fit 使用固定輪數。折模型及 held-out OOF 留在比較流程。正式重訓依 T10 核准流程交接，合格當前 Real R1 可依人工確認的選擇與固定輪數產出同格式 v2 Bundle；研究上採用該輪數的規則 **[TBD]**。
 
 Engineering Bundle 以新目錄原子發布，記錄模型版本、來源與訓練身分、特徵契約、fitted model 與前處理、合計訓練摘要及逐檔 SHA-256。推論範例由綁定題庫及虛構場次建立。匯出格式供本機 Python 使用，正式部署格式 **[TBD]**。
 
@@ -351,7 +353,7 @@ Automatic 把本次 pytest 產物隔離在 `pytest-temp/`，成功後可整目�
 
 **T7 工程評估（Checkpoint A–D）**
 
-Sequential 評估使用 T6 保存的 held-out OOF 預測，以 `(session_id, seq_num)` 連結經過驗證的 T4 特徵與 T5 切分。評分前核對整個訓練 run 的身分、檔案 SHA-256、各模型 OOF 語意指紋與覆蓋率。Full 與 Smoke 評估使用同一組計算規則，並獨立記錄 T6 訓練預算。目前只開放 engineering，正式研究協定待團隊確認 **[TBD]**。
+Sequential 評估使用 T6 保存的 held-out OOF 預測，以 `(session_id, seq_num)` 連結經過驗證的 T4 特徵與 T5 切分。評分前核對整個訓練 run 的身分、檔案 SHA-256、各模型 OOF 語意指紋與覆蓋率。Full 與 Smoke 評估使用同一組計算規則，並獨立記錄 T6 訓練預算。Research 使用具資格的 Real R1、Full 與六模型共同五折；正式研究協定待團隊確認 **[TBD]**。
 
 Sequential 工程輸出含 pooled、分折及分難度 1–5 的 ROC-AUC、Log Loss、Brier Score、Accuracy、ECE 與聯合 logistic calibration intercept／slope，另含分折平均、樣本標準差、可靠度表、機率直方圖及配對點估計。只有 Log Loss 與校準 logit 使用 epsilon = 1e-6 截尾。Accuracy 門檻為 0.5，等頻箱依 `inverted_cdf` 建立，缺少有限估計時保存 null 與原因。
 
@@ -441,7 +443,7 @@ Firebase 上傳等待超過 15 秒時顯示失敗並保留 pending。SDK 尚在�
 
 為符合 TTS 服務要求，每種語音指令至少 10 個中文字（不計標點），並由題庫驗證程式檢查。指令採親切的「一起來找找看，…在哪裡呢？」，練習題為「一起試試看，點一下圓形吧！」；新版單特徵題保留原有文字；複合指令明確念出所有條件與連接詞。文字稿是給音檔製作者使用的衍生清單，遊戲仍只讀題庫。
 
-新版 16 個 MP3 已由使用者提供並補齊，與題庫 `prototype-0.3.2` 對應；舊 TTS 不再使用。
+歷史題庫 `prototype-0.3.2` 使用 16 個 MP3。現行題庫引用 39 個語音檔，從根目錄以 `npm run validate:audio --prefix web` 核對。
 
 合併 main 後，根目錄與 `web/` 的 Firebase 部署入口均使用根目錄 `database.rules.json`；`web/database.rules.json` 保留相同安全規則，禁止使用限時開放讀寫的規則。
 

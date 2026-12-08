@@ -19,7 +19,8 @@ def subset(monkeypatch):
     model.predict.side_effect = lambda rows: np.linspace(0.4, 0.6, len(rows))
     model_id = "xgboost_optimized"
     loader = Mock(return_value=(
-        {"model_version": "fixture-version", "models": {model_id: {}}, "input_provenance": {
+        {"purpose": "engineering", "formal_research_eligible": False,
+         "model_version": "fixture-version", "models": {model_id: {}}, "input_provenance": {
             "bank_version": bank["bank_version"], "validation_policy_version": "m1-v2",
         }},
         {model_id: model},

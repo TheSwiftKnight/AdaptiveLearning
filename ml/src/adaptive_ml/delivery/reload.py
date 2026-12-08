@@ -75,8 +75,11 @@ def _check_config(document, manifest):
     validate_config(config, REGISTRY, test_run=False)
     training_hash = fingerprint(training)
     rounds = document["xgboost_rounds"]
+    ids = list(config.models)
+    if manifest["purpose"] == "research":
+        ids = sorted(manifest["models"])
     expected = {
-        "schema_version": REFIT_VERSION, "purpose": "engineering", "seed": config.master_seed,
+        "schema_version": REFIT_VERSION, "purpose": manifest["purpose"], "seed": config.master_seed,
         "training_configuration": config.document(), "training_configuration_fingerprint": training_hash,
         "xgboost_rounds": rounds,
     }
@@ -90,7 +93,7 @@ def _check_config(document, manifest):
                 or fingerprint(approval) != document["approval_fingerprint"]
                 or binding["dataset"] != source["feature_dataset_fingerprint"]
                 or binding["feature_raw_sha256"] != manifest["input_raw_sha256"]
-                or binding["models"] != list(config.models) or set(binding["selections"]) != set(config.models)
+                or binding["models"] != ids or set(binding["selections"]) != set(ids)
                 or not all(_digest(binding[key]) for key in ("comparison", "experiment", "final_tuning_fingerprint"))
                 or type(document["seed"]) is not int or not 0 <= document["seed"] < 2**32):
             raise ValueError("Invalid approved Bundle binding")
@@ -105,12 +108,12 @@ def _check_config(document, manifest):
                 raise ValueError("Approved Bundle boosting rounds mismatch")
         expected.update(schema_version=APPROVED_REFIT_VERSION, seed=document["seed"], approval=approval,
                         approval_fingerprint=document["approval_fingerprint"])
-    if (config.purpose != "engineering" or canonical(document) != canonical(expected)
+    if (config.purpose != manifest["purpose"] or canonical(document) != canonical(expected)
             or fingerprint(document) != manifest["refit_configuration_fingerprint"]
             or training_hash != manifest["training_configuration_fingerprint"]
-            or set(config.models) != manifest["models"].keys()):
+            or set(ids) != manifest["models"].keys()):
         raise ValueError("Bundle refit or training configuration mismatch")
-    if type(rounds) is not dict or rounds.keys() != set(config.models).intersection(MODEL_FEATURE_SETS):
+    if type(rounds) is not dict or rounds.keys() != set(ids).intersection(MODEL_FEATURE_SETS):
         raise ValueError("Bundle full-data XGBoost model selection mismatch")
     for model_id, count in rounds.items():
         validate_refit_rounds(count, training["model_settings"][model_id])
@@ -119,14 +122,17 @@ def _check_config(document, manifest):
 def _check_documents(documents, manifest, bank):
     source = manifest["input_provenance"]
     schema = schema_document()
+    research = manifest["purpose"] == "research"
     expected_source = {
         **_identity(source), "feature_schema_version": schema["schema_version"],
         "feature_schema_fingerprint": fingerprint(schema),
         "feature_dataset_fingerprint": source["feature_dataset_fingerprint"],
-        "formal_round1_eligible_sessions": 0, "formal_research_eligible": False,
+        "formal_round1_eligible_sessions": documents["training_summary.json"]["session_count"] if research else 0,
+        "formal_research_eligible": research,
     }
     hashes = manifest["input_raw_sha256"]
-    if (source["source_kind"] not in ("fixture", "synthetic")
+    allowed_sources = ("real",) if research else ("fixture", "synthetic")
+    if (source["source_kind"] not in allowed_sources or (research and source["metadata_mode"] != "current")
             or canonical(source) != canonical(expected_source)
             or not _digest(source["feature_dataset_fingerprint"])
             or hashes.keys() != set(FEATURE_FILES) or not all(map(_digest, hashes.values()))):
@@ -150,11 +156,14 @@ def _preflight(root, expected_model_version, bank):
     _plain(manifest_path, directory=False)
     manifest = _object(manifest_path.read_bytes())
     bundle_version = manifest.get("schema_version")
+    header = {**HEADER, "schema_version": bundle_version}
+    if bundle_version == APPROVED_BUNDLE_VERSION and manifest.get("purpose") == "research":
+        header.update(purpose="research", formal_research_eligible=True)
     if (bundle_version not in (BUNDLE_VERSION, APPROVED_BUNDLE_VERSION) or manifest.keys() != HEADER.keys() | {
         "input_provenance", "input_raw_sha256", "refit_configuration_fingerprint",
         "training_configuration_fingerprint", "runtime", "models", "artifact_raw_sha256",
         "bundle_fingerprint", "model_version",
-    } or canonical({key: manifest[key] for key in HEADER}) != canonical({**HEADER, "schema_version": bundle_version})):
+    } or canonical({key: manifest[key] for key in HEADER}) != canonical(header)):
         raise ValueError("Incompatible or incomplete Engineering Bundle manifest")
     identity = fingerprint({key: value for key, value in manifest.items()
                             if key not in {"bundle_fingerprint", "model_version"}})

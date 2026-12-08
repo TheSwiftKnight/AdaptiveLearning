@@ -75,7 +75,7 @@ def test_fixture_cli_subset_and_reload_guards(tmp_path, capsys):
 
 
 @pytest.mark.parametrize(("models", "flags", "purpose", "error"), [
-    (["per_level_mean"], [], "research", "Research refit is pending"),
+    (["per_level_mean"], [], "research", "Research refit requires refit-approved"),
     (["unknown"], [], "engineering", "Unknown model ID"),
     (["xgboost_static"], [], "engineering", "exactly the requested XGBoost"),
     (["xgboost_static"], ["--xgboost-rounds", "xgboost_static=0"], "engineering", "boosting rounds"),

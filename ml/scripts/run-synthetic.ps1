@@ -233,7 +233,7 @@ function Invoke-BundleProtection($Profile) {
     $invalidOut = "$protection/research-refit"
     $research = @(Get-RefitArgs $Profile $invalidOut)
     $research[[Array]::IndexOf($research, '--purpose') + 1] = 'research'
-    Invoke-Cli 'Research-Refit' $research 'Research refit is pending' $invalidOut
+    Invoke-Cli 'Research-Refit' $research 'Research refit requires refit-approved' $invalidOut
     $invalidOut = "$protection/invalid-refit-rounds"
     $invalid = @(Get-RefitArgs $Profile $invalidOut)
     $invalid[[Array]::IndexOf($invalid, 'xgboost_static=2')] = 'xgboost_static=0'
@@ -292,7 +292,7 @@ function Invoke-ProtectionChecks($Profile) {
     $researchOut = "$destination/research-evaluation"
     $evaluation = @(Get-EvaluationArgs $Profile $researchOut)
     $evaluation[[Array]::IndexOf($evaluation, '--purpose') + 1] = 'research'
-    Invoke-Cli 'Research-Evaluation' $evaluation 'Research protocol is pending team decisions' $researchOut
+    Invoke-Cli 'Research-Evaluation' $evaluation 'Research evaluation requires' $researchOut
     Invoke-Cli 'Output-Protection' (Get-EvaluationArgs $Profile $existing) 'Output directory already exists'
     $invalidOut = "$destination/invalid-model"
     Invoke-Cli 'Invalid-Model' ($training + @('--purpose', 'engineering', '--models', 'unknown_model', '--out', $invalidOut)) 'Unknown model ID' $invalidOut
@@ -301,7 +301,7 @@ function Invoke-ProtectionChecks($Profile) {
     $researchOut = "$destination/research-cold-start"
     $evaluation = @(Get-EvaluationArgs $Profile $researchOut 'cold-start')
     $evaluation[[Array]::IndexOf($evaluation, '--purpose') + 1] = 'research'
-    Invoke-Cli 'Research-Cold-Start' $evaluation 'Research protocol is pending team decisions' $researchOut
+    Invoke-Cli 'Research-Cold-Start' $evaluation 'Research evaluation requires' $researchOut
     Invoke-Cli 'Alternate-Split' @('split', '--input', "$out/features", '--mode', 'smoke', '--out', "$destination/alternate-folds")
     $invalidOut = "$destination/wrong-training-binding"
     $evaluation = @(Get-EvaluationArgs $Profile $invalidOut)
@@ -413,12 +413,15 @@ exit (Invoke-Run 'run-synthetic' 'synthetic' 'engineering' ($Budget.ToLowerInvar
     }
     if ($SkipGitChecks) { $run.Stages['Git-Checks'] = 'SKIPPED (selected by user)' }
     $run.Summary.Add("Synthetic generation: $Children children, seed $Seed")
-    $run.Summary.Add('Formal research evaluation eligible: False (synthetic engineering data; T7 research protocol pending)')
+    $run.Summary.Add('Formal research evaluation eligible: False (synthetic engineering data)')
     $requiredProfiles = if ($SkipProtection) { $profiles } else { @('full') + $profiles | Select-Object -Unique }
     Confirm-PipelineFiles $requiredProfiles -Verify
     Confirm-Environment
     if ($ExperimentConfig) {
         $receipt = Read-T10Config $ExperimentConfig
+        if ($receipt.resolved_config.purpose -cne 'engineering') {
+            throw 'Synthetic data requires an engineering Experiment Config.'
+        }
         $experimentBudget = $receipt.resolved_config.baseline.training.budget
         if ($experimentBudget -notin $profiles -or $receipt.resolved_config.tuning.split.outer_folds -ne 5) {
             throw 'Synthetic T10 requires five outer folds and a Baseline budget selected by -Budget.'

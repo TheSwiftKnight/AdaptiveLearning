@@ -110,8 +110,8 @@ class InferenceResult:
     predictions: tuple[CandidatePrediction, ...]
     irt: IRTDiagnostics | None
     schema_version: str = field(default=CONTRACT_VERSION, init=False)
-    purpose: str = field(default="engineering", init=False)
-    formal_research_eligible: bool = field(default=False, init=False)
+    purpose: str = "engineering"
+    formal_research_eligible: bool = False
 
 
 @dataclass(frozen=True)
@@ -122,6 +122,8 @@ class PreparedInference:
     response_history: tuple[PriorResponse, ...]
     candidates: tuple[CandidateQuestion, ...]
     mode: HistoryMode
+    purpose: str = "engineering"
+    formal_research_eligible: bool = False
 
     def result(
         self, probabilities: Sequence[float], *, irt: IRTDiagnostics | None = None,
@@ -138,7 +140,7 @@ class PreparedInference:
             self.model_id, self.model_version, self.candidates[0].seq_num,
             tuple(CandidatePrediction(candidate.question_id, probability)
                   for candidate, probability in zip(self.candidates, probabilities, strict=True)),
-            irt,
+            irt, self.purpose, self.formal_research_eligible,
         )
 
 
@@ -163,6 +165,8 @@ class InferenceContract:
     def _bind(self, manifest, bank_snapshot):
         source = manifest["input_provenance"]
         self._model_version = manifest["model_version"]
+        self._purpose = manifest["purpose"]
+        self._formal_research_eligible = manifest["formal_research_eligible"]
         self._model_ids = frozenset(manifest["models"])
         self._bank_version = source["bank_version"]
         self._items = index_bank(bank_snapshot, ValidationPolicy(source["validation_policy_version"]))
@@ -220,4 +224,5 @@ class InferenceContract:
             validate_history_prefix(profile, observations, candidate, mode=request.mode)
         return PreparedInference(
             request.model_id, self._model_version, profile, observations, candidates, request.mode,
+            self._purpose, self._formal_research_eligible,
         )

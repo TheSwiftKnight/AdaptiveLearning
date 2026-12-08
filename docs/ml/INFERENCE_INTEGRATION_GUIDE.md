@@ -1,41 +1,47 @@
 # Inference Integration Guide
 
-## 1. 已實作項目 / 尚待完成 Task
+本指南供遊戲端開發者使用：輸入幼兒月齡、同場答前歷史與候選題目，取得各題答對機率，再依遊戲的適性選題政策決定下一題。
 
-Inference 的用途：遊戲傳入幼兒月齡、已完成的作答紀錄及候選題目，模型回傳各候選題的答對機率。遊戲端再依適性選題政策決定下一題。
+Python 推論 API、CLI 與測試向量已完成；TypeScript 移植、HTTP 服務（若採用）及遊戲選題整合尚待實作。**不必等待真實資料，也不必重新訓練模型。**
 
-| Task | Status | 說明 |
-|---|---|---|
-| T8 Model Refit & Export | Completed（Engineering） | 全量重訓、凍結、驗證及載入模型 |
-| T9 Inference Contract | Completed | 統一輸入與輸出格式 |
-| T9 Python Inference API / CLI | Completed | 支援六種模型及合法子集 |
-| T9 Integration Guide / Test Vectors | Completed | 提供操作範例及跨語言比對資料 |
-| T9 Automated Acceptance | Completed | 677 tests passed，Full / Smoke 驗收通過 |
-| T10 Experiment Interface | Implemented | CLI 與工程核准交接支援 v2；完整 T10 驗收見現行進度 |
-| 正式選模及 Research Bundle | Pending | 待合格真實 R1 資料與團隊核准，含 boosting rounds |
-| 部署格式與 TypeScript 推論 | Pending | 由團隊確認格式，遊戲端組員負責移植及比對 |
-| Adaptive Selection / Game Integration | Pending（遊戲端） | 候選題管理、選題、遊戲狀態與整合 |
+## 1. Step-by-step Integration
 
-目前交付的 Engineering Bundle 只供工程測試。Python API 是本機參考實作，不是 HTTP API；不負責選題，也不會重新訓練模型。
+### Step 1 — 取得模型交付產物
 
-## 2. 如何完成 Inference
+T8 負責凍結並匯出模型，T9 負責載入、推論及生成跨語言測試向量。這些是執行 Pipeline 後產生的檔案，不是 `ml/src/` 內的原始碼。向 Training／Freeze 負責人取得同一次 run 的以下四項：
 
-`validate-bundle`、`reload-bundle`、`predict` 和 Python `InferencePredictor` 可讀取 `t8-engineering-bundle-v1` 與 `t8-engineering-bundle-v2`。兩版都用 `t9-inference-v1` 請求／回應，並要求配對題庫、可信版本與本機信任。v1 沿用既有固定投影。v2 依 manifest 各模型的 `ordered_feature_names` 投影，再使用 Bundle 已擬合的前處理，XGBoost 用凍結輪數。核准、全量重訓與產物位置見 [Experiment Guide](EXPERIMENT_GUIDE.md)。
+| Artifact | 用途 |
+|---|---|
+| 完整 Model Bundle 目錄 | 模型、已擬合前處理、特徵順序與版本契約 |
+| Export Receipt（`Refit-full.log` 等） | 從可信交付紀錄取得 `model_version` |
+| Test Vectors JSON | 驗證特徵、推論結果及跨語言一致性 |
+| `content/question_bank.json` | 必須與模型訓練時的題庫配對 |
 
-由 Synthetic 的工程核准測例取得 v2 時，可沿用既有推論指令。從同一 run 讀取配對的 Bundle 與版本。
+開發期間可向負責人取得已驗收的 Synthetic 工程產物。正式資料完成交付後才換成 Research Bundle。三種來源擇一，不混用：
 
-```powershell
-$run = 'data/report/synthetic/<run>'
-$env:T9_BUNDLE = "$run/experiment/v2-bundle"
-$env:T9_MODEL_VERSION = (Get-Content -LiteralPath "$run/logs/Approved-Refit.log" -Raw | ConvertFrom-Json).model_version
-adaptive-ml predict --input "$env:T9_BUNDLE" --expected-model-version "$env:T9_MODEL_VERSION" --trusted-local --request request.json
+| 來源 | Bundle（相對 run 根目錄） | Receipt | Vectors |
+|---|---|---|---|
+| Synthetic v1 Full（六模型） | `engineering-bundle-full/` | `logs/Refit-full.log` | `inference-vectors-full.json` |
+| Synthetic v2（核准模型子集） | `experiment/v2-bundle/` | `logs/Approved-Refit.log` | `experiment/v2-vectors.json` |
+| Real v2（正式模型子集） | `delivery/v2-bundle/` | `delivery/logs/Approved-Refit.log` | `delivery/v2-vectors.json` |
+
+Bundle 必須完整保留：
+
+```text
+<bundle>/
+├── manifest.json
+├── feature_schema.json
+├── refit_config.json
+├── training_summary.json
+├── inference_examples.json
+└── models/
 ```
 
-### 2.1 Environment Setup
+Git 提供程式、題庫及舊版範例向量。新 clone 需要向交付人取得 Bundle、receipt 和配對 vectors，只有無法取得時才使用第 2 節重建。不需要原始幼兒資料、clean、features、fold models 或完整實驗報告。模型及資料須依團隊授權分享；只信任來源已確認的本機 Bundle，Joblib 可能執行任意程式碼，SHA-256 不能取代來源信任。
 
-以下指令使用 Windows PowerShell，**一律從 `AdaptiveLearning/`（repo 根目錄）執行**，不是從 `ml/` 執行。
+### Step 2 — 設定環境與模型路徑
 
-確認 Python 版本（本次 Bundle 為 CPython 3.13.2），安裝 Python 模組與依賴：
+以下 PowerShell 指令一律在 repo 根目錄 `AdaptiveLearning/` 執行。Python 參考環境如下；須使用 manifest 所列的 Python 實作及完整版本（含 patch），以及所選 Bundle 全部模型記錄的套件版本。
 
 ```powershell
 python --version
@@ -44,63 +50,82 @@ python -m pip check
 Get-Command adaptive-ml
 ```
 
-已有符合版本的環境且已安裝 adaptive-ml 時，不必重複安裝。`venv` 並非必要；只有想隔離其他專案套件時才需要。若要執行開發測試，依 [ml/README.md](../../ml/README.md) 安裝 dev extras。若只閱讀 Test Vectors，不需要安裝 Python。
+已安裝且版本一致者可跳過安裝。若使用另行交付的題庫，將下文的 `content/question_bank.json` 換成該檔，並在三個 Bundle／推論 CLI 指令中傳入 `--bank <題庫路徑>`。以下三組路徑**只執行其中一組**，若收到另行存放的產物，直接替換各路徑即可。
 
-### 2.2 Directory / Data Preparation
-
-以下以 T9 最終驗收的 Full Bundle 為例。`<run>` 代表 `data/report/synthetic/20261207-032933-both-n140-seed42/`。
-
-```text
-AdaptiveLearning/
-├── content/
-│   └── question_bank.json          # 確認題庫與 Bundle 配對
-├── ml/                            # 確認 Python 程式存在
-├── data/report/synthetic/<run-id>/
-│   ├── engineering-bundle-full/   # 取得完整目錄，不自行建立模型檔
-│   │   ├── manifest.json
-│   │   ├── feature_schema.json
-│   │   ├── refit_config.json
-│   │   ├── training_summary.json
-│   │   ├── inference_examples.json
-│   │   └── models/
-│   ├── logs/Refit-full.log        # 可信匯出紀錄
-│   └── inference-vectors-full.json # 選用：比對預期結果
-├── request.json                   # 自行建立，CLI 輸入
-└── inference_example.py           # 選用：自行建立，Python API 範例
-```
-
-若組員沒有上述驗收目錄（例如新 clone），須取得可信完整 Bundle、獨立可信匯出紀錄與配對題庫；Test Vectors 亦應取得同版本。可以放在其他位置，只需修改以下路徑。不需要原始訓練資料或 Fold Models。
+**A. Synthetic v1（六模型參考）**
 
 ```powershell
-$run = 'data/report/synthetic/20261207-032933-both-n140-seed42'
+$run = Read-Host '輸入已取得的 Synthetic run 根目錄'
 $env:T9_BUNDLE = "$run/engineering-bundle-full"
-$env:T9_MODEL_VERSION = (Get-Content -Raw "$run/logs/Refit-full.log" | ConvertFrom-Json).model_version
-Test-Path "$env:T9_BUNDLE/manifest.json"
-Test-Path content/question_bank.json
-$env:T9_MODEL_VERSION
+$receipt = "$run/logs/Refit-full.log"
+$vectors = "$run/inference-vectors-full.json"
 ```
 
-兩個 `Test-Path` 應為 True。版本應來自可信匯出紀錄，而非直接從待驗證的 manifest 取得。只載入可信本機 Bundle；Joblib 可能執行任意程式碼，SHA-256 檢查不能取代來源信任。
-
-### 2.3 Command Usage
-
-在 repo 根目錄建立 UTF-8 `request.json`，內容使用下一節的 JSON 範例。
+**B. Synthetic v2（自訂投影／交付子集參考）**
 
 ```powershell
-adaptive-ml predict --input "$env:T9_BUNDLE" --expected-model-version "$env:T9_MODEL_VERSION" --trusted-local --request request.json
+$run = Read-Host '輸入已取得的 Synthetic run 根目錄'
+$env:T9_BUNDLE = "$run/experiment/v2-bundle"
+$receipt = "$run/logs/Approved-Refit.log"
+$vectors = "$run/experiment/v2-vectors.json"
 ```
 
-| Argument | 用途 |
+**C. Real v2（正式交付後才使用）**
+
+```powershell
+$run = Read-Host '輸入包含 delivery 的已交付 Real run 根目錄'
+$env:T9_BUNDLE = "$run/delivery/v2-bundle"
+$receipt = "$run/delivery/logs/Approved-Refit.log"
+$vectors = "$run/delivery/v2-vectors.json"
+```
+
+若收到的是單獨打包的三個產物，將上述變數直接設為本機對應位置。完成任一組設定後，執行共同檢查：
+
+```powershell
+foreach ($path in @("$env:T9_BUNDLE/manifest.json", $receipt, $vectors, 'content/question_bank.json')) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing: $path" }
+}
+$env:T9_MODEL_VERSION = (Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json).model_version
+if (-not $env:T9_MODEL_VERSION) { throw 'Missing trusted model version' }
+adaptive-ml validate-bundle --input "$env:T9_BUNDLE" --expected-model-version "$env:T9_MODEL_VERSION" --trusted-local
+if ($LASTEXITCODE -ne 0) { throw 'Bundle validation failed' }
+adaptive-ml reload-bundle --input "$env:T9_BUNDLE" --expected-model-version "$env:T9_MODEL_VERSION" --trusted-local
+if ($LASTEXITCODE -ne 0) { throw 'Bundle reload failed' }
+$manifest = Get-Content -LiteralPath "$env:T9_BUNDLE/manifest.json" -Raw | ConvertFrom-Json
+$manifest.models.PSObject.Properties.Name
+$env:T9_MODEL_ID = Read-Host 'Choose one delivered model ID'
+if ($env:T9_MODEL_ID -notin $manifest.models.PSObject.Properties.Name) { throw 'Model not delivered' }
+```
+
+成功條件：所有檔案存在、驗證與重載成功、選定 ID 位於 Bundle 中。不要從待驗 manifest 自行取得可信版本；使用交付 receipt。v2 可能沒有 IRT 或其他模型，不能直接假設六模型皆存在。
+
+### Step 3 — 執行第一次推論
+
+用配對 vectors 的第一題情境生成 request，不需要手動猜題目 ID。下列程式會寫入 repo 根目錄的 `request.json`，若已存在請先改名或備份。
+
+```powershell
+if (Test-Path request.json) { throw 'request.json already exists; rename or back it up first' }
+$test = Get-Content -LiteralPath $vectors -Raw | ConvertFrom-Json
+if ($test.bundle.model_version -ne $env:T9_MODEL_VERSION) { throw 'Vector version mismatch' }
+$request = $test.cases.empty_history.request
+$request | Add-Member -NotePropertyName model_id -NotePropertyValue $env:T9_MODEL_ID
+$json = $request | ConvertTo-Json -Depth 30
+[IO.File]::WriteAllText((Join-Path (Get-Location).Path 'request.json'), $json, [Text.UTF8Encoding]::new($false))
+adaptive-ml predict --input "$env:T9_BUNDLE" --expected-model-version "$env:T9_MODEL_VERSION" --trusted-local --request request.json
+if ($LASTEXITCODE -ne 0) { throw 'Inference failed' }
+```
+
+成功：stdout 回傳 JSON，候選題順序與請求相同，每個 `p_correct` 位於 0–1。失敗：非法請求退出碼 2、stderr 原因、沒有成功 JSON。先修正版本、題庫、輸入或環境，不要略過驗證。
+
+| CLI argument | 用途 |
 |---|---|
-| `--input` | 完整 Bundle 目錄 |
-| `--expected-model-version` | 可信匯出紀錄的版本 |
-| `--trusted-local` | 明示信任本機模型來源 |
-| `--request` | JSON 請求檔；`-` 表示 stdin |
-| `--bank` | 選用：指定配對題庫 JSON（預設 `content/question_bank.json`） |
+| `--input` | Bundle 目錄 |
+| `--expected-model-version` | 可信匯出版本 |
+| `--trusted-local` | 明示來源可信 |
+| `--request` | JSON 路徑；`-` 為 stdin |
+| `--bank` | 配對題庫，預設 `content/question_bank.json` |
 
-成功：stdout 回傳一筆 JSON。請求遭拒：退出碼 2，stderr 顯示原因，無成功 JSON。若版本、題庫或依賴不符，修正來源或環境，不要繞過驗證。
-
-### 2.4 Input / Output Contract
+### Step 4 — 將遊戲狀態轉成 Inference Request
 
 **Input — request.json**
 
@@ -162,12 +187,12 @@ adaptive-ml predict --input "$env:T9_BUNDLE" --expected-model-version "$env:T9_M
 
 **Output — CLI Response**
 
-以下取自 Full Test Vectors 中相同情境的 IRT 結果，僅保留上述兩個候選題（非重新執行所得）。
+以下為舊版 Engineering Full IRT 的輸出格式示例，非本次 Bundle 的預期數值；實際版本及機率以配對 vectors 為準。
 
 ```json
 {
   "model_id": "per_level_irt",
-  "model_version": "t8-eng-0d45ac3ddfe993ef632ad4fc58cf29449b1fd9d43e39557ff6b6da5863b807db",
+  "model_version": "<actual-model-version>",
   "seq_num": 1,
   "predictions": [
     {
@@ -196,11 +221,11 @@ adaptive-ml predict --input "$env:T9_BUNDLE" --expected-model-version "$env:T9_M
 | `model_id` / `model_version` | 使用的模型與 Bundle 版本 |
 | `seq_num` | 本次預測題序 |
 | `schema_version` | 推論契約版本 |
-| `purpose` / `formal_research_eligible` | 用途及正式研究資格，目前 engineering / false |
+| `purpose` / `formal_research_eligible` | 由已驗證的 Bundle 帶入；Engineering 為 engineering / false，合格 Real v2 為 research / true |
 
 遊戲依政策選題，幼兒作答後加入歷史、更新題序及候選題，再呼叫推論。模型參數保持不變。若同時需要另一模型的答對率與 IRT 能力估計，使用相同情境分別呼叫兩個模型。
 
-**可用模型與內部特徵**（使用 CLI / Python API 時不用自行建立特徵）：
+**可用模型與內部特徵（以下欄數為固定 Baseline；v2 以 manifest 實際投影為準）**（使用 CLI / Python API 時不用自行建立特徵）：
 
 | Model ID | 模型實際輸入 / 前處理 | 格式 |
 |---|---|---|
@@ -213,9 +238,20 @@ adaptive-ml predict --input "$env:T9_BUNDLE" --expected-model-version "$env:T9_M
 
 題庫決定難度、選項數、題型及歷史正誤。10 個靜態特徵加上 5 個歷史特徵構成 optimized；空歷史筆數為 0，其餘四個歷史統計為 null。完整欄序與計算規則見 DATA_SCHEMA.md 和 Bundle feature schema。TypeScript 移植須重現特徵及已擬合前處理，不得重新 fit；Joblib 不能直接在 TypeScript 執行，XGBoost JSON 也需要相容的推論器。
 
-### 2.5 Python API Usage
 
-如果需要反覆推論，使用 Python API，在初始化時載入一次模型。建立 repo 根目錄的 `inference_example.py`，貼入以下程式。沿用 2.2 的環境變數。
+### Step 5 — 選擇部署方式並實作推論
+
+依團隊確認的部署架構擇一：
+
+| 方式 | 要實作的內容 |
+|---|---|
+| Python 服務 | 重用現有 `InferencePredictor`，另外建立服務與遊戲呼叫介面；目前沒有現成 HTTP API |
+| TypeScript 本機推論 | 依交付模型重現特徵工程、v2 投影、fitted preprocessing 與推論 codec；Joblib 不能直接執行，必要時需另做相容部署格式 |
+
+**Python reference / API**
+
+
+如果需要反覆推論，使用 Python API，在初始化時載入一次模型。建立 repo 根目錄的 `inference_example.py`，貼入以下程式。沿用 Step 2 的環境變數；程式會使用 Step 2 選定的模型。
 
 ```python
 import json
@@ -237,7 +273,7 @@ predictor = InferencePredictor(
 
 context = SessionContext("vector-session-01", "vector-child-01", bank["bank_version"], 2, "B")
 request = InferenceRequest(
-    model_id="per_level_irt",
+    model_id=os.environ["T9_MODEL_ID"],
     child_profile=ChildProfile(context, 60),
     response_history=(),
     candidate_question_ids=("v5_level1_04", "v5_level5_01"),
@@ -253,23 +289,110 @@ python inference_example.py
 
 之後重用 `predictor.predict(new_request)` 即可，不必重新載入模型。每次請求都應傳入該場次完整答前歷史；Python 的歷史使用 `HistoryResponse(context, question_id, seq_num, selected_option_id, response_time, audio_replays)` 組成 tuple。初始化失敗應檢查配對檔案及環境；不合法請求會拋出 `ValueError`。
 
-### 2.6 Test Vectors（移植驗證用，非一般推論必須步驟）
 
-使用 `$run/inference-vectors-full.json`。其中 `cases` 有空歷史 Q1、三題歷史 Q4、固定三題前綴 Q8；每種情境六模型、五個候選題，共 90 筆預測。
+**TypeScript 移植**
 
-取 `cases.<case>.request` 並加入 `model_id`；將自行建立的前處理前特徵與 `features` 比對（欄序見頂層 `features.ordered_feature_names`），預測則與 `expected_by_model[model_id]` 比對。先核對模型版本、題庫、候選 ID、順序及缺值，再依第 4 節容許誤差檢查。
+- 參考 `ml/src/adaptive_ml/features/build.py`、`features/schema.py` 重現答前特徵，`delivery/inference_contract.py` 重現請求驗證。
+- 依已驗 manifest 的 `models.<model_id>.ordered_feature_names` 決定實際欄序，依 Bundle 保存的前處理與模型參數預測。固定 v1 欄數不能硬套到 v2。
+- 參考 `delivery/inference.py` 及 `models/` 中對應模型；不得重新 fit。只需實作所交付的模型，但正式選模後若換模型，必須確認新模型也受支援。
+- 回傳 `t9-inference-v1` 契約；purpose、資格及版本來自已驗 Bundle，不從遊戲請求自行宣告。
 
-v2 工程 run 使用 `experiment/v2-vectors.json`（Real Fixture Delivery 為 `v2-vectors.json`）。包含同樣三種情境，模型集合依該 Bundle 為準。先用 `features` 核對完整 T4，再用 `cases.<case>.inputs_by_model[model_id]` 核對表格模型實際收到的有序欄位與缺值。Mean／IRT 保留原本結構化輸入與適用診斷。
+### Step 6 — 驗證 Inference Parity
 
-若換 Bundle，使用配對題庫與可信版本重新生成向量，輸出路徑須尚不存在：
+使用 Step 2 設定的 `$vectors`，不用重新生成 Synthetic Dataset。vectors 是已凍結模型對虛構輸入的參考答案，不是訓練資料。
+
+| Case | 情境 |
+|---|---|
+| `empty_history` | Q1，沒有歷史 |
+| `three_response_prefix` | Q4，已答三題 |
+| `frozen_prefix` | Q8，固定三題前綴（僅評估） |
+
+對每個 case 與每個已交付模型：
+
+1. 取 `cases.<case>.request`，加入 `model_id`。
+2. 比對完整 T4 特徵與 `cases.<case>.features`；欄序見頂層 `features.ordered_feature_names`。
+3. v2 表格模型再比對 `cases.<case>.inputs_by_model[model_id]`，確認實際投影、順序與 null。Mean／IRT 不使用表格投影。
+4. 比對 `cases.<case>.expected_by_model[model_id]` 的所有候選題機率及適用的 IRT θ、SE，使用下列容許誤差。核對模型版本、題庫及候選順序。
+
+v1 Full 六模型、三種情境、每種五候選，共 90 筆預測；v2 按實際交付模型集合驗證。
+
+**數值比對門檻**
+
+
+| Output | Python | Cross-language |
+|---|---|---|
+| 浮點特徵 | ≤ 1e-12 | ≤ 1e-12 |
+| Mean / LR / RF | ≤ 1e-12 | ≤ 1e-12 |
+| XGBoost（兩款） | ≤ 1e-7 | ≤ 1e-7 |
+| IRT（p、θ、SE） | ≤ 1e-12 | < 1e-6 |
+
+以上為絕對誤差，rtol = 0。實際模型門檻亦記錄在 Test Vectors 的 `models.<model_id>.tolerances`。Python 工程驗證已通過；TypeScript 實際比對仍須由遊戲端完成。
+
+
+### Step 7 — 整合適性選題與遊戲流程
+
+```mermaid
+flowchart TD
+    A[開始 B 場次 / 清空歷史] --> B[依政策建立候選題]
+    B --> C[建立 Inference Request]
+    C --> D[Predict: 各題答對機率]
+    D --> E[依適性政策選下一題]
+    E --> F[呈現題目並收集作答]
+    F --> G[保存作答及推論紀錄]
+    G --> H{場次完成?}
+    H -->|否| B
+    H -->|是| I[結束場次]
+```
+
+- Q1 歷史為空；之後只傳同場完整答前歷史，A/B 場次隔離。候選集合須由遊戲排除已答題與研究政策保留題。
+- 依 [SPEC.md](../../SPEC.md) FR-9 與團隊選題政策選題；Inference 不會替遊戲選題。若同時需要其他模型機率及 IRT，分別呼叫已交付的兩個模型。
+- 依 SPEC 與 [DATA_SCHEMA.md](DATA_SCHEMA.md) 寫入 Firebase 的作答、模型版本、答前及答後欄位；不要把答後資訊送進當題推論。
+
+### Step 8 — 驗收及交付
+
+| 驗收 | 成功條件 |
+|---|---|
+| Bundle | 版本、題庫、雜湊、模型集合、重載皆正確 |
+| Feature / Prediction Parity | Step 6 全部交付模型、情境及候選通過 |
+| 非法輸入 | 跨場／未來歷史、非法題目、未交付模型、錯版本拒絕 |
+| 遊戲流程 | 完整 B 場次、A/B 隔離、不重複選題、保留題規則 |
+| Firebase | 完整場次與推論／作答欄位符合資料契約 |
+| Regression | 原 R1、固定選題、作答、上傳及重送正常 |
+| 正式部署 | 使用合格 research / true Bundle，不使用工程模型收集正式 R2 |
+
+遊戲端依實際 Web/TypeScript 測試框架執行自動測試，記錄指令、版本、結果與部署方式，交給研究報告負責人。從 repo 根目錄執行 `npm test --prefix web`；Firebase Emulator 整合入口為 `npm run test:integration --prefix web`。若未修改 ML 原始碼，無須重新訓練；若改動 ML 契約或 predictor，執行相關 targeted tests，合併前再跑 `test-automatic.ps1 -SkipInstall -Cleanup`。Python regression 不取代遊戲端驗收。
+
+
+
+## 2. Optional — 重建 Engineering Bundle / Synthetic 驗證
+
+只有缺少可用工程產物或需要重新驗證 ML Pipeline 時才執行本節。若只缺 vectors，可直接從已驗模型重建，無須跑下面的小型訓練。正常串接不需要跑訓練。正式模型的產生請由 Training／Freeze 負責人依 [Experiment Guide](EXPERIMENT_GUIDE.md) 操作。
+
+**小型 v2 工程測試（含 v1 Smoke 六模型）**
 
 ```powershell
+.\ml\scripts\run-synthetic.ps1 -Children 15 -Seed 42 -Budget smoke `
+    -ExperimentConfig .\ml\configs\experiment_smoke.json `
+    -EngineeringApprovalFixture `
+    -EngineeringModels random_forest,xgboost_optimized -Cleanup
+```
+
+成功後由終端輸出的 Run directory 取得 `experiment/v2-bundle/`、`experiment/v2-vectors.json`、`logs/Approved-Refit.log`，或 v1 的 `engineering-bundle-smoke/`、`inference-vectors-smoke.json`、`logs/Refit-smoke.log`。回到 Step 2 修改路徑。此工程 v2 僅交付指定兩模型。
+
+**已有 Bundle、只缺 vectors（不重訓）**
+
+```powershell
+$env:T9_MODEL_VERSION = (Get-Content -LiteralPath $receipt -Raw -Encoding UTF8 | ConvertFrom-Json).model_version
+if (-not $env:T9_MODEL_VERSION) { throw 'Missing trusted model version' }
 python ml/scripts/generate-inference-vectors.py --bundle "$env:T9_BUNDLE" --bank content/question_bank.json --expected-model-version "$env:T9_MODEL_VERSION" --trusted-local --out data/synthetic/t9_inference_vectors_rebuilt.json
 ```
 
-Repo 另有 `data/synthetic/t9_inference_vectors.json`；使用前確認其版本與所選 Bundle 一致。正式 Bundle 須待 Research Gate 解除及 loader 支援後才能替換。
+輸出須是 Bundle 之外且尚未存在的檔案，成功後更新 `$vectors`。若只是缺 vectors，先以 Step 2 的版本與 Bundle 驗證指令確認來源；不需先執行要求 vectors 存在的共同檢查。Repo 內舊的 `data/synthetic/t9_inference_vectors.json` 僅在版本一致時可用。
 
-## 3. 其他可參考文件
+完整 Full / Smoke 驗收及其他重播方式見 Experiment Guide 與 ML README；不需要為一般遊戲串接重新執行完整驗收。
+
+## 3. 其他參考文件
+
 
 | 文件 | 用途 |
 |---|---|
@@ -280,31 +403,15 @@ Repo 另有 `data/synthetic/t9_inference_vectors.json`；使用前確認其版�
 | [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) | 最新工程進度與驗收紀錄 |
 | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | 各 Task 實作範圍 |
 
-## 4. Version Info
+## 4. Version Information
 
-以下為 2026-12-07 T9 最終工程驗收的 Full Bundle 資訊。換 Bundle 時，以配對的可信匯出紀錄、manifest 與 Test Vectors 為準。
-
-| Item | Version |
+| Item | Contract / Version |
 |---|---|
-| Inference Contract | `t9-inference-v1` |
-| Test Vector Schema | `t9-cross-language-v1` |
-| Bundle Schema | `t8-engineering-bundle-v1` |
+| Inference | `t9-inference-v1` |
+| Bundle | `t8-engineering-bundle-v1` / `t8-engineering-bundle-v2`（v2 支援合格 Real Research） |
+| Test Vectors | `t9-cross-language-v1` / `t9-cross-language-v2` |
 | Feature Schema | `m2-v1` |
-| Question Bank | `prototype-0.5.0` |
-| Model Version | `t8-eng-0d45ac3ddfe993ef632ad4fc58cf29449b1fd9d43e39557ff6b6da5863b807db` |
-| Python | CPython 3.13.2 |
-| NumPy / SciPy | 2.1.3 / 1.15.3 |
-| scikit-learn / Joblib | 1.8.0 / 1.5.3 |
-| XGBoost | 3.2.0 |
-| Purpose | Engineering（Synthetic） |
+| Current Question Bank | `prototype-0.5.0` |
+| Reference Python | CPython 3.13.2 |
 
-### 數值比對門檻
-
-| Output | Python | Cross-language |
-|---|---|---|
-| 浮點特徵 | ≤ 1e-12 | ≤ 1e-12 |
-| Mean / LR / RF | ≤ 1e-12 | ≤ 1e-12 |
-| XGBoost（兩款） | ≤ 1e-7 | ≤ 1e-7 |
-| IRT（p、θ、SE） | ≤ 1e-12 | < 1e-6 |
-
-以上為絕對誤差，rtol = 0。實際模型門檻亦記錄在 Test Vectors 的 `models.<model_id>.tolerances`。目前 Python 驗證已通過，TypeScript 實際比對尚待完成。
+實際 model_version、runtime、題庫與模型集合以同一次可信交付為準；不固定使用歷史版本雜湊。

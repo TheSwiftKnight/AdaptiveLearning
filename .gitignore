@@ -10,13 +10,6 @@ firestore-debug.log*
 ui-debug.log*
 .firebase/
 
-# Data (keep synthetic samples only)
-data/raw/
-data/processed/
-!data/synthetic/
-/data/synthetic/generated/
-/data/report/
-
 # Node
 node_modules/
 dist/
@@ -50,3 +43,20 @@ database-debug.log*
 
 # Legacy ML Development Docs
 /docs/ml/archive
+
+# Legacy data artifacts
+/data/raw/
+/data/processed/
+
+# Generated synthetic data
+/data/synthetic/generated/
+
+# Real data
+/data/real/*
+!/data/real/.gitkeep
+
+# Experiment outputs
+/data/report/*
+!/data/report/real/
+/data/report/real/*
+!/data/report/real/.gitkeep

@@ -1,10 +1,21 @@
 # Adaptive Learning — ML Pipeline
 
+### 角色交接導覽
+
+| 角色 | 先讀 | 操作與交付 |
+|---|---|---|
+| Training / Experiment | Experiment Guide 第 2–3 章、Research Decisions | 執行 Experiment，保存完整 run，提供經檢查的彙總結果 |
+| Research Report | Research Decisions、Experiment Guide 第 3 章 Step 3 | 分析 outer OOF、配對 CI、校準與冷啟動；共同選模，不需要重訓 |
+| Final Tuning / Freeze | Experiment Guide 第 3 章 Step 4–7 | 在原受控訓練電腦接續 FinalTuning、人工確認及 Delivery，交付 Bundle、vectors、可信 receipt |
+| Game / Inference | Inference Integration Guide | 使用配對 Bundle 及向量做 feature/prediction parity，再整合遊戲 |
+
+Git 僅保留 `data/real/` 與 `data/report/real/` 的 .gitkeep。前者存放使用者提供的授權匯出，後者在執行後存放受控 run。測試產物可在保存驗收摘要及所需工程模型後刪除。現行 Experiment receipt 保存 `data_root` 絕對路徑，跨電腦續跑尚未驗證；原機可直接續跑，換機交接與路徑處理見 [Experiment Guide Step 7](../docs/ml/EXPERIMENT_GUIDE.md#step-7--保留產物及交接)。報告與推論端只需各自所需的經檢查產物。
+
 ## 1. Overall Architecture
 
 本模組負責預測幼兒的答對機率，包含資料處理、六種模型的訓練與評估、自動調參，以及凍結模型與遊戲端推論介面。Synthetic 資料供工程驗證，Real 資料供後續研究。
 
-**工程狀態：** T1–T10 已通過完整驗收；正式研究仍受 Research Gate 限制。
+**工程狀態：** T1–T10 已通過完整驗收；合格當前 Real R1 可用既有三階段完成六模型比較、人工確認及子集交付。
 
 ![Round 1 ML pipeline 架構圖](../docs/assets/image.png)
 
@@ -19,7 +30,7 @@
 | T5 · GroupKFold Splitting | 依 `child_id` 建立六模型共用的外折。 | 幼兒／作答切分及報告 |
 | T6 · Baseline Training | 逐折擬合六種固定配置模型。 | Baseline 折模型及 OOF |
 | T7 · Evaluation | 比較逐題與固定前綴預測、校準和幼兒 bootstrap 區間。 | Canonical 表與離線 HTML／CSV／SVG |
-| T8 · Refit & Freeze | 依明示設定或核准證據全量重訓、驗證並凍結。 | Engineering Bundle 與匯出版本 |
+| T8 · Refit & Freeze | 依明示設定或核准證據全量重訓、驗證並凍結。 | Model Bundle 與匯出版本 |
 | T9 · Inference | 以凍結模型及同場答前歷史推論候選題。 | 答對機率、適用的 IRT 診斷及跨語言向量 |
 | T10 · Experiment Interface | 執行 Nested Search、T7 配對比較、人工選模後的最終搜尋與核准交接。 | Tuned run、比較報告、最終搜尋證據與核准請求 |
 
@@ -44,14 +55,14 @@ flowchart TD
         R3 --> R4[T7 Model Comparison]
         R4 --> R5[Manual Model Selection]
         R5 --> R6[Final Tuning]
-        R6 --> R7{Manual Approval and Research Gate}
+        R6 --> R7{Confirm Final Configuration}
         R7 -->|Not approved| R8[Stop / Review]
-        R7 -->|Approved and gate released| R9[T8 Refit and Freeze]
+        R7 -->|Approved| R9[T8 Refit and Freeze]
         R9 --> R10[T9 Inference and Round 2 Integration]
     end
 ```
 
-未指定 `-ExperimentConfig` 時，腳本執行既有 Baseline 流程；Synthetic 的 T10 流程可在比較報告後停止，也可繼續工程交付。正式 Research Delivery 目前尚未開放。
+未指定 `-ExperimentConfig` 時，腳本執行既有 Baseline 流程；Synthetic 的 T10 流程可在比較報告後停止，也可繼續工程交付。正式 Research Delivery 讀取 FinalTuningRun 的 `approval.json`。
 
 ## 2. File Structure & Documentation
 
@@ -110,7 +121,7 @@ ml/
 |---|---|---|
 | Automatic | `yyyyMMdd-HHmmss` | `20261207-184134` |
 | Synthetic | `yyyyMMdd-HHmmss-<budget>-n<children>-seed<seed>` | `20261207-184905-both-n140-seed42` |
-| Real | `yyyyMMdd-HHmmss-<budget>` | `20261207-190000-full` |
+| Real | `yyyyMMdd-HHmmss-<budget>-<stage>`（Experiment/Baseline）；FinalTuning/Delivery 使用 stage 後綴 | `20261207-190000-full-experiment` |
 
 所有執行結果預設儲存在：
 
@@ -147,7 +158,7 @@ adaptive-ml --help
 | `-Scope Experiment` | 僅測試 T10；省略時執行完整回歸 |
 | `-Cleanup` / `-KeepTemp` | 成功後清理暫存（預設）或保留暫存；互斥 |
 
-輸出：`data/report/automatic/<run>/`，包含 `report.txt`、`junit.xml` 和 `logs/`。完整工程驗收已達 725/725 tests passed；歷次結果見 Development Progress。
+輸出：`data/report/automatic/<run>/`，包含 `report.txt`、`junit.xml` 和 `logs/`。Research Gate 簡化後完整工程基準為 728/728 tests passed；歷次結果見 Development Progress。
 
 ### 3.3 Synthetic Data Pipeline
 
@@ -178,12 +189,13 @@ adaptive-ml --help
 
 ### 3.4 Real Data Pipeline
 
-**執行六模型比較：** 將輸入路徑換成實際授權匯出。
+**執行六模型比較：** 將授權匯出放在 `data/real/`；先建立 `data/report/real/r1-01/`，複製現有 Full Config 為 `experiment-config.json`，並設 `purpose=research`。
 
 ```powershell
 .\ml\scripts\run-real.ps1 -Stage Experiment `
-    -InputPath '.\data\raw\round1.json' -Format root -Budget full `
-    -ExperimentConfig .\ml\configs\experiment_full.json
+    -InputPath '.\data\real\round1.json' -Format root -Budget full `
+    -ExperimentConfig .\data\report\real\r1-01\experiment-config.json `
+    -OutputDir .\data\report\real\r1-01\experiment
 ```
 
 | Stage | 用途 |
@@ -193,7 +205,7 @@ adaptive-ml --help
 | `FinalTuning` | 人工選模後，以完整資料搜尋最終配置 |
 | `Delivery` | 核對人工核准後重訓與交付 |
 
-輸出：`data/report/real/<run>/`，保留全部產物。`-Format` 支援 `auto`（預設）、`root`、`sessions`、`single`；測試樣本須明示 `-Fixture`。各階段操作與核准方式見 [Experiment Guide](../docs/ml/EXPERIMENT_GUIDE.md)。目前正式研究交付仍為 BLOCKED，不可用工程設定繞過。
+輸出：`data/report/real/<run>/`，保留全部產物。`-Format` 支援 `auto`（預設）、`root`、`sessions`、`single`；測試樣本須明示 `-Fixture`。各階段操作與核准方式見 [Experiment Guide](../docs/ml/EXPERIMENT_GUIDE.md)。`approval.json` 預設放在 `final-tuning/`；Delivery 驗證完整證據並在 `delivery/v2-bundle/` 發布核准模型。
 
 ### 3.5 CLI Reference
 
@@ -217,7 +229,7 @@ adaptive-ml --help
 | `refit` | 對 Synthetic／Fixture T4 全量重訓、匯出並驗證預測一致性。 |
 | `validate-bundle` | 核對 manifest、檔案雜湊、題庫、特徵契約與環境。 |
 | `reload-bundle` | 先完成完整性檢查，再重載已擬合模型並檢查狀態。 |
-| `predict` | 使用可信 v1 或 v2 Engineering Bundle 對同場當題的候選題推論。 |
+| `predict` | 使用可信 v1 Engineering 或 v2 Engineering／Research Bundle 對同場當題的候選題推論。 |
 
 產物指令以 `--out` 指定新位置；驗證、重載與推論結果輸出至 stdout。僅在本機模型來源可信且目錄於載入期間穩定時使用 `--trusted-local`。`--expected-model-version` 取自可信的匯出紀錄。推論輸入及輸出見 [Inference Integration Guide](../docs/ml/INFERENCE_INTEGRATION_GUIDE.md)。
 

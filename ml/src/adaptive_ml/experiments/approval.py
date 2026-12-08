@@ -35,9 +35,12 @@ def _evidence(root, version, identity_key, expected):
 
 def _comparison(path, expected, dataset, config):
     result = _evidence(path, COMPARISON_VERSION, "comparison_fingerprint", expected)
-    if (result["dataset"] != dataset.provenance["feature_dataset_fingerprint"]
+    if config.training.purpose == "research" and not dataset.provenance["formal_research_eligible"]:
+        raise ValueError("Research requires eligible current real Round 1 data")
+    if (result["purpose"] != config.training.purpose
+            or result["dataset"] != dataset.provenance["feature_dataset_fingerprint"]
             or result["feature_raw_sha256"] != dataset.raw_sha256 or result["experiment"] != config.fingerprint
-            or result["models"] != sorted(REGISTRY) or result["mode"] == "cold-start"):
+            or result["models"] != sorted(REGISTRY) or result["mode"] not in ("sequential", "both")):
         raise ValueError("Final tuning requires matching six-model sequential comparison evidence")
     return result
 
@@ -75,7 +78,7 @@ def run_final_tuning(features_dir, comparison_dir, config, out, *, model_ids, ex
                 selections[model] = select_candidate(REGISTRY[model], config, 0, dataset.rows, parts,
                                                      grids[model], record, tracker)
         deterministic_files = [path for path in stage.iterdir() if path.name != "progress.jsonl"]
-        identity = {"schema_version": FINAL_VERSION, "purpose": "engineering", "score_use": "tuning_only",
+        identity = {"schema_version": FINAL_VERSION, "purpose": config.training.purpose, "score_use": "tuning_only",
                     "dataset": evidence["dataset"], "feature_raw_sha256": dataset.raw_sha256,
                     "experiment": config.fingerprint, "comparison": expected_comparison_fingerprint,
                     "models": models, "selections": selections, "split": fingerprint(split),
@@ -139,8 +142,8 @@ def validate_approval(approval, *, expected_approval_fingerprint, dataset, confi
             or approval.get("schema_version") != APPROVAL_VERSION or approval.get("decision") != "approved"
             or any(type(approval.get(key)) is not str or not approval[key].strip()
                    for key in ("reviewer", "review_reference"))
-            or fingerprint(approval) != expected_approval_fingerprint):
-        raise ValueError("An explicit, independently pinned manual approval is required")
+            or (expected_approval_fingerprint is not None and fingerprint(approval) != expected_approval_fingerprint)):
+        raise ValueError("An explicit manual approval matching any supplied fingerprint is required")
     binding = approval["binding"]
     if (type(binding) is not dict or binding.keys() != {"dataset", "feature_raw_sha256", "experiment", "comparison",
                                                         "models", "final_tuning_fingerprint", "selections"}
@@ -151,7 +154,7 @@ def validate_approval(approval, *, expected_approval_fingerprint, dataset, confi
     if (canonical(binding) != canonical(_approval_binding(final))
             or final["dataset"] != dataset.provenance["feature_dataset_fingerprint"]
             or final["feature_raw_sha256"] != dataset.raw_sha256 or final["experiment"] != config.fingerprint
-            or final["purpose"] != "engineering" or final["score_use"] != "tuning_only"):
+            or final["purpose"] != config.training.purpose or final["score_use"] != "tuning_only"):
         raise ValueError("Manual approval does not match the final tuning evidence or dataset")
     _check_final_selections(final_dir, final, config)
     return final
