@@ -69,7 +69,7 @@ firebase deploy --only hosting,database
 
 Firebase 設定與規則整合自 `origin/backend`；`database.rules.json` 僅允許新增、拒絕讀取或改寫。條件 B 仍使用[模擬參數](models/item_params_mock_v1.json)，新版五階段的正式校準尚待研究資料。出題表可用 `node web/scripts/generate-plans.ts` 重建。
 
-### Vercel 部署
+### Vercel 部署 
 
 - 匯入本 repo，Production Branch 設為 `main`、Framework Preset 選 Vite、Node.js 選 24.x。
 - Root Directory 設為 `web`，啟用 **Include source files outside of the Root Directory in the Build Step**，讓建置可使用 `content/` 與 `models/`。
