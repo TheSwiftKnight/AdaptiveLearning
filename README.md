@@ -79,3 +79,6 @@ Firebase 設定與規則整合自 `origin/backend`；`database.rules.json` 僅�
 - Vercel 不會部署 Firebase Security Rules。從 repo 根目錄確認 `firebase use` 的目標後，另執行 `firebase deploy --only database`。
 
 在 Emulator 或 dev 專案驗證正式版寫入時，使用虛構施測資料完成十題，確認畫面顯示上傳成功，並在對應的資料庫檢查 `/sessions` 的完整紀錄；測試版與 `/test` 不寫入資料庫。
+
+### Round1 資料說明
+目前一共有 39 筆 real data 和 101 筆 synthetic data，可以看 `round1_data.json` 和 `synthetic_data.json` 來確認，`provenance.csv` 中標示了 synthetic data 的 child_id，如訓練時需做 preprocessing 或其他操作時可使用。
