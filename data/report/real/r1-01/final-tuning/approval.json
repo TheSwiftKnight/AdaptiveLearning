@@ -1,0 +1,191 @@
+{
+  "schema_version": "t10-manual-approval-v1",
+  "decision": "approved",
+  "reviewer": "實際審核人",
+  "review_reference": "團隊討論日期或紀錄名稱",
+  "binding": {
+    "comparison": "47c2445b6ad2392d6e009666bfa690af28065816fafda6bc55b6792e19c9e159",
+    "dataset": "0717dd4dff62b90359500ae61a0dd9aa8eba389021f2ef201103b4f7d06e7468",
+    "experiment": "f50095ed303035bceafc84934d36f21fb38f4309fde1ac6cd8f1dd17f5009191",
+    "feature_raw_sha256": {
+      "feature_report.json": "e8a4062969b12f56296fa2187ff6f5916b4afc777e2b8077e184fa1aed90fe22",
+      "feature_schema.json": "a0d1f61990126a54502b5e848fc659ea5230f0c7d09364f29beb3724785b63fe",
+      "features.jsonl": "4230f478277ed4ec857841153701a25e2d9e6ce195f36f1a95e212a0792c1602"
+    },
+    "final_tuning_fingerprint": "2e65ed0e042d5566631a11c82c21dec48af07167c2b06b9356846df9c93a7f7a",
+    "models": [
+      "logistic_regression",
+      "xgboost_static"
+    ],
+    "selections": {
+      "logistic_regression": {
+        "candidate_id": "e77917094d4ddbc54eaa0571810a27d15397e89c79ae2aa68ca89f3427d2ba44",
+        "feature_names": [
+          "age_month",
+          "question_difficulty",
+          "n_options",
+          "seq_num",
+          "type_color",
+          "type_shape",
+          "type_size",
+          "type_hybrid",
+          "type_knowledge",
+          "type_logic",
+          "history_count",
+          "historical_accuracy",
+          "recent_accuracy",
+          "historical_mean_response_time",
+          "historical_mean_audio_replays"
+        ],
+        "inner_folds": [
+          {
+            "inner_fold": 0,
+            "metrics": {
+              "brier_score": 0.10121088686527449,
+              "log_loss": 0.34432063771535415
+            },
+            "seed": 43,
+            "train_child_count": 16,
+            "train_response_count": 160,
+            "validation_child_count": 6,
+            "validation_response_count": 60,
+            "warnings": []
+          },
+          {
+            "inner_fold": 1,
+            "metrics": {
+              "brier_score": 0.07455474649811021,
+              "log_loss": 0.2619529564297033
+            },
+            "seed": 44,
+            "train_child_count": 16,
+            "train_response_count": 160,
+            "validation_child_count": 6,
+            "validation_response_count": 60,
+            "warnings": []
+          },
+          {
+            "inner_fold": 2,
+            "metrics": {
+              "brier_score": 0.02595658703661133,
+              "log_loss": 0.13830512030581957
+            },
+            "seed": 45,
+            "train_child_count": 17,
+            "train_response_count": 170,
+            "validation_child_count": 5,
+            "validation_response_count": 50,
+            "warnings": []
+          },
+          {
+            "inner_fold": 3,
+            "metrics": {
+              "brier_score": 0.1054508136067758,
+              "log_loss": 0.34524327403663946
+            },
+            "seed": 46,
+            "train_child_count": 17,
+            "train_response_count": 170,
+            "validation_child_count": 5,
+            "validation_response_count": 50,
+            "warnings": []
+          }
+        ],
+        "parameters": {
+          "C": 0.1,
+          "class_weight": null
+        },
+        "pooled_metrics": {
+          "brier_score": 0.07780140015442016,
+          "log_loss": 0.2752447062083018
+        },
+        "response_count": 220,
+        "score": 0.07780140015442016
+      },
+      "xgboost_static": {
+        "candidate_id": "db24ace96b6c8c04121faadac81b0753c019e51ea24af00e0a0ac4e979829419",
+        "feature_names": [
+          "age_month",
+          "question_difficulty",
+          "n_options",
+          "seq_num",
+          "type_color",
+          "type_shape",
+          "type_size",
+          "type_hybrid",
+          "type_knowledge",
+          "type_logic"
+        ],
+        "inner_folds": [
+          {
+            "inner_fold": 0,
+            "metrics": {
+              "brier_score": 0.09391785670088725,
+              "log_loss": 0.3111049365937653
+            },
+            "seed": 43,
+            "train_child_count": 16,
+            "train_response_count": 160,
+            "validation_child_count": 6,
+            "validation_response_count": 60,
+            "warnings": []
+          },
+          {
+            "inner_fold": 1,
+            "metrics": {
+              "brier_score": 0.07535429572311828,
+              "log_loss": 0.26146420441583396
+            },
+            "seed": 44,
+            "train_child_count": 16,
+            "train_response_count": 160,
+            "validation_child_count": 6,
+            "validation_response_count": 60,
+            "warnings": []
+          },
+          {
+            "inner_fold": 2,
+            "metrics": {
+              "brier_score": 0.03041110435353595,
+              "log_loss": 0.155467432282041
+            },
+            "seed": 45,
+            "train_child_count": 17,
+            "train_response_count": 170,
+            "validation_child_count": 5,
+            "validation_response_count": 50,
+            "warnings": []
+          },
+          {
+            "inner_fold": 3,
+            "metrics": {
+              "brier_score": 0.1142408894320954,
+              "log_loss": 0.3756092207957778
+            },
+            "seed": 46,
+            "train_child_count": 17,
+            "train_response_count": 170,
+            "validation_child_count": 5,
+            "validation_response_count": 50,
+            "warnings": []
+          }
+        ],
+        "parameters": {
+          "colsample_bytree": 1.0,
+          "learning_rate": 0.1,
+          "max_depth": 5,
+          "min_child_weight": 5.0,
+          "n_estimators": 100,
+          "reg_lambda": 1.0,
+          "subsample": 1.0
+        },
+        "pooled_metrics": {
+          "brier_score": 0.07904058561237226,
+          "log_loss": 0.2768544596112132
+        },
+        "response_count": 220,
+        "score": 0.07904058561237226
+      }
+    }
+  }
+}

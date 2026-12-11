@@ -1,0 +1,33 @@
+field,value
+Data source,real
+Bank version,prototype-0.5.0
+Metadata mode,current
+Feature schema,m2-v1
+Validation policy,m1-v2
+Feature dataset fingerprint,0717dd4dff62b90359500ae61a0dd9aa8eba389021f2ef201103b4f7d06e7468
+Split fingerprint,ac3c97b1c71bb42772b81f48be11e7e42bb471fe296283de17674945b0b7ddd2
+Training config version,t6-config-v5
+Training seed,42
+Evaluated model settings,"{""logistic_regression"": {""convergence_policy"": ""fail"", ""estimator"": {""C"": 1.0, ""class_weight"": null, ""fit_intercept"": true, ""l1_ratio"": 0.0, ""max_iter"": 1000, ""solver"": ""lbfgs"", ""tol"": 0.0001}, ""imputer"": {""add_indicator"": false, ""keep_empty_features"": true, ""strategy"": ""median""}, ""scaler"": {""with_mean"": true, ""with_std"": true}, ""single_class_policy"": ""reject""}, ""per_level_irt"": {""ability_prior_mean"": 0.0, ""ability_prior_sd"": 1.0, ""difficulty_prior_mean"": 0.0, ""difficulty_prior_sd"": 3.0, ""discrimination"": 1.0, ""gradient_acceptance_atol"": 0.0001, ""guessing_policy"": ""reciprocal_n_options"", ""hessian_condition_limit"": 10000000000.0, ""hessian_step"": 0.0001, ""history_policy"": ""sequential_predict_then_observe"", ""optimizer"": ""L-BFGS-B"", ""optimizer_ftol"": 1e-13, ""optimizer_gtol"": 1e-06, ""optimizer_maxiter"": 500, ""prediction_policy"": ""eap_plugin"", ""theta_grid_size"": 161, ""theta_max"": 8.0, ""theta_min"": -8.0, ""theta_step"": 0.1}, ""per_level_mean"": {""missing_level_policy"": ""jeffreys_global_training_mean"", ""smoothing_policy"": ""jeffreys_at_boundaries""}, ""random_forest"": {""estimator"": {""bootstrap"": true, ""class_weight"": null, ""criterion"": ""gini"", ""max_depth"": 4, ""max_features"": ""sqrt"", ""min_samples_leaf"": 10, ""n_estimators"": 300, ""n_jobs"": 1}, ""imputer"": {""add_indicator"": false, ""keep_empty_features"": true, ""strategy"": ""median""}, ""single_class_policy"": ""reject""}, ""xgboost_optimized"": {""early_stopping_patience"": 30, ""estimator"": {""colsample_bytree"": 0.8, ""device"": ""cpu"", ""eval_metric"": ""logloss"", ""gamma"": 0.0, ""learning_rate"": 0.05, ""max_depth"": 3, ""min_child_weight"": 5, ""n_jobs"": 1, ""objective"": ""binary:logistic"", ""reg_alpha"": 0.0, ""reg_lambda"": 2.0, ""subsample"": 0.8, ""tree_method"": ""hist""}, ""fallback_rounds"": 100, ""inner_validation_ratio"": 0.2, ""max_rounds"": 500}, ""xgboost_static"": {""early_stopping_patience"": 30, ""estimator"": {""colsample_bytree"": 0.8, ""device"": ""cpu"", ""eval_metric"": ""logloss"", ""gamma"": 0.0, ""learning_rate"": 0.05, ""max_depth"": 3, ""min_child_weight"": 5, ""n_jobs"": 1, ""objective"": ""binary:logistic"", ""reg_alpha"": 0.0, ""reg_lambda"": 2.0, ""subsample"": 0.8, ""tree_method"": ""hist""}, ""fallback_rounds"": 100, ""inner_validation_ratio"": 0.2, ""max_rounds"": 500}}"
+Training config fingerprint,359aa9e7b298b25953a785b427450fa78ed6cac39dcd67a77cc78c99230dd532
+Evaluation config fingerprint,f45342f6a45c1c2cdd43701c16c30401c9a619771de0212bd189fcd96c5d5dff
+Evaluation implementation,t7-both-v2
+Evaluation config version,t7-config-v1
+Report version,t7-report-v1
+Dependency versions,"{""numpy"": ""2.4.6"", ""python"": ""3.11.18"", ""scikit-learn"": ""1.8.0"", ""scipy"": ""1.17.1""}"
+Training fingerprint,74131ef679274fab1593234cd18dcaf9f21ee8e19775bc85ab66b35b2a85a4fc
+Evaluation fingerprint,4b37ebc7230021efeadae60d9f45080aa2d1b287a561072245905f3241c5bc08
+Evaluation mode,both
+Evaluation profile,full
+Training budget,full
+Purpose,research
+Outer folds,5
+Evaluated models,"logistic_regression, per_level_irt, per_level_mean, random_forest, xgboost_optimized, xgboost_static"
+Bootstrap,"1000 child-level draws with replacement, seed 42, 95% percentile intervals"
+Formal evaluation eligible,True
+Eligibility reasons,
+Child count,22
+Correct count,200
+Incorrect count,20
+Response count,220
+Session count,22

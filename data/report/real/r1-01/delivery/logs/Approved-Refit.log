@@ -1,0 +1,1 @@
+﻿{"formal_research_eligible": true, "model_version": "t8-eng-de91af54be2289b86ae711df6b5ecddcbc52d9926fd57a3d2082395b6d2e3dc7", "models": ["logistic_regression", "xgboost_static"], "prediction_parity": "passed", "purpose": "research", "schema_version": "t8-engineering-bundle-v2"}
