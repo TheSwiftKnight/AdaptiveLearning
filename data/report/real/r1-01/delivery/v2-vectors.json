@@ -1,0 +1,1320 @@
+{
+  "schema_version": "t9-cross-language-v2",
+  "source": "fabricated",
+  "inference_schema_version": "t9-inference-v1",
+  "bundle": {
+    "schema_version": "t8-engineering-bundle-v2",
+    "model_version": "t8-eng-de91af54be2289b86ae711df6b5ecddcbc52d9926fd57a3d2082395b6d2e3dc7",
+    "purpose": "research",
+    "formal_research_eligible": true,
+    "runtime": {
+      "implementation": "CPython",
+      "python_version": "3.11.18"
+    },
+    "bank_version": "prototype-0.5.0",
+    "bank_fingerprint": "dc01f733d78c579b30e4cc523b9d736b1e9ff3943cf81b3f57a970deb63213dc",
+    "feature_schema_version": "m2-v1",
+    "feature_schema_fingerprint": "fc72d54b51cd68ef080fc1656267d6c6ccc41d81a973c2e5591ebf2a24b5fea2"
+  },
+  "features": {
+    "ordered_feature_names": [
+      "age_month",
+      "question_difficulty",
+      "n_options",
+      "seq_num",
+      "type_color",
+      "type_shape",
+      "type_size",
+      "type_hybrid",
+      "type_knowledge",
+      "type_logic",
+      "history_count",
+      "historical_accuracy",
+      "recent_accuracy",
+      "historical_mean_response_time",
+      "historical_mean_audio_replays"
+    ],
+    "atol": 1e-12,
+    "rtol": 0
+  },
+  "models": {
+    "logistic_regression": {
+      "implementation_version": "t6-baseline-v1",
+      "input_contract": "tabular",
+      "feature_set": "custom",
+      "ordered_feature_names": [
+        "age_month",
+        "question_difficulty",
+        "n_options",
+        "seq_num",
+        "type_color",
+        "type_shape",
+        "type_size",
+        "type_hybrid",
+        "type_knowledge",
+        "type_logic",
+        "history_count",
+        "historical_accuracy",
+        "recent_accuracy",
+        "historical_mean_response_time",
+        "historical_mean_audio_replays"
+      ],
+      "preprocessing": {
+        "method": "fitted_pipeline",
+        "missing_value_policy": "nullable null to NaN, fitted median imputation",
+        "steps": [
+          "imputer",
+          "scaler"
+        ]
+      },
+      "serialization_format": "sklearn-pipeline-joblib-v1",
+      "package_versions": {
+        "joblib": "1.6.0",
+        "numpy": "2.4.6",
+        "scikit-learn": "1.8.0",
+        "scipy": "1.17.1"
+      },
+      "tolerances": {
+        "python_atol": 1e-12,
+        "cross_language_atol": 1e-12,
+        "cross_language_comparison": "lte",
+        "rtol": 0
+      }
+    },
+    "xgboost_static": {
+      "implementation_version": "t6-xgboost-v1",
+      "input_contract": "tabular",
+      "feature_set": "custom",
+      "ordered_feature_names": [
+        "age_month",
+        "question_difficulty",
+        "n_options",
+        "seq_num",
+        "type_color",
+        "type_shape",
+        "type_size",
+        "type_hybrid",
+        "type_knowledge",
+        "type_logic"
+      ],
+      "preprocessing": {
+        "method": "native_missing",
+        "missing_value_policy": "reject missing static values"
+      },
+      "serialization_format": "xgboost-json-v1",
+      "package_versions": {
+        "numpy": "2.4.6",
+        "scikit-learn": "1.8.0",
+        "scipy": "1.17.1",
+        "xgboost": "3.2.0"
+      },
+      "tolerances": {
+        "python_atol": 1e-07,
+        "cross_language_atol": 1e-07,
+        "cross_language_comparison": "lte",
+        "rtol": 0
+      }
+    }
+  },
+  "cases": {
+    "empty_history": {
+      "request": {
+        "child_profile": {
+          "context": {
+            "session_id": "vector-session-01",
+            "child_id": "vector-child-01",
+            "bank_version": "prototype-0.5.0",
+            "round": 2,
+            "condition": "B"
+          },
+          "age_month": 60
+        },
+        "response_history": [],
+        "candidate_question_ids": [
+          "v5_level1_04",
+          "v5_level2_01",
+          "v5_level3_01",
+          "v5_level4_01",
+          "v5_level5_01"
+        ],
+        "seq_num": 1,
+        "mode": "sequential"
+      },
+      "features": [
+        {
+          "question_id": "v5_level1_04",
+          "values": [
+            60,
+            1,
+            9,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "question_id": "v5_level2_01",
+          "values": [
+            60,
+            2,
+            9,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "question_id": "v5_level3_01",
+          "values": [
+            60,
+            3,
+            9,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "question_id": "v5_level4_01",
+          "values": [
+            60,
+            4,
+            9,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "question_id": "v5_level5_01",
+          "values": [
+            60,
+            5,
+            9,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      ],
+      "expected_by_model": {
+        "logistic_regression": {
+          "model_id": "logistic_regression",
+          "model_version": "t8-eng-de91af54be2289b86ae711df6b5ecddcbc52d9926fd57a3d2082395b6d2e3dc7",
+          "seq_num": 1,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.9687216650321399
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.9633827454364882
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.954114165646497
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.9464197908563302
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.9375196744810116
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "research",
+          "formal_research_eligible": true
+        },
+        "xgboost_static": {
+          "model_id": "xgboost_static",
+          "model_version": "t8-eng-de91af54be2289b86ae711df6b5ecddcbc52d9926fd57a3d2082395b6d2e3dc7",
+          "seq_num": 1,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.980170726776123
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.980170726776123
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.980170726776123
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.980170726776123
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.9379799365997314
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "research",
+          "formal_research_eligible": true
+        }
+      },
+      "inputs_by_model": {
+        "logistic_regression": [
+          {
+            "question_id": "v5_level1_04",
+            "values": [
+              60,
+              1,
+              9,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          {
+            "question_id": "v5_level2_01",
+            "values": [
+              60,
+              2,
+              9,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          {
+            "question_id": "v5_level3_01",
+            "values": [
+              60,
+              3,
+              9,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          {
+            "question_id": "v5_level4_01",
+            "values": [
+              60,
+              4,
+              9,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          {
+            "question_id": "v5_level5_01",
+            "values": [
+              60,
+              5,
+              9,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        ],
+        "xgboost_static": [
+          {
+            "question_id": "v5_level1_04",
+            "values": [
+              60,
+              1,
+              9,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "question_id": "v5_level2_01",
+            "values": [
+              60,
+              2,
+              9,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "question_id": "v5_level3_01",
+            "values": [
+              60,
+              3,
+              9,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "question_id": "v5_level4_01",
+            "values": [
+              60,
+              4,
+              9,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "question_id": "v5_level5_01",
+            "values": [
+              60,
+              5,
+              9,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "three_response_prefix": {
+      "request": {
+        "child_profile": {
+          "context": {
+            "session_id": "vector-session-01",
+            "child_id": "vector-child-01",
+            "bank_version": "prototype-0.5.0",
+            "round": 2,
+            "condition": "B"
+          },
+          "age_month": 60
+        },
+        "response_history": [
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_01",
+            "seq_num": 1,
+            "selected_option_id": "A",
+            "response_time": 3.0,
+            "audio_replays": 0
+          },
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_02",
+            "seq_num": 2,
+            "selected_option_id": "A",
+            "response_time": 4.0,
+            "audio_replays": 1
+          },
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_03",
+            "seq_num": 3,
+            "selected_option_id": "I",
+            "response_time": 5.0,
+            "audio_replays": 2
+          }
+        ],
+        "candidate_question_ids": [
+          "v5_level1_04",
+          "v5_level2_01",
+          "v5_level3_01",
+          "v5_level4_01",
+          "v5_level5_01"
+        ],
+        "seq_num": 4,
+        "mode": "sequential"
+      },
+      "features": [
+        {
+          "question_id": "v5_level1_04",
+          "values": [
+            60,
+            1,
+            9,
+            4,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level2_01",
+          "values": [
+            60,
+            2,
+            9,
+            4,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level3_01",
+          "values": [
+            60,
+            3,
+            9,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level4_01",
+          "values": [
+            60,
+            4,
+            9,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level5_01",
+          "values": [
+            60,
+            5,
+            9,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        }
+      ],
+      "expected_by_model": {
+        "logistic_regression": {
+          "model_id": "logistic_regression",
+          "model_version": "t8-eng-de91af54be2289b86ae711df6b5ecddcbc52d9926fd57a3d2082395b6d2e3dc7",
+          "seq_num": 4,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.9963565696405423
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.9957137992107052
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.9945828566427245
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.9936291703250618
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.992508852428236
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "research",
+          "formal_research_eligible": true
+        },
+        "xgboost_static": {
+          "model_id": "xgboost_static",
+          "model_version": "t8-eng-de91af54be2289b86ae711df6b5ecddcbc52d9926fd57a3d2082395b6d2e3dc7",
+          "seq_num": 4,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.980170726776123
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.980170726776123
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.980170726776123
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.980170726776123
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.9379799365997314
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "research",
+          "formal_research_eligible": true
+        }
+      },
+      "inputs_by_model": {
+        "logistic_regression": [
+          {
+            "question_id": "v5_level1_04",
+            "values": [
+              60,
+              1,
+              9,
+              4,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              3,
+              0.6666666666666666,
+              0.6666666666666666,
+              4.0,
+              1.0
+            ]
+          },
+          {
+            "question_id": "v5_level2_01",
+            "values": [
+              60,
+              2,
+              9,
+              4,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              3,
+              0.6666666666666666,
+              0.6666666666666666,
+              4.0,
+              1.0
+            ]
+          },
+          {
+            "question_id": "v5_level3_01",
+            "values": [
+              60,
+              3,
+              9,
+              4,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              3,
+              0.6666666666666666,
+              0.6666666666666666,
+              4.0,
+              1.0
+            ]
+          },
+          {
+            "question_id": "v5_level4_01",
+            "values": [
+              60,
+              4,
+              9,
+              4,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              3,
+              0.6666666666666666,
+              0.6666666666666666,
+              4.0,
+              1.0
+            ]
+          },
+          {
+            "question_id": "v5_level5_01",
+            "values": [
+              60,
+              5,
+              9,
+              4,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              3,
+              0.6666666666666666,
+              0.6666666666666666,
+              4.0,
+              1.0
+            ]
+          }
+        ],
+        "xgboost_static": [
+          {
+            "question_id": "v5_level1_04",
+            "values": [
+              60,
+              1,
+              9,
+              4,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "question_id": "v5_level2_01",
+            "values": [
+              60,
+              2,
+              9,
+              4,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "question_id": "v5_level3_01",
+            "values": [
+              60,
+              3,
+              9,
+              4,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "question_id": "v5_level4_01",
+            "values": [
+              60,
+              4,
+              9,
+              4,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "question_id": "v5_level5_01",
+            "values": [
+              60,
+              5,
+              9,
+              4,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "frozen_prefix": {
+      "request": {
+        "child_profile": {
+          "context": {
+            "session_id": "vector-session-01",
+            "child_id": "vector-child-01",
+            "bank_version": "prototype-0.5.0",
+            "round": 2,
+            "condition": "B"
+          },
+          "age_month": 60
+        },
+        "response_history": [
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_01",
+            "seq_num": 1,
+            "selected_option_id": "A",
+            "response_time": 3.0,
+            "audio_replays": 0
+          },
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_02",
+            "seq_num": 2,
+            "selected_option_id": "A",
+            "response_time": 4.0,
+            "audio_replays": 1
+          },
+          {
+            "context": {
+              "session_id": "vector-session-01",
+              "child_id": "vector-child-01",
+              "bank_version": "prototype-0.5.0",
+              "round": 2,
+              "condition": "B"
+            },
+            "question_id": "v5_level1_03",
+            "seq_num": 3,
+            "selected_option_id": "I",
+            "response_time": 5.0,
+            "audio_replays": 2
+          }
+        ],
+        "candidate_question_ids": [
+          "v5_level1_04",
+          "v5_level2_01",
+          "v5_level3_01",
+          "v5_level4_01",
+          "v5_level5_01"
+        ],
+        "seq_num": 8,
+        "mode": "frozen_prefix"
+      },
+      "features": [
+        {
+          "question_id": "v5_level1_04",
+          "values": [
+            60,
+            1,
+            9,
+            8,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level2_01",
+          "values": [
+            60,
+            2,
+            9,
+            8,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level3_01",
+          "values": [
+            60,
+            3,
+            9,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level4_01",
+          "values": [
+            60,
+            4,
+            9,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "question_id": "v5_level5_01",
+          "values": [
+            60,
+            5,
+            9,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0.6666666666666666,
+            0.6666666666666666,
+            4.0,
+            1.0
+          ]
+        }
+      ],
+      "expected_by_model": {
+        "logistic_regression": {
+          "model_id": "logistic_regression",
+          "model_version": "t8-eng-de91af54be2289b86ae711df6b5ecddcbc52d9926fd57a3d2082395b6d2e3dc7",
+          "seq_num": 8,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.9957513506949984
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.9950023436909027
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.9936848694488379
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.992574273108958
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.9912700801214723
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "research",
+          "formal_research_eligible": true
+        },
+        "xgboost_static": {
+          "model_id": "xgboost_static",
+          "model_version": "t8-eng-de91af54be2289b86ae711df6b5ecddcbc52d9926fd57a3d2082395b6d2e3dc7",
+          "seq_num": 8,
+          "predictions": [
+            {
+              "question_id": "v5_level1_04",
+              "p_correct": 0.9685890674591064
+            },
+            {
+              "question_id": "v5_level2_01",
+              "p_correct": 0.9685890674591064
+            },
+            {
+              "question_id": "v5_level3_01",
+              "p_correct": 0.9685890674591064
+            },
+            {
+              "question_id": "v5_level4_01",
+              "p_correct": 0.9685890674591064
+            },
+            {
+              "question_id": "v5_level5_01",
+              "p_correct": 0.8896541595458984
+            }
+          ],
+          "irt": null,
+          "schema_version": "t9-inference-v1",
+          "purpose": "research",
+          "formal_research_eligible": true
+        }
+      },
+      "inputs_by_model": {
+        "logistic_regression": [
+          {
+            "question_id": "v5_level1_04",
+            "values": [
+              60,
+              1,
+              9,
+              8,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              3,
+              0.6666666666666666,
+              0.6666666666666666,
+              4.0,
+              1.0
+            ]
+          },
+          {
+            "question_id": "v5_level2_01",
+            "values": [
+              60,
+              2,
+              9,
+              8,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              3,
+              0.6666666666666666,
+              0.6666666666666666,
+              4.0,
+              1.0
+            ]
+          },
+          {
+            "question_id": "v5_level3_01",
+            "values": [
+              60,
+              3,
+              9,
+              8,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              3,
+              0.6666666666666666,
+              0.6666666666666666,
+              4.0,
+              1.0
+            ]
+          },
+          {
+            "question_id": "v5_level4_01",
+            "values": [
+              60,
+              4,
+              9,
+              8,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              3,
+              0.6666666666666666,
+              0.6666666666666666,
+              4.0,
+              1.0
+            ]
+          },
+          {
+            "question_id": "v5_level5_01",
+            "values": [
+              60,
+              5,
+              9,
+              8,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              3,
+              0.6666666666666666,
+              0.6666666666666666,
+              4.0,
+              1.0
+            ]
+          }
+        ],
+        "xgboost_static": [
+          {
+            "question_id": "v5_level1_04",
+            "values": [
+              60,
+              1,
+              9,
+              8,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "question_id": "v5_level2_01",
+            "values": [
+              60,
+              2,
+              9,
+              8,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "question_id": "v5_level3_01",
+            "values": [
+              60,
+              3,
+              9,
+              8,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "question_id": "v5_level4_01",
+            "values": [
+              60,
+              4,
+              9,
+              8,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "question_id": "v5_level5_01",
+            "values": [
+              60,
+              5,
+              9,
+              8,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+﻿{"issue_counts": {"structural_missing": 2028, "unknown_bank_version": 17}, "responses": {"correct": 200, "deduplicated": 0, "incorrect": 20, "missing": 0, "pending": 0, "quarantined_with_session": 170, "read": 390, "rejected": 0, "unreadable": 0, "valid": 220}, "sessions": {"deduplicated": 0, "pending": 0, "read": 39, "rejected": 17, "valid": 22}}
