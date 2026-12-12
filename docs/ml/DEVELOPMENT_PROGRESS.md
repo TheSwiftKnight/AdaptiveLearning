@@ -26,7 +26,7 @@
 - 最新完整 Python regression：753 collected，737 passed、0 failed、16 skipped，86.83 s。原三項失敗全數通過；15 項缺少 PowerShell、1 項需 Windows。執行環境使用本機既有 OpenMP 元件。
 - 本次 Full 整合：140 個模擬個案／1,400 筆，六模型 Baseline 及 Nested CV 的 1,630／1,630 fits、OOF／重載驗證通過；Full 逐題與固定歷史比較完成 1,000 次幼兒 bootstrap，168 筆配對 CI，逐檔雜湊核對通過。
 - 原 22 位真實幼兒的舊分組重載與保存的報告完全相同。既有 LR 的係數、版本及核准證據保留，重新訓練預測差 0，700 筆 JavaScript 比對最大差 2.22e-16。
-- 最新交接套件：`data/report/real/final-lr-delivery-20261212-01/final-lr-handoff-portable-split.zip`。後續由整合負責人接入遊戲並驗收十題流程；平台驗收尚需在 PowerShell／Windows 補跑 16 項測試。本機缺少 PowerShell，連線下載亦因 DNS 無法解析而失敗。
+- 最新交接套件：`data/report/real/final-lr-delivery-20261212-01/final-lr-handoff.zip`。後續由整合負責人接入遊戲並驗收十題流程；平台驗收尚需在 PowerShell／Windows 補跑 16 項測試。本機缺少 PowerShell，連線下載亦因 DNS 無法解析而失敗。
 - 結果與證據：[Final Tuning Report](FINAL_TUNING_REPORT.md)、[Final Model Handoff](FINAL_MODEL_HANDOFF.md)。本次驗收目錄：`data/report/real/portable-split-check-20261212-01/`。下方 2026-12-07 基準為先前工程驗收紀錄。
 
 | 任務 | 狀態 | 交付 |

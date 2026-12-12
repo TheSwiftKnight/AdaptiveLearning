@@ -2,7 +2,7 @@
 
 模型使用 C=0.1、class_weight=null，以新版 22 位真實幼兒與 48 個模擬個案，共 700 筆作答訓練。題庫為 `prototype-0.5.0`。
 
-成果 at：`data/report/real/final-lr-delivery-20261212-01/`。壓縮檔為同目錄的 `final-lr-handoff-portable-split.zip`。
+成果 ｀at：`data/report/real/final-lr-delivery-20261212-01/`。壓縮檔為同目錄的 `final-lr-handoff.zip`。
 
 ## 給遊戲整合負責人的檔案
 

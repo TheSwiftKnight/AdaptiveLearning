@@ -55,7 +55,7 @@ T7 A–D 已完成固定 Baseline 的工程驗收。Checkpoint A–D 共用 `run
 
 Inference Module & Integration Guide。提供 Python 參考實作、輸入輸出契約、操作手冊與跨語言 test vectors。其他組員負責 TypeScript、適性選題及遊戲整合。
 
-歷史手動檢查 `ml/tests/check_inference_bundle.py` 與 `ml/tests/check_inference_vectors.py` 專用於當時的 Full Bundle，未納入 Automatic Regression。現行驗收使用同一次 Synthetic run 的 Bundle、receipt 與 vectors，取得方式見 [Inference Guide](INFERENCE_INTEGRATION_GUIDE.md)。沿用 T8 本機信任、版本綁定與 Research Gate，全程使用凍結參數與已擬合的前處理。
+推論驗收使用同一次 run 的 Bundle、receipt 與 vectors，由現行自動測試及驗收腳本核對。取得方式見 [Inference Guide](INFERENCE_INTEGRATION_GUIDE.md)。沿用 T8 本機信任、版本綁定與 Research Gate，全程使用凍結參數與已擬合的前處理。
 
 | Checkpoint | 範圍與驗收 |
 |---|---|
