@@ -2,7 +2,20 @@
 
 > `archive/` 不納入 Git；本文提及的本機快照僅供歷史追溯，其他組員不必取得。需要歷史版本時可查 Git history。現行開發與驗收不依賴 archive。
 
-截至 2026-12-07。操作見 [ML README](../../ml/README.md)，規格見 [實作計畫](IMPLEMENTATION_PLAN.md)。
+截至 2026-12-12。操作見 [ML README](../../ml/README.md)，規格見 [實作計畫](IMPLEMENTATION_PLAN.md)。
+
+## 2026-12-12 最終 LR 調參與交付檢查
+
+- 使用者已確認 LR 調參報告與設定：以新版 22 real 選參，以 22 real + 48 synthetic 重訓遊戲模型；C=0.1、class_weight=null、15 欄。
+- 8 candidates / 32 fits 完成並可於本機重現。原 Baseline/Tuned 共 60 個折模型重載與 OOF 最大差 2.22e-16。
+- 70 場／700 筆通過資料驗證；220 筆真實作答完整保留，48 個模擬個案與真實幼兒代碼互斥，700 筆歷史特徵重算一致。原始資料保留。
+- v3 Bundle 分別綁定真實資料調參與混合資料重訓；重新 fit 的前處理、係數、截距及 700 筆預測與原模型一致。JavaScript 的 700 筆預測與 Python 最大差 2.22e-16。
+- 跨平台分組修復完成：outer／inner 共用版本化 `PortableGroupKFold-v1`，明定同筆數幼兒的分派順序；保留原 Golden assignment 與舊分組重載驗證。真實資料調參重跑兩次結果檔完全相同，C=0.1、class_weight=null，Brier=0.077801，與原 Windows 結果一致。
+- 最新完整 Python regression：753 collected，737 passed、0 failed、16 skipped，86.83 s。原三項失敗全數通過；15 項缺少 PowerShell、1 項需 Windows。執行環境使用本機既有 OpenMP 元件。
+- 本次 Full 整合：140 個模擬個案／1,400 筆，六模型 Baseline 及 Nested CV 的 1,630／1,630 fits、OOF／重載驗證通過；Full 逐題與固定歷史比較完成 1,000 次幼兒 bootstrap，168 筆配對 CI，逐檔雜湊核對通過。
+- 原 22 位真實幼兒的舊分組重載與保存的報告完全相同。既有 LR 的係數、版本及核准證據保留，重新訓練預測差 0，700 筆 JavaScript 比對最大差 2.22e-16。
+- 最新交接套件：`data/report/real/final-lr-delivery-20261212-01/final-lr-handoff-portable-split.zip`。後續由整合負責人接入遊戲並驗收十題流程；平台驗收尚需在 PowerShell／Windows 補跑 16 項測試。本機缺少 PowerShell，連線下載亦因 DNS 無法解析而失敗。
+- 結果與證據：[Final Tuning Report](FINAL_TUNING_REPORT.md)、[Final Model Handoff](FINAL_MODEL_HANDOFF.md)。本次驗收目錄：`data/report/real/portable-split-check-20261212-01/`。下方 2026-12-07 基準為先前工程驗收紀錄。
 
 | 任務 | 狀態 | 交付 |
 |---|---|---|

@@ -12,10 +12,13 @@ from ..models.artifacts import input_contract, publish_directory, raw_sha256, wr
 from ..models.irt import FIT_DIAGNOSTICS_REF, MODEL_ID as IRT_MODEL_ID
 from ..models.registry import REGISTRY
 from .refit import APPROVED_REFIT_VERSION, REFIT_VERSION, RefitResult
+from .augmented import AUGMENTED_REFIT_VERSION
 
 
 BUNDLE_VERSION = "t8-engineering-bundle-v1"
 APPROVED_BUNDLE_VERSION = "t8-engineering-bundle-v2"
+AUGMENTED_BUNDLE_VERSION = "t8-engineering-bundle-v3"
+PROJECTED_BUNDLE_VERSIONS = (APPROVED_BUNDLE_VERSION, AUGMENTED_BUNDLE_VERSION)
 PREPROCESSING = {
     "per_level_mean": {"method": "none"},
     "per_level_irt": {"method": "none"},
@@ -40,7 +43,7 @@ def _validate_refit(result):
                 or source["formal_research_eligible"] is not True
                 or not 0 < source["formal_round1_eligible_sessions"] == result.dataset_summary["session_count"]):
             raise ValueError("Research Bundle requires an approved eligible current real refit")
-    elif (config["schema_version"] not in (REFIT_VERSION, APPROVED_REFIT_VERSION) or config["purpose"] != "engineering"
+    elif (config["schema_version"] not in (REFIT_VERSION, APPROVED_REFIT_VERSION, AUGMENTED_REFIT_VERSION) or config["purpose"] != "engineering"
             or training["purpose"] != "engineering" or source["source_kind"] not in ("synthetic", "fixture")
             or source["formal_research_eligible"] is not False or source["formal_round1_eligible_sessions"] != 0):
         raise ValueError("Bundle export requires an Engineering refit on synthetic or fixture data")
@@ -116,7 +119,7 @@ def export_model_bundle(result: RefitResult, out: str | Path, *, bank: dict, ver
         stage = Path(temporary) / "bundle"
         stage.mkdir()
         manifest = _write_bundle(stage, result, schema, examples)
-        if manifest["schema_version"] == APPROVED_BUNDLE_VERSION:
+        if manifest["schema_version"] in PROJECTED_BUNDLE_VERSIONS:
             from .parity import verify_prediction_parity
             from .reload import load_model_bundle
 
@@ -131,7 +134,7 @@ def export_model_bundle(result: RefitResult, out: str | Path, *, bank: dict, ver
 
 def bundle_input_contract(spec, configuration):
     fields = input_contract(spec)
-    if configuration["schema_version"] == APPROVED_REFIT_VERSION and spec.feature_set is not None:
+    if configuration["schema_version"] in (APPROVED_REFIT_VERSION, AUGMENTED_REFIT_VERSION) and spec.feature_set is not None:
         from ..experiments.features import resolve_projection
 
         names = configuration["approval"]["binding"]["selections"][spec.model_id]["feature_names"]
@@ -178,8 +181,9 @@ def _write_bundle(stage, result, schema, examples):
     for path, document in documents.items():
         write_json(stage / path, document)
     payload = {
-        "schema_version": APPROVED_BUNDLE_VERSION if result.configuration["schema_version"] == APPROVED_REFIT_VERSION
-        else BUNDLE_VERSION,
+        "schema_version": (AUGMENTED_BUNDLE_VERSION if result.configuration["schema_version"] == AUGMENTED_REFIT_VERSION
+                           else APPROVED_BUNDLE_VERSION if result.configuration["schema_version"] == APPROVED_REFIT_VERSION
+                           else BUNDLE_VERSION),
         "status": "complete",
         "purpose": result.configuration["purpose"],
         "intended_use": "local_python_inference",

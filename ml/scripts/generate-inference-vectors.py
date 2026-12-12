@@ -10,7 +10,7 @@ from adaptive_ml.delivery.inference_contract import (
     CONTRACT_VERSION, HistoryResponse, InferenceContract, InferenceRequest,
 )
 from adaptive_ml.delivery.reload import validate_model_bundle
-from adaptive_ml.delivery.bundle import APPROVED_BUNDLE_VERSION
+from adaptive_ml.delivery.bundle import PROJECTED_BUNDLE_VERSIONS
 from adaptive_ml.features.build import ChildProfile, SessionContext, build_one
 from adaptive_ml.features.schema import dataset_feature_names, project_features
 from adaptive_ml.models.config import RELOAD_ATOL
@@ -71,7 +71,7 @@ def generate_vectors(path, *, expected_model_version, bank, trusted_local):
     profile, history, candidates = synthetic_inputs(bank)
     model_ids = sorted(manifest["models"])
     cases = {}
-    approved = manifest["schema_version"] == APPROVED_BUNDLE_VERSION
+    approved = manifest["schema_version"] in PROJECTED_BUNDLE_VERSIONS
     for case_id, prefix, seq_num, mode in (
         ("empty_history", (), 1, "sequential"),
         ("three_response_prefix", history, 4, "sequential"),

@@ -113,9 +113,23 @@ T7 呈現六模型與 Baseline／Tuned 對照，由團隊選定模型。全資�
 
 Checkpoint C 的配對區間共用同一組幼兒重抽樣，條件於兩組已生成的 held-out 預測。全資料 Group CV 的分數只用於所選模型的最終調參。人工核准契約已可用 Synthetic／Fixture 驗證全量重訓與交接。合格當前 Real R1 沿用相同三階段與 v2 Bundle。比較涵蓋全六模型，Delivery 只重訓人工確認的子集與固定輪數。確認檔綁定實際證據；程式內部保存指紋，可選填舊 pin。研究指標、範圍、輪數採用規則與部署選擇由團隊討論，以下待決事項仍待確認。
 
+## 2026-12-12 最終 LR 調參決策
+
+使用者確認團隊已選定 Logistic Regression，並明確選擇：**以新版 22 位真實幼兒決定超參數，再以 22 real + 48 synthetic 學習遊戲模型的最後係數**。不納入 prototype-0.4.2 的 17 real / 53 synthetic，不把 48 synthetic 算作實收受試者。
+
+本次沿用 r1-01 已綁定的原搜尋政策：15 欄 optimized、4-fold GroupKFold、seed 42、Sequential Brier；C 為 0.01/0.1/1/10，class_weight 為 null/balanced。32 次 fit 完成，選出 C=0.1、class_weight=null；使用者已確認報告與設定，700 筆全量重訓及模型交接數值檢查完成。全資料搜尋分數僅供調參，模型泛化表現另看既有真實資料 OOF；增強後模型的效果由新 Round 2 真實幼兒驗證。
+
+Mixed cohort 須標記 synthetic / engineering。原 synthetic 新版 48 場中有 15 個 child ID 含非法 0/1；僅在新副本一致重編 ID 並保存對照，70 場/700 筆通過 T1/T3。生成器程式、設定及 seed 未交付，不宣稱這批 synthetic 可重現或與驗證幼兒獨立。
+
+現有 refit-approved 綁定調參與重訓使用同一 T4；不得將 22 real 的 approval-request 用於 70 mixed 資料，亦不得修改既有綁定來放行。本次以獨立的 v3 增強重訓流程保存 real-only 調參來源與 mixed 重訓來源，沿用 engineering 資格限制。兩批資料、核准紀錄、700 筆前處理及模型預測已核對；跨平台分組修復已通過完整 Python 回歸與 140 人 Full Nested CV；PowerShell／Windows 補跑列為部署前驗收事項。實測及交接見 [Final Tuning Report](FINAL_TUNING_REPORT.md) 與 [Final Model Handoff](FINAL_MODEL_HANDOFF.md)。
+
+## 2026-12-12 跨平台分組修復
+
+延續最後檢查，使用者同意繼續修復分組重現性。新建 outer／inner folds 採 `PortableGroupKFold-v1`：作答筆數降序、同筆數以 `child_id` 降序，再放入當前筆數最少的折，同量時優先較小 fold ID。這明確定義原 GroupKFold 在同筆數幼兒間的處理順序，並重現既有 140 人驗收的幼兒分派。新的分組指紋包含實作版本；既有研究分組與交付模型保留，重載沿用保存的分組。
+
 ## 待團隊確認
 
-- [TBD] 正式選模準則、參數合法範圍及部署格式。
+- [TBD] 正式報告如何陳述既有六模型選模理由及最終部署格式；LR 與本次調參資料政策已確認，見上節。
 - [TBD] T8 正式 XGBoost 全量重訓的 boosting rounds 來源與決定規則。工程測試用呼叫端明示的固定輪數。
 
 - [TBD] 正式比較時如何權衡校準、預測誤差與部署成本？誰核定最終版本及其設定？

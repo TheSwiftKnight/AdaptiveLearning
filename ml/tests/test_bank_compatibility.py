@@ -8,6 +8,7 @@ from adaptive_ml.data.split import load_splits
 from conftest import CURRENT_BANK, CURRENT_PLANS, HISTORICAL_BANK, HISTORICAL_PLANS
 from test_split import _run
 from training_support import read_json, read_jsonl
+from test_group_kfold import assert_legacy_split_identity
 
 
 METADATA = {
@@ -132,6 +133,7 @@ def test_acceptance_current_bank_140_children(tmp_path):
         report = read_json(features / "feature_report.json")
         assert report["feature_set_dimensions"] == {"static": 10, "optimized": 15}
         assert report["schema_fingerprint"] == "fc72d54b51cd68ef080fc1656267d6c6ccc41d81a973c2e5591ebf2a24b5fea2"
+        assert_legacy_split_identity(split, "499bc82c052460cd578286c3c3b0c6bc3e4f897b5dfd62c5a63a3c52e33be567")
         records = read_jsonl(features / "features.jsonl")
         assert Counter(row["features"]["history_count"] for row in records) == dict.fromkeys(range(10), 140)
         assert Counter(row["features"]["question_difficulty"] for row in records) == LEVEL_EXPOSURE
@@ -155,5 +157,5 @@ def test_acceptance_current_bank_140_children(tmp_path):
     assert runs[0][5] == {
         "child_assignment_fingerprint": "7c20caceefb42f0e0631ca461ef7201c3f660f0510cfd165a6b7423f7049dbcf",
         "response_assignment_fingerprint": "7c92fa77983dd93f52524013a605764d849da1b6f2ee65785a9dd8288fa516ff",
-        "split_fingerprint": "499bc82c052460cd578286c3c3b0c6bc3e4f897b5dfd62c5a63a3c52e33be567",
+        "split_fingerprint": "afddb680c002846ee7397e5cf80dc3a18c2a948aedfb0b48ef058367b313cd13",
     }

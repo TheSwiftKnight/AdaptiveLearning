@@ -325,6 +325,8 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 
 Engineering Bundle 以新目錄原子發布，記錄模型版本、來源與訓練身分、特徵契約、fitted model 與前處理、合計訓練摘要及逐檔 SHA-256。推論範例由綁定題庫及虛構場次建立。匯出格式供本機 Python 使用，正式部署格式 **[TBD]**。
 
+2026-12-12 遊戲模型交付採 LR：以當前 22 位真實幼兒的分組 CV 選參，經使用者確認後，以同版 22 real + 48 synthetic 重訓。新增 v3 Engineering Bundle，分別保存調參來源、核准紀錄與重訓資料綁定；匯出前核對真實作答及特徵完整保留於重訓資料。v1/v2 保持既有契約。遊戲另取得同模型版本的 JSON（補值、標準化、係數、截距）及 Python 參考預測向量，以供 JavaScript 實作與比對。
+
 ML 統一驗收腳本在終端顯示已完成的測試或階段及耗時。執行中的階段在沒有內部計數時定期更新耗時。進度通道獨立於 CLI JSON、原始日誌、報告與 JUnit XML。
 
 Automatic 把本次 pytest 產物隔離在 `pytest-temp/`，成功後可整目錄清理。正式驗收報告、日誌與 JUnit 位於該目錄之外。Synthetic 成功後可清理明列的可重建目錄，並保留正式證據、評估產物及主 Engineering Bundle。Real 保留本機產物。
@@ -347,6 +349,7 @@ Automatic 把本次 pytest 產物隔離在 `pytest-temp/`，成功後可整目�
 
 **資料切分（避免資料洩漏）**
 - 正式研究用 **五折 GroupKFold，以 `child_id` 分組**。六種比較模型共用同一份 T5 outer fold assignments，同一個孩子的所有場次都進入同一個 test fold。T5 以 T4 特徵資料集的語意指紋綁定切分；小樣本 smoke 模式供工程驗證。產物使用從 0 起算的 fold ID。詳見 [ML Data Schema](docs/ml/DATA_SCHEMA.md)。
+- **跨平台分組重現**：新建 outer／inner folds 使用版本化的 GroupKFold 實作，依幼兒作答筆數由多至少分派；筆數相同時依 `child_id` 降序，分派到目前作答筆數最少的折，同量時取較小 fold ID。分組產物記錄實作版本。既有已保存的分組、模型與評估維持原紀錄，重載時核對保存的 assignments 與指紋。
 - **新孩子情境（cold-start）**：既有 ML 規劃固定前 k 題（k = 0、3、5）作為歷史，三組共用 Q6–Q10 為預測目標。k = 0 使用空歷史，各模型依其輸入契約預測。正式研究的目標定義待團隊確認 **[TBD]**。
 - 140 位孩子做 5-fold，每個 fold 的 test 約有 28 位孩子、280 筆作答。
 - 題目參數 b 只能用 train fold 的資料估計。

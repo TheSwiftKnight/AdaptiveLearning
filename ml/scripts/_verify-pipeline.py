@@ -15,7 +15,7 @@ from xml.etree import ElementTree
 
 
 DATASET_ID = "f04b8e3562fb5bb457f239c47d97dd06af5fb5921e609a5251a81cf284528bbc"
-SPLIT_ID = "499bc82c052460cd578286c3c3b0c6bc3e4f897b5dfd62c5a63a3c52e33be567"
+SPLIT_ID = "afddb680c002846ee7397e5cf80dc3a18c2a948aedfb0b48ef058367b313cd13"
 MODELS = {
     "logistic_regression", "per_level_irt", "per_level_mean", "random_forest",
     "xgboost_optimized", "xgboost_static",
