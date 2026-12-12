@@ -67,7 +67,7 @@ firebase use
 firebase deploy --only hosting,database
 ```
 
-Firebase 設定與規則整合自 `origin/backend`；`database.rules.json` 僅允許新增、拒絕讀取或改寫。條件 B 仍使用[模擬參數](models/item_params_mock_v1.json)，新版五階段的正式校準尚待研究資料。出題表可用 `node web/scripts/generate-plans.ts` 重建。
+Firebase 設定與規則整合自 `origin/backend`；`database.rules.json` 僅允許新增、拒絕讀取或改寫。條件 B 使用已交付的[凍結 LR](models/game-lr.json)，預設選預測答對率最接近 92% 的題目；啟動時核對模型與配對題庫雜湊。測試版開啟 `/test?inspect=1` 可查看候選排名並下載十題證據。[LR 整合驗收與試玩](docs/game/LR_INTEGRATION.md) 說明實機操作、跨語言重播及 Emulator 驗收。出題表可用 `node web/scripts/generate-plans.ts` 重建。
 
 ### Vercel 部署 
 

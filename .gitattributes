@@ -1,0 +1,2 @@
+# The runtime verifies the exact bytes of this frozen delivery on every platform.
+models/game-lr.json -text

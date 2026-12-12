@@ -310,3 +310,11 @@ select:disabled { opacity: 1; color: var(--muted); }
 .fireworks i { position: absolute; color: var(--spark); font-style: normal; font-size: 28px; animation: firework 1.6s ease-out both; }
 @keyframes firework { from { transform: translate(-50%, -50%) rotate(var(--angle)) translateX(0) scale(.3); opacity: 0; } 20% { opacity: 1; } to { transform: translate(-50%, -50%) rotate(var(--angle)) translateX(var(--distance)) scale(1); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fireworks i { animation: none; transform: translate(-50%, -50%) rotate(var(--angle)) translateX(var(--distance)); } }
+/* Opt-in integration inspection, outside the ordinary child-facing flow. */
+.lr-inspect { margin: 1rem auto; padding: 1rem; max-width: 960px; background: white; border: 1px solid #ccd5df; border-radius: 12px; font-size: 14px; }
+.lr-inspect p, .lr-inspect code { overflow-wrap: anywhere; }
+.lr-inspect pre { white-space: pre-wrap; }
+.lr-table { overflow: auto; max-height: 240px; }
+.lr-inspect table { width: 100%; border-collapse: collapse; }
+.lr-inspect th, .lr-inspect td { padding: .4rem; text-align: left; white-space: nowrap; }
+.lr-chosen { background: #d9f2df; font-weight: bold; }
