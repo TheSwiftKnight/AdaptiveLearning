@@ -60,3 +60,9 @@ database-debug.log*
 !/data/report/real/
 /data/report/real/*
 !/data/report/real/.gitkeep
+# Local integration toolchain and browser evidence
+/.tools/
+/web/dist-e2e/
+/web/test-results/
+/web/playwright-report/
+/test-results/

@@ -4,6 +4,18 @@
 
 截至 2026-12-12。操作見 [ML README](../../ml/README.md)，規格見 [實作計畫](IMPLEMENTATION_PLAN.md)。
 
+## 2026-12-12 LR 遊戲接線
+
+- 使用者於 90%／92% 實玩後確認預設 92%。凍結 LR 直接在瀏覽器預測，條件 B 選最接近該場目標的候選題，同分隨機；不輸出 mock IRT θ／SE。新場次 `lr-target-v2`，測試版 `?inspect=1&target=0.9` 可比較 90%；歷史 v1／80%、v2／90% 證據及待傳紀錄保持可驗證、可重送。SPEC、型別與 RTDB 規則支援一致。目標值非已驗證的幼兒最佳值。
+- 原始 `game-lr.json` 已匯入 `models/`；完整交接包存本機 ignored 交付目錄。啟動核對模型及配對題庫 SHA-256，不符合就停止；平板不需 Python 或額外推論服務。
+- 最新前端回歸 24/24 通過，含 92% 預設、90% 測試隔離與動態標籤；原三組 Python 參考特徵及機率 parity 仍通過，容差 1e-12。正式／測試 build、TypeScript 檢查與題庫檢查通過。交付 JS 15/15 重播與音檔完整性已於先前驗證，未修改模型或音檔。
+- 最新 Chrome 實玩為 90%、92% 各三種玩法、共六場 B，真實音檔、十題及下載證據重算均完成，最大差 2.22e-16。[比較結果與操作](../game/LR_TARGET_COMPARISON.md)：第五關題數，全對／全錯／前五對後五錯分別為 90% 的 7／5／6，92% 的 5／3／5。全錯離開第五關的題序由 90% 第七題提前至 92% 第五題；未宣稱成效或校準改善。90% 第一輪語音等待逾時未列通過，保留紀錄，第二輪完成。
+- 最終預設 92% 的完整 Chrome 平板視窗回歸 4/4 通過（5.5 min），涵蓋無比較參數時的十題證據重算／測試版不寫入、A→B 與 B→A 各兩場實際 Firebase adapter／Emulator 上傳且第十題前無寫入、不重複題，以及長按作廢不上傳。下載證據確認預設 0.92。最新摘要、證據與截圖：`data/report/lr-default92-acceptance-20261212-01/`；90%／92% 比較彙總另存 `data/report/lr-target90-92-comparison-20261212-01/`。
+- Firebase adapter／RTDB 規則驗收通過，拒絕錯誤模型版本、目標、缺政策、非法／缺機率及 mock θ，保留 create-only／拒絕讀取。交接待補的 15 項 PowerShell cleanup 與 Windows transient-lock 測試已補跑：16/16 通過（14.11 s）。未重新執行完整 Python 模型訓練回歸或 Joblib 參考推論；本機 Python／科學套件版本與交付環境不同。
+- 試玩與證據操作：[LR 整合指南](../game/LR_INTEGRATION.md)。剩餘：實際 iPad／Android 語音、觸控、十題與耗時確認；正式部署與實際 DB 的 Round 2 入口開放另行授權。本次未 commit、push 或部署。
+- 使用者實玩疑義後，另以真實 Chrome／音檔完成 60 月齡三場：全對 10/10、全錯 0/10、前五對後五錯 5/10；三份下載證據重算均通過。三場均第一題第 2 關、其後九題第 5 關；第十題答前預測分別 87.93%、84.07%、84.97%。此為播完即點的特定測試，反應時間非固定 3 秒。顯示工程接線正確尚不能證明適性效果；目前模型與 80% 政策在此測例未產生不同難度路徑，需研究端檢查模型歷史敏感度與政策，再決定是否調整。證據與第 1／6／10 題截圖：`data/report/lr-play-patterns-20261212-01/`；未修改凍結模型或選題政策。
+- [預測偏高與政策調查](../game/LR_POLICY_INVESTIGATION.md)：本機新版 22 場的非空歷史僅 2/198 低於 50%，皆為第 2 題前；模型正確率從全錯改全對只增加 0.328303 logit，並有題序／歷史長度共同下降、反應時間與重播高敏感度。9 個目標 × 5 情境 × 3 玩法共 135 場／1,350 次決策的機制掃描完成。比較後依使用者確認採預設 92%、測試比較 90%；凍結模型未變，原始資料僅讀取匿名彙總，未重訓。
+
 ## 2026-12-12 最終 LR 調參與交付檢查
 
 - 使用者已確認 LR 調參報告與設定：以新版 22 real 選參，以 22 real + 48 synthetic 重訓遊戲模型；C=0.1、class_weight=null、15 欄。
@@ -14,7 +26,7 @@
 - 最新完整 Python regression：753 collected，737 passed、0 failed、16 skipped，86.83 s。原三項失敗全數通過；15 項缺少 PowerShell、1 項需 Windows。執行環境使用本機既有 OpenMP 元件。
 - 本次 Full 整合：140 個模擬個案／1,400 筆，六模型 Baseline 及 Nested CV 的 1,630／1,630 fits、OOF／重載驗證通過；Full 逐題與固定歷史比較完成 1,000 次幼兒 bootstrap，168 筆配對 CI，逐檔雜湊核對通過。
 - 原 22 位真實幼兒的舊分組重載與保存的報告完全相同。既有 LR 的係數、版本及核准證據保留，重新訓練預測差 0，700 筆 JavaScript 比對最大差 2.22e-16。
-- 最新交接套件：`data/report/real/final-lr-delivery-20261212-01/final-lr-handoff-portable-split.zip`。後續由整合負責人接入遊戲並驗收十題流程；平台驗收尚需在 PowerShell／Windows 補跑 16 項測試。本機缺少 PowerShell，連線下載亦因 DNS 無法解析而失敗。
+- 最新交接套件：`data/report/real/final-lr-delivery-20261212-01/final-lr-handoff.zip`。後續由整合負責人接入遊戲並驗收十題流程；平台驗收尚需在 PowerShell／Windows 補跑 16 項測試。本機缺少 PowerShell，連線下載亦因 DNS 無法解析而失敗。
 - 結果與證據：[Final Tuning Report](FINAL_TUNING_REPORT.md)、[Final Model Handoff](FINAL_MODEL_HANDOFF.md)。本次驗收目錄：`data/report/real/portable-split-check-20261212-01/`。下方 2026-12-07 基準為先前工程驗收紀錄。
 
 | 任務 | 狀態 | 交付 |

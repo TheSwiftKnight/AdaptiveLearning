@@ -66,6 +66,8 @@ export interface SessionDraft extends Setup {
   started_at: number
   bank_version: string
   model_version: string | null
+  selection_policy?: 'lr-target-v1' | 'lr-target-v2'
+  target_probability?: number
   app_version: string
   device: string
   responses: Record<string, Response>

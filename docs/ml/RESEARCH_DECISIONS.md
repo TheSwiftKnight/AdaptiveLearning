@@ -78,7 +78,7 @@ Checkpoint A 核准共用訓練基礎設施。Checkpoint B 核准 Per-level Mean
 |SPEC §5.3 描述 Admin SDK 匯出|後端負責交付本機 JSON；ML 從本機讀取開始。資料庫管理、Firebase 部署與匯出作業由其他人負責。|
 |SPEC §5.5 與附錄仍列 Round 1 排法 TBD／試玩|本次依現行題庫及預先產生的 140 份 plans 規劃。舊版曝光結果屬歷史開發驗收。|
 |SPEC §6 的六模型比較與固定猜測 IRT|正式 IRT 使用五個 per-level b。選模兼顧 Round 1 評估與部署需求。|
-|SPEC FR-9 描述 IRT 驅動的前端選題|現況使用 mock IRT。ML 負責序列化與候選題機率介面；適性選題策略與前端整合由其他組員負責。|
+|SPEC FR-9 的前端選題|2026-12-12 使用者於 90%／92% 實玩後確認預設最接近 92%，取代原 mock IRT 選題；不記錄 mock θ／SE，測試版可比較 90%。目標值是試玩設計設定，不是已證實的幼兒最佳值。前端整合與驗收依 SPEC FR-9。|
 |SPEC §7.2–7.3 包含獨立測驗與效度／效率比較|無獨立參考測驗。此次交付以 Round 1 預測評估為主；Round 2 正式分析待施測設計確認後另定。|
 
 ML 負責 ingestion、validation、cleaning、synthetic generator、features、校準／訓練、驗證比較、實驗報告、模型匯出、推論、測試及文件。題庫設計、遊戲與前端開發、招募、收案及參考測驗設計均在其他分工。正式原始作答、個別識別碼、憑證與逐筆產物留在受控目錄。

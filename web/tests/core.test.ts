@@ -127,7 +127,7 @@ test('EAP matches the Python reference for 3-, 6- and 9-option items', () => {
     correct: index % 3 !== 0,
   }))
   const histories = [[], observations.slice(0, 1), observations.slice(0, 3), observations]
-  const expected = JSON.parse(execFileSync('python3', ['tests/irt-reference.py'], {
+  const expected = JSON.parse(execFileSync(process.env.PYTHON ?? (process.platform === 'win32' ? 'python' : 'python3'), ['tests/irt-reference.py'], {
     input: JSON.stringify(histories),
     encoding: 'utf8',
   }))

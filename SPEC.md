@@ -137,15 +137,17 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
 - FR-8.1 每位孩子做兩個 session：**A** 非適性（固定順序）和 **B** ML-based Adaptive，各 10 題。140 × 20 = **約 2,800 筆作答**。
 - FR-8.2 用 counterbalancing：隨機分成一半 A→B、一半 B→A，每組 70 人。施測者依分派結果在前端選擇順序，同一次施測的兩場沿用該順序。
 - FR-8.3 兩個條件都從**同一個題庫抽題**，可以用 Round 1 用過的題目，因為是不同的孩子。同一個孩子在 A 和 B 之間不能出現重複題。
-- FR-8.4 每個條件都從相同的初始 θ（prior）開始，只用該條件裡已經作答的資料更新 θ。
+- FR-8.4 每個條件都從空歷史開始，只使用該條件裡已完成的正式作答。歷史 IRT 模式另從相同初始 θ（prior）開始；目前 LR 不輸出 θ。
 - FR-8.6 條件 A 的固定題組在 5 個關卡之間要平衡，而且所有 Round 2 孩子都做同一份題組。這樣才能拿來做 §7.1 的外部驗證，也能和條件 B 公平比較。
 - FR-8.5 模型和題目參數用 Round 1 結束時凍結的版本，並記錄 `model_version`。
 
 ### FR-9 適性選題引擎（條件 B）
-- FR-9.1 流程：出題 → 記錄作答 → 更新 θ（用 EAP，並算出 SE）→ 預測候選題的答對率 → 選下一題 → 重複，共 10 題。
-- FR-9.2 選題規則：在這個孩子沒做過的題目中，選 **Fisher information 最大**的那題。因為有猜對的機率（見 §6 任務 B），資訊量最大的題目會比目前 θ 稍微難一點，不是剛好等於 θ。同一關卡有多題時，隨機挑一題。
-- FR-9.3 每一步的 θ、SE、所選題目和預測機率都要記錄下來。
-- FR-9.4 選題邏輯寫在前端（`web/src/adaptive/`，純函式），模型參數從凍結的 `models/item_params_vX.json` 讀取。
+- FR-9.1 2026-12-12 使用者確認：條件 B 使用最終凍結 LR，流程為同場正式題答前歷史 → 預測合法候選題答對率 → 選題 → 記錄作答，重複共 10 題。第一題使用空歷史；練習及另一場資料不進入特徵。
+- FR-9.2 2026-12-12 使用者於 90%／92% 實玩後確認：預設選擇 `abs(p_correct - 0.92)` 最小的候選題。92% 為目標答對率，不是最低門檻或已證實的幼兒最佳值。無候選題接近目標時仍選最近者；距離差小於 1e-12 視為同分並隨機選取，測試注入固定亂數。排除本場及同幼兒另一場已曝光題目，並沿用條件 A 保留題組規則。
+- FR-9.3 新場次記錄完整 `model_version`、`selection_policy = lr-target-v2`、預設 `target_probability = 0.92` 及每題答前 `p_predicted`。歷史 v2／0.9、v1／0.8 資料及待傳紀錄仍可驗證與重送。LR 不產生 θ、SE，故不寫入 mock IRT 診斷；歷史 IRT 紀錄與獨立 EAP parity 測試保留。
+- FR-9.4 推論與選題寫在前端（`web/src/adaptive/`，純函式），使用原封不動的 `models/game-lr.json` 及配對題庫。模型隨網站一起發布，平板不需 Python 或額外推論服務。部署前驗證交付 SHA-256、完整模型版本及配對向量；機率容差 1e-12。
+- FR-9.5 測試版 `?inspect=1` 提供模型身分、候選題機率、選題距離、特徵與耗時，完成後可下載含十題決策的測試證據，不寫入資料庫。本機 Emulator 允許正式版 Round 2 驗收；實際資料庫的正式入口維持 Round 1，Round 2 正式施測開放另行確認。
+- FR-9.6 只有測試版且 `inspect=1` 時，`target=0.9` 可比較 90%；其餘入口維持預設 92%。檢查面板、下載證據及驗證器都使用該場實際目標。
 
 ---
 
@@ -188,6 +190,8 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
     uploaded_at: number           // ServerValue.TIMESTAMP
     bank_version: string
     model_version: string | null
+    selection_policy: "lr-target-v2"  // LR 條件 B 必填；歷史可為 lr-target-v1 或省略
+    target_probability: 0.92         // LR 條件 B 必填；v2 可比較 0.9，歷史 v1 為 0.8
     app_version: string
     device: string                // userAgent 簡述
     responses: {
@@ -212,7 +216,8 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
 | `response_time` | float | **秒**，從第一次語音播完到點擊 |
 | `audio_replays` | int | 重播次數 |
 | `presented_at` | number | 題目出現的時間（ms epoch） |
-| `theta_before`, `se_before`, `p_predicted`, `theta_after`, `se_after` | float | 只有條件 B 才有 |
+| `p_predicted` | float | LR 條件 B 必填，為選題當下、尚未回答的答對機率 |
+| `theta_before`, `se_before`, `theta_after`, `se_after` | float（選用） | 歷史 IRT 條件 B 使用；目前 LR 不輸出 |
 
 ### 5.3 分析用格式（一列 = 一次作答）
 - 離線匯入時把 session 的欄位（`child_id`、`age_month`、`round`、`condition`、`started_at`…）**複製到每一列 response**，變成一張平的表。
@@ -434,7 +439,7 @@ Checkpoint D 以 seed 42 對幼兒整群、有放回重抽樣（Full 1,000 次�
 
 題庫、語音、共同校準題與出題表均為原型素材，幼教系審查與 Round 1 正式出題排法仍為 **[TBD]**。Round 1 試玩使用事先產生的 140 份出題表，依第一至第五階段順序出題。Round 2 試玩可手動選擇 A→B 或 B→A。跨裝置的正式分派仍待研究團隊確認。
 
-條件 B 使用模擬題目難度及 §6 的 IRT 機率與 EAP。正式版使用 Firebase RTDB 上傳，開發環境只使用 Emulator。試玩紀錄請使用虛構的施測資料。
+條件 B 使用 FR-9 的凍結 LR 與預設 92% 目標選題政策，測試版可比較 90%。正式版使用 Firebase RTDB 上傳，開發環境只使用 Emulator。試玩紀錄請使用虛構的施測資料。
 
 ### 語音交付（2026-11-23）
 
