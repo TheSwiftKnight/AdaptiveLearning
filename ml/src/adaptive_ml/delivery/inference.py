@@ -9,7 +9,7 @@ from ..experiments.search import projection_spec
 from ..models import irt
 from ..models.inputs import probabilities, project_model_inputs
 from ..models.registry import REGISTRY
-from .bundle import APPROVED_BUNDLE_VERSION
+from .bundle import PROJECTED_BUNDLE_VERSIONS
 from .inference_contract import IRTDiagnostics, InferenceContract, InferenceRequest, InferenceResult
 from .reload import load_model_bundle_with_manifest
 
@@ -27,7 +27,7 @@ class InferencePredictor:
         )
         self._contract = InferenceContract._from_validated_manifest(manifest, bank_snapshot)
         self._specs = {model_id: REGISTRY[model_id] for model_id in self._models}
-        if manifest.get("schema_version") == APPROVED_BUNDLE_VERSION:
+        if manifest.get("schema_version") in PROJECTED_BUNDLE_VERSIONS:
             for model_id, metadata in manifest["models"].items():
                 if metadata["feature_set"] == "custom":
                     projection = FeatureProjection(tuple(metadata["ordered_feature_names"]))

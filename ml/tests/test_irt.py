@@ -449,7 +449,7 @@ def test_current_fold_three_numerical_acceptance(tmp_path):
 
     features, folds = pipeline(tmp_path, children=140)
     split = load_splits(features, folds)
-    assert split.report["fingerprints"]["split_fingerprint"] == "499bc82c052460cd578286c3c3b0c6bc3e4f897b5dfd62c5a63a3c52e33be567"
+    assert split.report["fingerprints"]["split_fingerprint"] == "afddb680c002846ee7397e5cf80dc3a18c2a948aedfb0b48ef058367b313cd13"
     assert split.report["input_provenance"]["feature_dataset_fingerprint"] == "f04b8e3562fb5bb457f239c47d97dd06af5fb5921e609a5251a81cf284528bbc"
     records = split.get_fold(3).train_records
     candidates = irt.project_candidates(records)

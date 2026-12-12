@@ -16,6 +16,7 @@ from adaptive_ml.models.inputs import positive_class_probabilities, project_matr
 from adaptive_ml.models.train import run_training, validate_oof
 from conftest import HISTORICAL_BANK, HISTORICAL_PLANS
 from test_split import _rewrite_valid_derivative, _run
+from test_group_kfold import assert_legacy_split_identity
 from training_support import (MODEL_IDS, REGISTRY, ProbabilityDouble, pipeline, read_json, read_jsonl,
                               training_inputs)
 
@@ -200,7 +201,8 @@ def test_acceptance_140_children(tmp_path, monkeypatch):
     assert report["inputs"]["bank_fingerprint"] == "187acfb44350d83c6223682233595328f54fb23d8cec9bdcf579db3fb22d114f"
     assert report["inputs"]["plans_fingerprint"] == "6e890e4c819349b299118362b2ad3a97e8f259233cc38c5279e03a4bab0b4e69"
     assert report["inputs"]["feature_dataset_fingerprint"] == "67949c3f5917fe7a0f2bea25f3bbad23280c04b5ac97ec8b65d88b676a442616"
-    assert report["inputs"]["split_fingerprint"] == "3a6942dece4d2e880e37ecacc294a1747781bf23bab9d8f193f324023349bb14"
+    assert report["inputs"]["split_fingerprint"] == "2ce3082ffc608710d111e1eba115c554abfa3bab9752b906733be93e93b7ec44"
+    assert_legacy_split_identity(split, "3a6942dece4d2e880e37ecacc294a1747781bf23bab9d8f193f324023349bb14")
     assert report["inputs"]["formal_round1_eligible_sessions"] == 0
     assert report["inputs"]["formal_research_eligible"] is False
     assert report["run"]["actual_fold_count"] == 5 and report["run"]["test_only"] is True

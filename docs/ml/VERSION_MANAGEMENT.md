@@ -28,6 +28,8 @@ T3 report 保存 `bank_fingerprints` 與 `plan_fingerprints`，以版本為鍵�
 
 `load_splits` 依 T4 語意指紋重新驗證資料及對照；標籤或觀測變動即使產生同樣的分組也需要新切分產物。同版號的正式題庫或出題表指紋變更時，切分及載入都拒收原 T4 產物。正式資料於 repo 讀取目前兩份文件以核對識別，題目 metadata 取 T4 記錄。
 
+2026-12-12 新建分組的實作身分升為 `adaptive_ml.data.group_kfold.PortableGroupKFold-v1`，明定同筆數幼兒按匿名代碼降序、同量折按 fold ID 升序。140 人 seed 42 的幼兒與逐題 assignment fingerprints 維持原 Golden；當前題庫的新 split fingerprint 為 `afddb680c002846ee7397e5cf80dc3a18c2a948aedfb0b48ef058367b313cd13`，僅因配置中的演算法身分改變。驗收同時保留原演算法身分的 Golden 對照。舊分組可依已保存的 assignments 重載，新建 inner assignments 亦記錄實作身分。
+
 `scikit-learn==1.8.0` 鎖定重現所使用的 splitter 版本，符合 Python 3.11+，支援明示 `shuffle=False` 和 `random_state=None`。已在 Python 3.13.2 驗證。後續若升級 scikit-learn，應檢查 assignment 差異並保留實際版本與新切分指紋。 [PyPI 套件資料](https://pypi.org/project/scikit-learn/1.8.0/) · [GroupKFold API](https://scikit-learn.org/1.8/modules/generated/sklearn.model_selection.GroupKFold.html)
 
 ## T6 設定與訓練產物版本

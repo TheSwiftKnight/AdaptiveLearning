@@ -16,8 +16,10 @@ from ..models.config import TrainingConfig, validate_config
 from ..models.irt import FIT_DIAGNOSTICS_REF, MODEL_ID as IRT_MODEL_ID, PARAMETER_VERSION, configured_profile
 from ..models.registry import REGISTRY, package_versions
 from ..models.xgboost_models import MODEL_FEATURE_SETS, validate_refit_rounds
-from .bundle import APPROVED_BUNDLE_VERSION, BUNDLE_VERSION, PREPROCESSING, _inference_examples, bundle_input_contract
+from .bundle import (APPROVED_BUNDLE_VERSION, AUGMENTED_BUNDLE_VERSION, PROJECTED_BUNDLE_VERSIONS,
+                     BUNDLE_VERSION, PREPROCESSING, _inference_examples, bundle_input_contract)
 from .refit import APPROVED_REFIT_VERSION, REFIT_VERSION
+from .augmented import AUGMENTED_REFIT_VERSION, validate_transfer
 
 
 DOCUMENTS = {"feature_schema.json", "refit_config.json", "training_summary.json", "inference_examples.json"}
@@ -83,7 +85,7 @@ def _check_config(document, manifest):
         "training_configuration": config.document(), "training_configuration_fingerprint": training_hash,
         "xgboost_rounds": rounds,
     }
-    if manifest["schema_version"] == APPROVED_BUNDLE_VERSION:
+    if manifest["schema_version"] in PROJECTED_BUNDLE_VERSIONS:
         approval = document["approval"]
         binding = approval["binding"]
         source = manifest["input_provenance"]
@@ -91,8 +93,9 @@ def _check_config(document, manifest):
                 or any(type(approval.get(key)) is not str or not approval[key].strip()
                        for key in ("reviewer", "review_reference"))
                 or fingerprint(approval) != document["approval_fingerprint"]
-                or binding["dataset"] != source["feature_dataset_fingerprint"]
-                or binding["feature_raw_sha256"] != manifest["input_raw_sha256"]
+                or (manifest["schema_version"] == APPROVED_BUNDLE_VERSION and (
+                    binding["dataset"] != source["feature_dataset_fingerprint"]
+                    or binding["feature_raw_sha256"] != manifest["input_raw_sha256"]))
                 or binding["models"] != ids or set(binding["selections"]) != set(ids)
                 or not all(_digest(binding[key]) for key in ("comparison", "experiment", "final_tuning_fingerprint"))
                 or type(document["seed"]) is not int or not 0 <= document["seed"] < 2**32):
@@ -108,6 +111,10 @@ def _check_config(document, manifest):
                 raise ValueError("Approved Bundle boosting rounds mismatch")
         expected.update(schema_version=APPROVED_REFIT_VERSION, seed=document["seed"], approval=approval,
                         approval_fingerprint=document["approval_fingerprint"])
+        if manifest["schema_version"] == AUGMENTED_BUNDLE_VERSION:
+            validate_transfer(document, manifest)
+            expected.update(schema_version=AUGMENTED_REFIT_VERSION,
+                            **{key: document[key] for key in ("tuning_provenance", "target_binding", "cohort")})
     if (config.purpose != manifest["purpose"] or canonical(document) != canonical(expected)
             or fingerprint(document) != manifest["refit_configuration_fingerprint"]
             or training_hash != manifest["training_configuration_fingerprint"]
@@ -143,6 +150,10 @@ def _check_documents(documents, manifest, bank):
         raise ValueError("Bundle inference examples disagree with the bound bank")
     _check_config(documents["refit_config.json"], manifest)
     summary = documents["training_summary.json"]
+    if manifest["schema_version"] == AUGMENTED_BUNDLE_VERSION:
+        cohort = documents["refit_config.json"]["cohort"]
+        if cohort["real_sessions"] + cohort["synthetic_sessions"] != summary["session_count"]:
+            raise ValueError("Augmented cohort counts disagree with training summary")
     if (summary.keys() != {"child_count", "session_count", "response_count", "correct_count", "incorrect_count"}
             or any(type(count) is not int or count < 0 for count in summary.values())
             or not 0 < summary["child_count"] <= summary["session_count"]
@@ -159,7 +170,7 @@ def _preflight(root, expected_model_version, bank):
     header = {**HEADER, "schema_version": bundle_version}
     if bundle_version == APPROVED_BUNDLE_VERSION and manifest.get("purpose") == "research":
         header.update(purpose="research", formal_research_eligible=True)
-    if (bundle_version not in (BUNDLE_VERSION, APPROVED_BUNDLE_VERSION) or manifest.keys() != HEADER.keys() | {
+    if (bundle_version not in (BUNDLE_VERSION, *PROJECTED_BUNDLE_VERSIONS) or manifest.keys() != HEADER.keys() | {
         "input_provenance", "input_raw_sha256", "refit_configuration_fingerprint",
         "training_configuration_fingerprint", "runtime", "models", "artifact_raw_sha256",
         "bundle_fingerprint", "model_version",
@@ -190,7 +201,7 @@ def _preflight(root, expected_model_version, bank):
             "implementation_version": spec.implementation_version, "package_versions": package_versions(spec),
             "preprocessing": PREPROCESSING[model_id],
         }
-        if bundle_version == APPROVED_BUNDLE_VERSION and spec.feature_set is not None:
+        if bundle_version in PROJECTED_BUNDLE_VERSIONS and spec.feature_set is not None:
             expected.update({key: metadata[key] for key in ("feature_set", "ordered_feature_names", "feature_dimension")})
         if canonical(metadata) != canonical(expected):
             raise ValueError(f"Incompatible Bundle model metadata or path for {model_id}")

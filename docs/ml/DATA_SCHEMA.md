@@ -280,6 +280,8 @@ Python 入口 `adaptive_ml.experiments.nested.run_nested_training(features_dir, 
 
 `formal` 預設五折，至少需要五位幼兒。`smoke` 接受 2–5 折，實際折數取請求值和幼兒數的較小值，至少兩折。兩種模式的 `test_fold` 均從 0 起算。一折的 train 集合由所有 `test_fold` 與該折不同的列組成。`formal_protocol` 表示採用正式五折規格，`formal_research_eligible` 與 `formal_round1_eligible_sessions` 表示原資料資格，fixture 與 synthetic 的正式資格為 false／0。
 
+新建 `split_configuration.algorithm` 為 `adaptive_ml.data.group_kfold.PortableGroupKFold-v1`。分組依幼兒筆數降序，同筆數時依 `child_id` 降序；每次放入當前筆數最少的折，同量取較小 fold ID。Inner 與 Final Tuning 的 assignments 同樣保存 `algorithm`。舊 `sklearn.model_selection.GroupKFold` 分組可依原 assignments、配置及指紋重載；新的演算法身分會產生新的 split 指紋。
+
 每折保存 train/test 幼兒、場次、列數、正誤數與答對率、關卡及題型分布。關卡 1–5 和六個題型保留零計數，歷史資料觀察到第六關也記錄。月齡統計以逐題列為權重，提供月齡計數及最小值、最大值和平均值。單類和缺關警示保存在 `warnings`。彙總報告省略幼兒或場次識別，逐筆對照留在 Git 忽略的資料目錄。
 
 ```python
@@ -389,6 +391,12 @@ Reliability 表的 `child_count` 與 `positive_count` 為箱內分母。其 `row
 `artifact_raw_sha256` 以相對 POSIX 路徑綁定每個發布檔案，manifest 本身由 `bundle_fingerprint` 綁定。計算指紋時，取 manifest 移除 `bundle_fingerprint`、`model_version` 後的 canonical JSON 做 SHA-256。整個 Bundle 的 `model_version` 為 `t8-eng-<bundle_fingerprint>`，多模型 Bundle 以 `models` 下的 model ID 指定候選模型。選取子集時只發布指定模型的模型檔與診斷。
 
 v1 來源限 Synthetic／Fixture，Bundle 只保存合計統計及虛構示例，不含來源路徑、逐筆訓練特徵或實際的幼兒／場次身分。SHA-256 用於完整性核對。包含 joblib 的產物僅適用於可信本機載入。TypeScript 部署格式待確認。
+
+### v3：真實資料選參、混合資料重訓的 LR 交付
+
+`t8-engineering-bundle-v3` 使用 `t8-augmented-refit-v1` 配置。`tuning_provenance` 與 `approval.binding` 綁定真實幼兒調參資料；`target_binding`、manifest 的 `input_provenance` 與 `input_raw_sha256` 綁定混合重訓資料。`cohort` 保存真實／模擬場次數及保留的真實特徵指紋。匯出前逐筆核對真實作答與答前特徵，並確認新增模擬個案的幼兒代碼互斥。Bundle 使用 `purpose=engineering`、`formal_research_eligible=false`，只包含 Logistic Regression。
+
+遊戲檔 `game-logistic-regression-v1` 由已重載的模型匯出：`model_version`、`bank_version`、`ordered_feature_names`、`imputer_statistics`、`scaler_mean`、`scaler_scale`、`coefficients`、`intercept`、`positive_class=1` 與 `parameters`。各欄依序補值、標準化，再計算線性分數與 sigmoid；相同版本的 `t9-cross-language-v2` 向量核對特徵順序及候選題預測。當前交付詳見 [Final Model Handoff](FINAL_MODEL_HANDOFF.md)。
 
 ## T8 Checkpoint C Bundle 驗證與重載
 
