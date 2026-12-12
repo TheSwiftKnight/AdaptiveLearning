@@ -18,6 +18,112 @@
           }
         }
       }
+    },
+    "selection_diagnostics": {
+      "$sid": {
+        ".write": "!data.exists()",
+        ".validate": "newData.hasChildren([\"schema_version\",\"session_id\",\"model_version\",\"model_sha256\",\"bank_version\",\"bank_sha256\",\"selection_policy\",\"target_probability\",\"completed_at\",\"uploaded_at\",\"feature_names\",\"initial_seen\",\"decisions\"]) && root.child('sessions').child($sid).child('condition').val() == 'B' && root.child('sessions').child($sid).child('round').val() == 2 && newData.child('session_id').val() == $sid && newData.child('schema_version').val() == 'selection-diagnostics-v1' && newData.child('model_version').val() == root.child('sessions').child($sid).child('model_version').val() && newData.child('bank_version').val() == root.child('sessions').child($sid).child('bank_version').val() && newData.child('selection_policy').val() == root.child('sessions').child($sid).child('selection_policy').val() && newData.child('target_probability').val() == root.child('sessions').child($sid).child('target_probability').val() && newData.child('completed_at').val() == root.child('sessions').child($sid).child('ended_at').val()",
+        "schema_version": {
+          ".validate": "newData.val() == 'selection-diagnostics-v1'"
+        },
+        "session_id": {
+          ".validate": "newData.isString() && newData.val() == $sid"
+        },
+        "model_version": {
+          ".validate": "newData.isString()"
+        },
+        "bank_version": {
+          ".validate": "newData.isString()"
+        },
+        "selection_policy": {
+          ".validate": "newData.isString()"
+        },
+        "model_sha256": {
+          ".validate": "newData.val() == '3c3ff2deb7fbf1d632796ce0bc70e6174cdeff80a089cc268531a9510de0f2c7'"
+        },
+        "bank_sha256": {
+          ".validate": "newData.val() == 'f7cfb149f03d3a00b3afddfd646d26610b2b0998bf4d2fc47d1d3ffbfd6bb5e4'"
+        },
+        "completed_at": {
+          ".validate": "newData.isNumber()"
+        },
+        "uploaded_at": {
+          ".validate": "newData.isNumber() && newData.val() == now"
+        },
+        "target_probability": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 1"
+        },
+        "feature_names": {
+          ".validate": "newData.hasChildren([\"0\",\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"11\",\"12\",\"13\",\"14\"])",
+          "$index": {
+            ".validate": "$index.matches(/^(1[0-4]|[0-9])$/) && newData.isString()"
+          }
+        },
+        "initial_seen": {
+          ".validate": "newData.hasChildren([\"count\"]) && (newData.child('count').val() == 0 || newData.child('question_ids').exists())",
+          "count": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 200"
+          },
+          "question_ids": {
+            "$index": {
+              ".validate": "$index.matches(/^[0-9]+$/) && newData.isString()"
+            }
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        },
+        "$other": {
+          ".validate": "false"
+        },
+        "decisions": {
+          ".validate": "newData.hasChildren([\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\"])",
+          "$seq": {
+            ".validate": "$seq.matches(/^(10|[1-9])$/) && newData.hasChildren([\"seq_num\",\"history_count\",\"elapsed_ms\",\"selected_question_id\",\"candidates\"]) && newData.child('selected_question_id').val() == root.child('sessions').child($sid).child('responses').child($seq).child('question_id').val() && newData.child('candidates').child(newData.child('selected_question_id').val()).child('selected').val() == true && newData.child('seq_num').val() + '' == $seq && newData.child('history_count').val() == newData.child('seq_num').val() - 1",
+            "seq_num": {
+              ".validate": "newData.isNumber()"
+            },
+            "history_count": {
+              ".validate": "newData.isNumber()"
+            },
+            "elapsed_ms": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "selected_question_id": {
+              ".validate": "newData.isString()"
+            },
+            "candidates": {
+              "$qid": {
+                ".validate": "newData.hasChildren([\"level\",\"p_correct\",\"distance\",\"selected\",\"values\"]) && newData.child('selected').val() == ($qid == newData.parent().parent().child('selected_question_id').val()) && (newData.child('selected').val() == false || (newData.child('p_correct').val() == root.child('sessions').child($sid).child('responses').child($seq).child('p_predicted').val() && newData.child('level').val() == root.child('sessions').child($sid).child('responses').child($seq).child('question_difficulty').val()))",
+                "level": {
+                  ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5 && newData.val() % 1 == 0"
+                },
+                "p_correct": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
+                },
+                "distance": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
+                },
+                "selected": {
+                  ".validate": "newData.isBoolean()"
+                },
+                "values": {
+                  ".validate": "newData.hasChildren([\"0\",\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"11\",\"12\",\"13\",\"14\"])",
+                  "$index": {
+                    ".validate": "$index.matches(/^(1[0-4]|[0-9])$/) && (newData.isNumber() || ($index.matches(/^(11|12|13|14)$/) && newData.val() == 'missing'))"
+                  }
+                },
+                "$other": {
+                  ".validate": "false"
+                }
+              }
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -76,3 +76,30 @@ export interface SessionDraft extends Setup {
 export interface CompletedSession extends SessionDraft {
   ended_at: number
 }
+
+export interface SelectionDiagnostics {
+  schema_version: 'selection-diagnostics-v1'
+  session_id: string
+  model_version: string
+  model_sha256: string
+  bank_version: string
+  bank_sha256: string
+  selection_policy: string
+  target_probability: number
+  completed_at: number
+  feature_names: string[]
+  initial_seen: { count: number; question_ids: string[] }
+  decisions: Record<string, {
+    seq_num: number
+    history_count: number
+    elapsed_ms: number
+    selected_question_id: string
+    candidates: Record<string, {
+      level: number
+      p_correct: number
+      distance: number
+      selected: boolean
+      values: (number | 'missing')[]
+    }>
+  }>
+}

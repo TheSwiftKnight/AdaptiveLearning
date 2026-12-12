@@ -17,6 +17,7 @@ import {
   type Database,
 } from 'firebase/database'
 import type { CompletedSession } from '../types/index.ts'
+import type { SelectionDiagnostics } from '../adaptive/diagnostics.ts'
 
 // ── 型別定義 ──────────────────────────────────────────────────────────────────
 
@@ -92,6 +93,12 @@ export async function uploadSession(
   await set(sessionRef, payload)
 
   return { ok: true, uploadedAt: Date.now() }
+}
+
+/** Called only after the corresponding completed responses have uploaded. */
+export async function uploadDiagnostics(id: string, payload: SelectionDiagnostics, testing: boolean) {
+  if (testing) return
+  await set(ref(getDb(), `selection_diagnostics/${id}`), { ...payload, uploaded_at: serverTimestamp() })
 }
 
 /**
