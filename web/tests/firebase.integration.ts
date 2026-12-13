@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url'
 import { build } from 'vite'
 import { loadDeliveryModel, selectNext, SELECTION_POLICY, TARGET_PROBABILITY } from '../src/adaptive/lr.ts'
 import { adaptivePool } from '../src/setup/plans.ts'
+import { decisionEvidence } from '../src/adaptive/inspect.ts'
+import { buildDiagnostics } from '../src/adaptive/diagnostics.ts'
+import { verifyDiagnostics } from '../scripts/diagnostics-report.mjs'
 
 const output = mkdtempSync(join(tmpdir(), 'shape-hunt-firebase-'))
 const namespace = 'demo-shape-hunt-default-rtdb'
@@ -14,6 +17,7 @@ const origin = 'http://127.0.0.1:9000'
 const testRunPrefix = `lr-${Date.now()}-`
 async function admin(path: string) {
   if (path.startsWith('sessions/')) path = path.replace('sessions/', `sessions/${testRunPrefix}`)
+  if (path.startsWith('selection_diagnostics/')) path = path.replace('selection_diagnostics/', `selection_diagnostics/${testRunPrefix}`)
   const res = await fetch(`${origin}/${path}.json?ns=${namespace}`, { headers: { Authorization: 'Bearer owner' } })
   assert.equal(res.status, 200)
   return res.json()
@@ -30,7 +34,7 @@ try {
     .replaceAll('"firebase/database"', JSON.stringify(import.meta.resolve('firebase/database')))
   const { writeFileSync } = await import('node:fs')
   writeFileSync(join(output, 'firebase.mjs'), source)
-  const { uploadSession: uploadAdapter, ensureChild } = await import(pathToFileURL(join(output, 'firebase.mjs')).href)
+  const { uploadSession: uploadAdapter, uploadDiagnostics: diagnosticAdapter, ensureChild } = await import(pathToFileURL(join(output, 'firebase.mjs')).href)
   const uploadSession = (id: string, payload: any, testing: boolean) => uploadAdapter(testRunPrefix + id, payload, testing)
   const session = JSON.parse(readFileSync(new URL('../../data/synthetic/completed_session.json', import.meta.url), 'utf8'))
   session.child_id = 'K7F3QM'
@@ -73,9 +77,11 @@ try {
     target_probability: TARGET_PROBABILITY, responses: {} as Record<string, any> }
   const progress = { round: 2 as const, assignment: 0, seen: [] as string[], completed: [] }
   const history: any[] = []
+  const decisions: ReturnType<typeof decisionEvidence>[] = []
   for (let seq = 1; seq <= 10; seq++) {
     const decision = selectNext(predictor, 60, history, adaptivePool(bank.items, progress), () => 0)
     const item = decision.selected.item
+    decisions.push(decisionEvidence(decision))
     const response = { seq_num: seq, question_id: item.item_id, question_difficulty: item.level,
       question_type: item.question_type, n_options: 9, selected_option: 0,
       selected_option_id: item.options[0].option_id, is_correct: item.options[0].option_id === item.correct_option_id,
@@ -85,6 +91,39 @@ try {
   lrSession.age_month = 60
   await uploadSession('integration-lr-complete', lrSession, false)
   const savedLR = await admin('sessions/integration-lr-complete')
+  const diagnosticId = testRunPrefix + 'integration-lr-complete'
+  const diagnostic = buildDiagnostics(diagnosticId, lrSession, [], decisions)
+  await diagnosticAdapter(diagnosticId, diagnostic, true)
+  assert.equal(await admin('selection_diagnostics/integration-lr-complete'), null)
+  const badCases: Record<string, (payload: any) => void> = {
+    'wrong-session': (d) => { d.session_id = 'other' },
+    'wrong-model': (d) => { d.model_version = 'mock' },
+    'wrong-target': (d) => { d.target_probability = 0.9 },
+    'wrong-choice': (d) => { d.decisions['1'].selected_question_id = 'nonexistent' },
+    'incomplete': (d) => { delete d.decisions['10'] },
+    'bad-probability': (d) => { Object.values(d.decisions['1'].candidates).forEach((c: any) => { c.p_correct = 1.1 }) },
+    'bad-feature': (d) => { Object.values(d.decisions['1'].candidates).forEach((c: any) => { c.values = [1] }) },
+    'extra-decision': (d) => { d.decisions['11'] = d.decisions['10'] },
+  }
+  for (const [name, mutate] of Object.entries(badCases)) {
+    const invalid = structuredClone(diagnostic)
+    mutate(invalid)
+    await assert.rejects(diagnosticAdapter(diagnosticId, invalid, false), name)
+  }
+  await assert.rejects(diagnosticAdapter(testRunPrefix + 'orphan', { ...diagnostic, session_id: testRunPrefix + 'orphan' }, false))
+  await assert.rejects(diagnosticAdapter(testRunPrefix + 'integration-complete', { ...diagnostic, session_id: testRunPrefix + 'integration-complete' }, false))
+  await diagnosticAdapter(diagnosticId, diagnostic, false)
+  const savedDiagnostic = await admin('selection_diagnostics/integration-lr-complete')
+  assert.equal(verifyDiagnostics(diagnosticId, savedLR, savedDiagnostic).verification.questions, 10)
+  assert.equal(Object.keys(savedDiagnostic.decisions['1'].candidates).length, decisions[0].candidates.length)
+  assert.deepEqual(savedDiagnostic.decisions['1'].candidates[decisions[0].selected_question_id].values.slice(11),
+    ['missing', 'missing', 'missing', 'missing'])
+  await assert.rejects(diagnosticAdapter(diagnosticId, diagnostic, false))
+  const diagnosticRead = await fetch(`${origin}/selection_diagnostics/${diagnosticId}.json?ns=${namespace}`)
+  assert.equal(diagnosticRead.status, 401)
+  const diagnosticDelete = await fetch(`${origin}/selection_diagnostics/${diagnosticId}.json?ns=${namespace}`, { method: 'DELETE' })
+  assert.equal(diagnosticDelete.status, 401)
+  assert.deepEqual(await admin('sessions/integration-lr-complete'), savedLR)
   assert.equal(savedLR.model_version, predictor.model_version)
   assert.equal(savedLR.target_probability, 0.92)
   await uploadSession('integration-lr-legacy-80', { ...lrSession, selection_policy: 'lr-target-v1', target_probability: 0.8 }, false)
@@ -113,7 +152,7 @@ try {
   assert.equal(read.status, 401)
   const deleted = await fetch(`${origin}/sessions/${testRunPrefix}integration-complete.json?ns=${namespace}`, { method: 'DELETE' })
   assert.equal(deleted.status, 401)
-  console.log('PASS: real Firebase adapter → local RTDB; LR ten-question predictions/version, rejected bad model/target/policy/probability/mock theta; server timestamp, test-mode no-op, deny reads/overwrites/deletes/incomplete sessions')
+  console.log('PASS: real Firebase adapter → local RTDB; responses unchanged; ten complete diagnostic decisions replayed; missing inputs preserved; test no-op; reject orphan/A/mismatch/incomplete/invalid/overwrite/read/delete; legacy session rules preserved')
 } finally {
   rmSync(output, { recursive: true, force: true })
 }

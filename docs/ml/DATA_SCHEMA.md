@@ -10,9 +10,12 @@
 /children/{child_id}/created_at
 /sessions/{session_id}/{session 欄位}
 /sessions/{session_id}/responses/{1 … 10}/{response 欄位}
+/selection_diagnostics/{session_id}  # B 場獨立選題診斷，不加入 session/response 或 Sheet 欄位
 ```
 
-SOURCE：`web/src/firebase/index.ts:73 uploadSession,101 ensureChild`、`database.rules.json:2–18`。根層拒讀寫；上述兩種記錄只准新增，無 Auth。child 與 session 是兩次獨立 set。題庫與模型由應用程式帶入。正式研究的平表粒度為一筆有效正式作答，主鍵為 (session_id, seq_num)；session_id 從路徑取出。SPEC §5.3 的 time_stamp 是 started_at 別名，RTDB 沒有獨立同名欄位。
+SOURCE：歷史 child/session 契約見 `web/src/firebase/index.ts`、`database.rules.json`。根層拒讀寫；記錄只准新增，無 Auth。child 與 session 是兩次獨立 set。題庫與模型由應用程式帶入。正式研究的平表粒度為一筆有效正式作答，主鍵為 (session_id, seq_num)；session_id 從路徑取出。SPEC §5.3 的 time_stamp 是 started_at 別名，RTDB 沒有獨立同名欄位。
+
+2026-12-12 新增獨立 `selection-diagnostics-v1` 契約：型別見 `web/src/types/index.ts:SelectionDiagnostics`，操作與完整結構見 [LR 診斷保存與驗收](../game/LR_DIAGNOSTICS.md)。B 的十次選題保存當時全部候選、選中標記、機率、距離及特徵；`values` 中的缺值用字串 `missing`，`initial_seen.count=0` 時 `question_ids` 可因 RTDB 空集合語意而省略。診斷在完成十題及作答成功後獨立 set；不增加原 session、response、Sheet 欄位。原作答分析須匯出 sessions 子樹或用診斷報告工具拆分 root，不放寬 ML 的未知欄位及研究資格檢查。
 
 ## 2. Participant-level Schema
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { MODEL_SHA256, MODEL_VERSION, buildFeatures, loadDeliveryModel } from '../../src/adaptive/lr.ts'
@@ -93,7 +93,7 @@ test('built website uses delivered model: ten real-audio questions, downloadable
 })
 
 for (const first of ['A', 'B'] as const) {
-  test(`built website → real Firebase adapter → Emulator: ${first} first, two complete nonoverlapping sessions`, async ({ page }) => {
+  test(`built website → real Firebase adapter → Emulator: ${first} first, two complete nonoverlapping sessions`, async ({ page }, testInfo) => {
     const before = await database()
     const existing = new Set(Object.keys(before?.sessions ?? {}))
     await setup(page, false, first)
@@ -105,6 +105,8 @@ for (const first of ['A', 'B'] as const) {
     await page.locator('#setup-form button[type=submit]').click()
     await playSession(page, false, undefined, async () => { expect(await database()).toEqual(between) })
     await expect(page.locator('#finish-status')).toContainText('成功上傳')
+    await expect(page.locator('#lr-inspect')).toHaveCount(0)
+    await expect(page.locator('#download-evidence')).toHaveCount(0)
     const after = await database()
     const added: any[] = Object.entries(after.sessions).filter(([id]) => !existing.has(id)).map(([, session]) => session)
     expect(added).toHaveLength(2)
@@ -117,6 +119,23 @@ for (const first of ['A', 'B'] as const) {
     const idsA = new Set(Object.values(a.responses).filter(Boolean).map((row: any) => row.question_id))
     for (const row of Object.values(b.responses).filter(Boolean) as any[]) expect(idsA.has(row.question_id)).toBeFalsy()
     expect(typeof b.uploaded_at).toBe('number')
+    const bId = Object.entries(after.sessions).find(([id, value]) => !existing.has(id) && (value as any).condition === 'B')![0]
+    const aId = Object.entries(after.sessions).find(([id, value]) => !existing.has(id) && (value as any).condition === 'A')![0]
+    const diagnostic = after.selection_diagnostics[bId]
+    expect(diagnostic.session_id).toBe(bId)
+    expect(after.selection_diagnostics[aId]).toBeUndefined()
+    expect(Object.values(diagnostic.decisions).filter(Boolean)).toHaveLength(10)
+    expect(diagnostic.decisions[1].history_count).toBe(0)
+    expect(diagnostic.decisions[10].history_count).toBe(9)
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('shape-hunt:diagnostics:v1:pending:')))).toEqual([])
+    const exportPath = testInfo.outputPath('firebase-root.json')
+    writeFileSync(exportPath, JSON.stringify({ sessions: { [bId]: b, [aId]: a }, selection_diagnostics: { [bId]: diagnostic } }, null, 2))
+    const report = JSON.parse(execFileSync(process.execPath,
+      [fileURLToPath(new URL('../../scripts/diagnostics-report.mjs', import.meta.url)), exportPath, testInfo.outputPath('diagnostic-report')], { encoding: 'utf8' }))
+    expect(report.verified_sessions).toBe(1)
+    expect(report.decisions).toBe(10)
+    expect(report.missing_diagnostics).toEqual([])
+    await testInfo.attach('Firebase responses and diagnostics', { path: exportPath, contentType: 'application/json' })
   })
 }
 

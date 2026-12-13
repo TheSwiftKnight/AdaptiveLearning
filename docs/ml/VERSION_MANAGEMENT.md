@@ -79,3 +79,4 @@ Checkpoint D 沿用兩份 `t7-config-v1` 設定範本及 A–C 的既有 `t7-art
 ## T10 及 Bundle 交付版本
 
 `t10-experiment-v1`接受 engineering / research；Config 指紋不授予資料資格。`t8-engineering-bundle-v2` 及 `t8-eng-` 為歷史格式識別，實際用途依已驗 manifest 的 purpose 與資格欄位判斷。每次正式 run 保留原 Config、證據及 receipt；不可自行改寫已綁定檔案。交付時一併提供配對題庫、完整 Bundle、vectors 與可信版本紀錄。跨電腦續跑限制見 Experiment Guide。
+ 

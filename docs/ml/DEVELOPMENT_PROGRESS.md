@@ -4,6 +4,23 @@
 
 截至 2026-12-12。操作見 [ML README](../../ml/README.md)，規格見 [實作計畫](IMPLEMENTATION_PLAN.md)。
 
+## 2026-12-13 正式 Firebase 寫入驗證
+
+- 使用者明確授權：只新增診斷節點規則及全新驗證 session／診斷，不得修改或刪除任何既有資料。唯讀保存線上規則並於部署前再核對；以獨立設定部署，只新增 `selection_diagnostics`，讀回確認原 `.read`、`.write`、`children`、`sessions` 規則完整保留。沒有部署整份本機規則，也沒有部署前端。
+- 使用遊戲原本的 `uploadSession`／`uploadDiagnostics`，以未登入 Firebase client SDK 成功寫入正式 `shape-hunt-prod-default-rtdb`；沒有用管理員權限繞過資料寫入規則。只有兩個新路徑：`sessions/653476f1c46d4734b51f1344907fb0c5` 及同 ID 的 `selection_diagnostics`。沒有寫 children 或 Google Sheets，沒有更新／刪除既有紀錄。
+- 驗證資料是合成十題，`app_version=verification-only-20261213`、`device=synthetic-lr-write-verification-not-a-child`，不得當真實幼兒資料。寫入前兩路徑均確認不存在；寫入後原 43 筆 session 鍵保留，新增恰一筆 session 及一筆診斷。
+- 只以管理權限讀回這次新資料；十筆作答、十次決策、455 筆候選重算通過，最大機率差 0，無缺診斷。全部欄位與送出內容一致，僅 uploaded_at 為伺服器時間戳。備份規則、寫入路徑稽核、新資料、CSV 與摘要留存本機 ignored `data/report/firebase-live-verification-20261213-01/`，未自動清除雲端驗證紀錄。
+- 本次證明現有程式到正式 Firebase 的 SDK 寫入與讀回，不是正式網站瀏覽器端到端驗收。正式 Round 2 仍未開放；使用者已要求提交診斷分支並開獨立 PR，後續仍需 review／合併及前端部署。已確認整合 PR #12 合併，但其較嚴格的 sessions 規則未在本次雲端驗證部署，不可誤認整份 repo 規則已同步上線。
+
+## 2026-12-12 正式版選題診斷（獨立分支）
+
+- `feat/lr-decision-records` 接續整合 commit `f321b86`／PR #12。原 session、response、Google Sheets 格式不變，B 另存 `selection_diagnostics/{session_id}`：版本／雜湊、初始曝光、十次決策及全部候選的特徵、機率、距離、選中標記。模型與 92% 政策未改。
+- 完成十題後診斷進獨立待傳佇列；原作答成功後才送，失敗提供獨立補送，不重傳作答或 Sheet。測試版不寫 DB；正式版不顯示候選表或下載。create-only 診斷規則核對已存在 B 場、選中題與機率、特徵形狀，禁止公開讀取、覆寫與刪除。
+- 前端 27/27、TypeScript、題庫驗證、正式／測試建置通過；Firebase 真實 adapter／Emulator 驗收通過，含診斷讀回重算、缺值保留、舊 session 規則，以及無對應場次／A／不完整／錯誤版本／目標／候選資料的拒絕。
+- 完整 Chrome 真實音檔驗收 4/4 通過（案例約 5.5 分鐘；Windows 預覽子程序收尾另需停止已核對 PID，測試主程序正常 exit 0，總 6.8 分鐘）。測試版無寫入、A→B／B→A 兩種順序、作廢不上傳均通過。兩個 B 從 Emulator 讀回，共 20 次決策、910 筆候選，重算最大差 0、無缺診斷；兩個 A 均無診斷。
+- 離線工具 `web/scripts/diagnostics-report.mjs` 驗證 root 匯出並另產生摘要 CSV、候選 CSV、缺診斷清單與 sessions-only JSON，不放寬原 ML 匯入檢查。操作與欄位見 [LR 診斷指南](../game/LR_DIAGNOSTICS.md)。實際 JSON／CSV／驗收摘要保留在本機 ignored `data/report/lr-diagnostics-acceptance-20261212-01/`。
+- 本分支尚未 commit、push 或部署。實機驗收、正式 Round 2 開放及 Firebase 規則／前端部署仍待另行處理。若 create-only 診斷已寫入但瀏覽器跨重新載入遺失確認，可能留待傳需授權人員匯出核對；不自動覆寫或視為成功。
+
 ## 2026-12-12 LR 遊戲接線
 
 - 使用者於 90%／92% 實玩後確認預設 92%。凍結 LR 直接在瀏覽器預測，條件 B 選最接近該場目標的候選題，同分隨機；不輸出 mock IRT θ／SE。新場次 `lr-target-v2`，測試版 `?inspect=1&target=0.9` 可比較 90%；歷史 v1／80%、v2／90% 證據及待傳紀錄保持可驗證、可重送。SPEC、型別與 RTDB 規則支援一致。目標值非已驗證的幼兒最佳值。
