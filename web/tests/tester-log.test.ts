@@ -65,6 +65,8 @@ test('failed Sheet logs survive reload with original tester and omit responses',
 
 function scriptHarness() {
   const rows: unknown[][] = []
+  const openedBooks: string[] = []
+  const openedSheets: string[] = []
   let locked = false
   const range = (row: number, column: number, count: number, width: number) => ({
     setFontWeight() {}, setNumberFormat() {},
@@ -89,7 +91,10 @@ function scriptHarness() {
   const context = vm.createContext({
     console: { error() {} },
     SpreadsheetApp: {
-      openById: () => ({ getSheetByName: () => sheet }),
+      openById: (bookId: string) => {
+        openedBooks.push(bookId)
+        return { getSheetByName: (name: string) => { openedSheets.push(name); return sheet } }
+      },
       flush: () => { assert.equal(locked, true) },
     },
     LockService: { getScriptLock: () => ({
@@ -104,12 +109,59 @@ function scriptHarness() {
     },
   })
   vm.runInContext(readFileSync(new URL('../../docs/google-sheets/Code.gs', import.meta.url), 'utf8'), context)
-  return { rows, context }
+  return { rows, context, openedBooks, openedSheets }
 }
 
 const record: TesterLog = {
   session_id: id, tester_id: 'T01', tester_name: '蔡佳蓁',
   completed_at: Date.now() - 1000, child_id: 'ABC234', age_month: 50, round: 1, condition: 'R1',
+}
+
+for (const order of [['A', 'B'], ['B', 'A']] as const) {
+  test(`Round 2 ${order.join(' → ')} logs both sessions to the original Sheet and deduplicates a lost acknowledgement`, async () => {
+    const { rows, context, openedBooks, openedSheets } = scriptHarness()
+    const storage = memoryStorage()
+    const ids = ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb']
+    let loseAcknowledgement = true
+    const send = async (entry: TesterLog) => {
+      const reply = context.doPost({ parameter: {
+        origin: 'https://game.example', request_id: '01234567-89ab-cdef-0123-456789abcdef',
+        payload: JSON.stringify(entry),
+      } })
+      assert.match(reply.html, /"ok":true/)
+      if (loseAcknowledgement) {
+        loseAcknowledgement = false
+        throw new Error('reply lost after the Sheet write')
+      }
+    }
+    const store = createTesterLogStore(false, storage, send)
+    const first = { ...session, round: 2 as const, condition: order[0] }
+    store.enqueue(ids[0], first, 'T01')
+    await assert.rejects(store.upload(ids[0]), /reply lost/)
+    assert.deepEqual(store.pendingIds(), [ids[0]])
+
+    const reloaded = createTesterLogStore(false, storage, send)
+    await reloaded.upload(ids[0])
+    reloaded.enqueue(ids[1], { ...first, condition: order[1], ended_at: first.ended_at + 1000 }, 'T01')
+    await reloaded.upload(ids[1])
+    await reloaded.upload(ids[0])
+    await reloaded.upload(ids[1])
+
+    assert.deepEqual(reloaded.pendingIds(), [])
+    assert.equal(rows.length, 3) // Header plus exactly one row for each session.
+    assert.deepEqual(rows.slice(1).map((row) => row[0]), ids)
+    assert.deepEqual(rows.slice(1).map((row) => row[6]), [2, 2])
+    assert.deepEqual(rows.slice(1).map((row) => row[7]), [...order])
+    for (const row of rows.slice(1)) {
+      assert.equal(row[1], 'T01')
+      assert.equal(row[2], '蔡佳蓁')
+      assert.equal(row[4], session.child_id)
+      assert.equal(row[5], session.age_month)
+    }
+    assert.ok(openedBooks.length > 0)
+    assert.deepEqual([...new Set(openedBooks)], ['1sAVMryxUMg0o2_k11IwYlEjhiuEA_8n_FIvZIRYz5kA'])
+    assert.deepEqual([...new Set(openedSheets)], ['施測紀錄'])
+  })
 }
 
 test('receiver locks, deduplicates lost-ack retries, rejects conflicts and invalid records', () => {
