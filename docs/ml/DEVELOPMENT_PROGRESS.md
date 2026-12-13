@@ -4,6 +4,12 @@
 
 截至 2026-12-12。操作見 [ML README](../../ml/README.md)，規格見 [實作計畫](IMPLEMENTATION_PLAN.md)。
 
+## 2026-12-13 正式 Round 2 入口開放（本機修改，未部署）
+
+- 使用者確認開放正式 Round 2 以驗證 LR 完整流程；已移除設定頁停用與 submit 強制 Round 1 的兩層限制。Round 1／A 維持固定題組，只有 B 使用既有凍結 LR 與 92% 目標；模型、題庫及上傳格式未變。
+- 實測：前端單元 27/27、正式／測試建置、音檔驗證及 `git diff --check` 通過。完整瀏覽器／Firebase 回歸尚未執行：本機預覽監聽 127.0.0.1:4173 被環境以 EPERM 拒絕，且尚無可用 Java Runtime 啟動 Emulator。
+- Git 建立新 branch 被 `.git` 寫入權限拒絕，修改留在既有非 main 分支 `feat/lr-decision-records`；未 commit、push 或部署。下一步為另建分支交付 review／部署後，以正式版 Round 2、B→A 完成兩場，核對 sessions、B 的 selection_diagnostics 與 Google Sheets。測試者經使用者授權任選，預定選蔡佳蓁，並記錄新 session ID 供排除測試資料；既有驗證 session 未刪除。
+
 ## 2026-12-13 正式 Firebase 寫入驗證
 
 - 使用者明確授權：只新增診斷節點規則及全新驗證 session／診斷，不得修改或刪除任何既有資料。唯讀保存線上規則並於部署前再核對；以獨立設定部署，只新增 `selection_diagnostics`，讀回確認原 `.read`、`.write`、`children`、`sessions` 規則完整保留。沒有部署整份本機規則，也沒有部署前端。

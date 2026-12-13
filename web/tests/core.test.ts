@@ -113,11 +113,11 @@ test('redesigned bank has unique answers, rendered animals and both OR branches 
   assert.deepEqual([...branches].sort(), [0, 1])
 })
 
-test('production disables Round 2 while testing keeps it selectable', () => {
-  assert.match(setupView(false), /name="round" value="1" checked/)
-  assert.match(setupView(false), /name="round" value="2" disabled/)
-  assert.match(setupView(false), /目前僅開放 Round 1/)
-  assert.doesNotMatch(setupView(true), /name="round" value="2"[^>]*disabled/)
+test('formal and testing setup both allow Round 2', () => {
+  const view = setupView()
+  assert.match(view, /name="round" value="1" checked/)
+  assert.doesNotMatch(view, /name="round" value="2"[^>]*disabled/)
+  assert.match(view, /LR 適性選題/)
 })
 
 test('EAP matches the Python reference for 3-, 6- and 9-option items', () => {

@@ -89,7 +89,7 @@ npm.cmd run test:e2e
 
 Emulator 已啟動時，可另外執行 `node tests/firebase.integration.ts`，驗證 LR session 與錯誤版本／目標／機率／mock θ 的規則拒絕；該腳本使用每次執行獨立的 session ID，不覆寫既有驗收資料，也驗證 v1／80% 歷史重送與 v2／90%、92% 配對。既有單元測試另驗證上傳失敗保留、逾時與重送去重。
 
-前端回歸與建置：`npm.cmd test`、`npm.cmd run validate:audio`、`npm.cmd run build`、`npm.cmd run build:test`。實際資料庫的正式入口仍維持 Round 1；只有測試版及連本機 Emulator 的正式流程開放 Round 2。部署需要另行授權，本次不部署。
+前端回歸與建置：`npm.cmd test`、`npm.cmd run validate:audio`、`npm.cmd run build`、`npm.cmd run build:test`。2026-12-13 使用者確認開放正式版 Round 2，本機修改已允許正式版選擇 Round 1／Round 2；線上可用性須於部署後確認。部署需要另行授權，本次不部署。
 
 ## 使用者驗收清單與交付範圍
 
