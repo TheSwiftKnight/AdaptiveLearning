@@ -19,7 +19,6 @@ const app = document.querySelector<HTMLDivElement>('#app')!
 const testOnly = import.meta.env.MODE === 'testing' || /^\/test(?:\/|$)/.test(location.pathname)
 const base = import.meta.env.BASE_URL
 const sessionLength = 10
-const localEmulator = import.meta.env.DEV || import.meta.env.VITE_USE_EMULATOR === 'true'
 const inspectRequested = new URLSearchParams(location.search).get('inspect') === '1'
 let predictor: Predictor
 
@@ -125,7 +124,7 @@ function showHome() {
 }
 
 function showSetup(message = '') {
-  layout(setupView(Boolean(testing), localEmulator))
+  layout(setupView())
   const form = element<HTMLFormElement>('setup-form')
   const months = element<HTMLSelectElement>('months')
   const tester = element<HTMLSelectElement>('tester')
@@ -135,9 +134,7 @@ function showSetup(message = '') {
   const condition = element('condition')
   const assignment = element('assignment')
   const error = element('setup-error')
-  const round = (): 1 | 2 => testing || localEmulator
-    ? lastSetup?.round ?? Number(new FormData(form).get('round')) as 1 | 2
-    : 1
+  const round = (): 1 | 2 => lastSetup?.round ?? Number(new FormData(form).get('round')) as 1 | 2
   const currentProgress = (): ChildProgress => {
     if (lastSetup) {
       const saved = store.getChild(lastSetup.child_id)

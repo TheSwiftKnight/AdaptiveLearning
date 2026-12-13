@@ -46,7 +46,7 @@ selection_diagnostics/{session_id}           新增診斷，僅 B 條件
 5. 展開 `decisions/1` 和 `/10`：歷史應為 0／9，各有候選表。`selected_question_id` 對應的候選 `selected=true`，且與 `sessions/{id}/responses/{序號}` 的題號、難度、機率一致。第一題 values 第 11–14 索引應是 missing。
 6. 另做 A，確認只有作答、沒有該 ID 的診斷；另做 B 中途長按作廢，兩處均不應新增該場。
 
-目前正式線上入口仍只開放 Round 1；上述是連本機 Emulator 的正式流程驗收，不能拿 `/test` 驗證上傳。診斷功能也不會自行開啟正式 Round 2。
+2026-12-13 使用者確認開放正式版 Round 2，本機前端已移除入口限制；部署後才能在正式站操作。上述是連本機 Emulator 的正式流程驗收，不能拿 `/test` 驗證上傳。
 
 ## 匯出給 Excel 與重新驗證
 
