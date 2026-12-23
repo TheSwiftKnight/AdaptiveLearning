@@ -66,8 +66,8 @@ class EvaluationConfig:
             "replicates": BOOTSTRAP_REPLICATES[self.profile], "percentiles": list(BOOTSTRAP_PERCENTILES),
             "percentile_method": "linear", "calibration_bin_boundaries": "fixed_original",
         }
+        document["protocol_id"] = f"t7-{self.mode}-{self.purpose}-v1"
         if self.mode != "sequential":
-            document["protocol_id"] = f"t7-{self.mode}-engineering-v1"
             document["cold_start_policy"] = {
                 "prefix_lengths": list(COLD_START_K), "target_sequences": list(COLD_START_SEQUENCES),
                 "sequence_reliability_bins": COLD_START_SEQUENCE_BINS,
@@ -82,8 +82,12 @@ class EvaluationConfig:
 def validate_evaluation_config(config):
     if type(config) is not EvaluationConfig:
         raise ValueError("Expected an EvaluationConfig")
-    if config.purpose != "engineering":
-        raise ValueError("Evaluation purpose must be engineering. Research protocol is pending team decisions")
+    if config.purpose not in ("engineering", "research"):
+        raise ValueError("Unknown evaluation purpose")
+    if config.purpose == "research" and (
+        config.profile != "full" or (config.models is not None and set(config.models) != REGISTRY.keys())
+    ):
+        raise ValueError("Research evaluation requires full budget and all six models")
     if config.mode not in EVALUATION_MODES:
         raise ValueError("Unsupported evaluation mode")
     if config.profile not in ("full", "smoke"):

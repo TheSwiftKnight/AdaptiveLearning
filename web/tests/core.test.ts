@@ -113,11 +113,14 @@ test('redesigned bank has unique answers, rendered animals and both OR branches 
   assert.deepEqual([...branches].sort(), [0, 1])
 })
 
-test('production disables Round 2 while testing keeps it selectable', () => {
-  assert.match(setupView(false), /name="round" value="1" checked/)
-  assert.match(setupView(false), /name="round" value="2" disabled/)
-  assert.match(setupView(false), /目前僅開放 Round 1/)
-  assert.doesNotMatch(setupView(true), /name="round" value="2"[^>]*disabled/)
+test('formal setup disables Round 1 and defaults to Round 2; testing keeps both rounds', () => {
+  const view = setupView()
+  assert.match(view, /name="round" value="1" disabled/)
+  assert.match(view, /name="round" value="2" checked/)
+  assert.doesNotMatch(view, /name="round" value="2"[^>]*disabled/)
+  assert.match(view, /LR 適性選題/)
+  assert.match(setupView(true), /name="round" value="1" checked/)
+  assert.doesNotMatch(setupView(true), /name="round" value="1"[^>]*disabled/)
 })
 
 test('EAP matches the Python reference for 3-, 6- and 9-option items', () => {
@@ -127,7 +130,7 @@ test('EAP matches the Python reference for 3-, 6- and 9-option items', () => {
     correct: index % 3 !== 0,
   }))
   const histories = [[], observations.slice(0, 1), observations.slice(0, 3), observations]
-  const expected = JSON.parse(execFileSync('python3', ['tests/irt-reference.py'], {
+  const expected = JSON.parse(execFileSync(process.env.PYTHON ?? (process.platform === 'win32' ? 'python' : 'python3'), ['tests/irt-reference.py'], {
     input: JSON.stringify(histories),
     encoding: 'utf8',
   }))

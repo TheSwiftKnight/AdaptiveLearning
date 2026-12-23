@@ -10,11 +10,11 @@ from ..features.artifacts import FeatureDataset, load_feature_dataset, response_
 from ..features.dataset import _digest, _require, read_artifacts
 from ..features.schema import QUESTION_TYPES
 from .ingest import EXPECTED_SEQ, fingerprint
+from .group_kfold import ALGORITHM, LEGACY_ALGORITHM, PortableGroupKFold
 
 
 FOLD_FILES = ("child_folds.jsonl", "response_folds.jsonl", "split_report.json")
 GROUPING_KEY = "child_id"
-ALGORITHM = "sklearn.model_selection.GroupKFold"
 
 
 class FoldPartition(NamedTuple):
@@ -39,7 +39,8 @@ class SplitResult:
         return self._partitions[fold_id]
 
 
-def _configuration(mode, n_splits, child_count, sklearn_version):
+def _configuration(mode, n_splits, child_count, sklearn_version, algorithm=ALGORITHM):
+    _require(algorithm in (ALGORITHM, LEGACY_ALGORITHM), "Invalid split algorithm")
     _require(mode in ("formal", "smoke"), "Split mode must be formal or smoke")
     if mode == "formal":
         _require(type(n_splits) is int and n_splits == 5, "Formal mode requires n_splits=5")
@@ -51,19 +52,17 @@ def _configuration(mode, n_splits, child_count, sklearn_version):
     return {
         "split_mode": mode, "requested_n_splits": n_splits, "actual_n_splits": actual,
         "adjustment_reason": "requested_n_splits_exceeds_unique_child_count" if actual < n_splits else None,
-        "formal_protocol": mode == "formal", "grouping_key": GROUPING_KEY, "algorithm": ALGORITHM,
+        "formal_protocol": mode == "formal", "grouping_key": GROUPING_KEY, "algorithm": algorithm,
         "shuffle": False, "random_state": None, "scikit_learn_version": sklearn_version,
         "fold_index_convention": "zero_based",
     }
 
 
 def _assign(dataset, config):
-    from sklearn.model_selection import GroupKFold
-
     rows = dataset.rows
     groups = [row[GROUPING_KEY] for row in rows]
     fold_count = config["actual_n_splits"]
-    splitter = GroupKFold(n_splits=fold_count, shuffle=False, random_state=None)
+    splitter = PortableGroupKFold(n_splits=fold_count)
     all_indices = set(range(len(rows)))
     assignments = {}
     for fold_id, (train, test) in enumerate(splitter.split(range(len(rows)), groups=groups)):
@@ -214,7 +213,8 @@ def load_splits(
              "Fold assignments do not match the T4 dataset identity")
     version = config.get("scikit_learn_version")
     _require(isinstance(version, str) and version.strip(), "Missing scikit-learn version in split report")
-    expected = _configuration(config.get("split_mode"), config.get("requested_n_splits"), dataset.summary["child_count"], version)
+    expected = _configuration(config.get("split_mode"), config.get("requested_n_splits"),
+                              dataset.summary["child_count"], version, config.get("algorithm"))
     _require(fingerprint(config) == fingerprint(expected), "Invalid split configuration")
     # Preserve build-time byte hashes. Semantic identity also accepts reordered JSONL and CRLF.
     input_hashes = provenance.get("input_artifact_sha256")

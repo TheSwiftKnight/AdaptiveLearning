@@ -1,7 +1,10 @@
 import './style.css'
-import mockModel from '../../models/item_params_mock_v1.json'
+import modelRaw from '../../models/game-lr.json?raw'
 import { version as appVersion } from '../package.json'
-import { estimateAbility, probability, selectMostInformative, type Observation } from './adaptive/irt.ts'
+import { loadDeliveryModel, verifyDeliveryBank, selectNext, sessionTarget, MODEL_SHA256, SELECTION_POLICY, type Predictor, type Decision } from './adaptive/lr.ts'
+import { decisionEvidence, inspectView } from './adaptive/inspect.ts'
+import { buildDiagnostics } from './adaptive/diagnostics.ts'
+import { createDiagnosticsStore } from './session/diagnostics.ts'
 import { questionAudio } from './game/audio.ts'
 import { shape, speaker } from './game/graphics.ts'
 import { createLocalStore, type ChildProgress } from './session/local.ts'
@@ -16,7 +19,8 @@ const app = document.querySelector<HTMLDivElement>('#app')!
 const testOnly = import.meta.env.MODE === 'testing' || /^\/test(?:\/|$)/.test(location.pathname)
 const base = import.meta.env.BASE_URL
 const sessionLength = 10
-const difficulty = mockModel.difficulty_by_level as Record<number, number>
+const inspectRequested = new URLSearchParams(location.search).get('inspect') === '1'
+let predictor: Predictor
 
 interface ActiveSession {
   id: string
@@ -24,11 +28,14 @@ interface ActiveSession {
   draft: SessionDraft
   progress: ChildProgress
   plan: Item[]
-  history: Observation[]
+  decision?: Decision
+  decisions: ReturnType<typeof decisionEvidence>[]
+  initialSeen: string[]
 }
 
 let testing: boolean | undefined
 let store: ReturnType<typeof createLocalStore>
+let diagnostics: ReturnType<typeof createDiagnosticsStore>
 let testerLog: ReturnType<typeof createTesterLogStore>
 let selectedTester = ''
 let bank: { bank_version: string; items: Item[] }
@@ -105,6 +112,7 @@ function showHome() {
   function enter(isTesting: boolean) {
     testing = isTesting
     store = createLocalStore(isTesting, localStorage, sessionStorage)
+    diagnostics = createDiagnosticsStore(isTesting, localStorage, (id) => store.isUploaded(id))
     testerLog = createTesterLogStore(isTesting, localStorage,
       (record) => sendTesterLog(import.meta.env.VITE_TESTER_LOG_URL ?? '', record))
     store.clearDraft()
@@ -128,7 +136,7 @@ function showSetup(message = '') {
   const error = element('setup-error')
   const round = (): 1 | 2 => testing
     ? lastSetup?.round ?? Number(new FormData(form).get('round')) as 1 | 2
-    : 1
+    : 2
   const currentProgress = (): ChildProgress => {
     if (lastSetup) {
       const saved = store.getChild(lastSetup.child_id)
@@ -222,12 +230,14 @@ function showSetup(message = '') {
       testerId,
       progress,
       plan: selected === 'B' ? [] : fixedPlan(bank.items, progress, selected),
-      history: [],
+      decisions: [],
+      initialSeen: [...progress.seen],
       draft: {
         ...setup,
         started_at: Date.now(),
         bank_version: bank.bank_version,
-        model_version: selected === 'B' ? mockModel.model_version : null,
+        model_version: selected === 'B' ? predictor.model_version : null,
+        ...(selected === 'B' ? { selection_policy: SELECTION_POLICY, target_probability: sessionTarget(Boolean(testing), inspectRequested, new URLSearchParams(location.search).get('target')) } : {}),
         app_version: appVersion,
         device: navigator.userAgent,
         responses: {},
@@ -258,11 +268,13 @@ function showDeliveryControls(message = '') {
   const root = element('delivery-controls')
   const pending = store.pendingIds()
   const logPending = testerLog.pendingIds()
+  const diagnosticPending = diagnostics.pendingIds()
   root.innerHTML = `
-    <details class="delivery-details" ${pending.length || logPending.length || message ? 'open' : ''}>
+    <details class="delivery-details" ${pending.length || logPending.length || diagnosticPending.length || message ? 'open' : ''}>
       <summary>待上傳紀錄</summary>
       ${pending.length ? `<p>有 ${pending.length} 筆紀錄尚未上傳至資料庫。</p><button id="retry" class="button secondary" type="button">重新上傳</button>` : '<p>目前沒有待上傳的紀錄。</p>'}
       ${logPending.length ? `<p>有 ${logPending.length} 筆 Google Sheet 施測紀錄待登記。</p><button id="retry-log" class="button secondary" type="button">補送施測登記</button>` : ''}
+      ${diagnosticPending.length ? `<p>有 ${diagnosticPending.length} 筆選題診斷待補送；需先完成對應作答上傳。</p><button id="retry-diagnostics" class="button secondary" type="button">補送選題診斷</button>` : ''}
       ${!import.meta.env.VITE_TESTER_LOG_URL ? '<p>Google Sheet 登記尚未啟用，完成後的登記資料會先保留在本機。</p>' : ''}
       <p id="retry-status" class="delivery-status" role="status"></p>
     </details>`
@@ -272,8 +284,9 @@ function showDeliveryControls(message = '') {
     const results = await Promise.allSettled(pending.map((id) => store.upload(id)))
     const failed = results.filter((result) => result.status === 'rejected').length
     await retryTesterLogs()
+    await Promise.allSettled(diagnostics.pendingIds().filter((id) => store.isUploaded(id)).map((id) => diagnostics.upload(id)))
     if (!root.isConnected) return
-    showDeliveryControls(failed ? `有 ${failed} 筆紀錄上傳失敗，請確認網路後再試。` : '所有紀錄已上傳成功。')
+    showDeliveryControls(failed ? `有 ${failed} 筆作答上傳失敗，請確認網路後再試。` : '作答已全部上傳；其他待補送項目請見下方。')
   })
   element<HTMLButtonElement>('retry-log')?.addEventListener('click', async (event) => {
     (event.currentTarget as HTMLButtonElement).disabled = true
@@ -281,6 +294,13 @@ function showDeliveryControls(message = '') {
     if (root.isConnected) showDeliveryControls(testerLog.pendingIds().length
       ? '仍有施測登記待補送，請確認網路、登記網址，及對應的資料庫紀錄已上傳。'
       : 'Google Sheet 施測登記已全部完成。')
+  })
+  element<HTMLButtonElement>('retry-diagnostics')?.addEventListener('click', async (event) => {
+    (event.currentTarget as HTMLButtonElement).disabled = true
+    await Promise.allSettled(diagnosticPending.map((id) => diagnostics.upload(id)))
+    if (root.isConnected) showDeliveryControls(diagnostics.pendingIds().length
+      ? '仍有選題診斷待補送，請確認網路及對應作答是否已上傳。'
+      : '選題診斷已全部補送。')
   })
 }
 
@@ -293,24 +313,29 @@ async function retryTesterLogs() {
   }
 }
 
-function parameters(item: Item) {
-  return { difficulty: difficulty[item.level], optionCount: item.n_options }
-}
-
 function showNextQuestion() {
   if (!active) return
-  const { draft, history, progress, plan } = active
+  const { draft, progress, plan } = active
   const count = Object.keys(draft.responses).length
-  const item = draft.condition === 'B'
-    ? selectMostInformative(estimateAbility(history).theta,
-        adaptivePool(bank.items, progress).map((candidate) => ({ ...parameters(candidate), candidate })), Math.random)?.candidate
-    : plan[count]
-  if (item) showQuestion(item)
+  try {
+    let item = plan[count]
+    if (draft.condition === 'B') {
+      const history = Object.values(draft.responses).sort((a, b) => a.seq_num - b.seq_num)
+      active.decision = selectNext(predictor, draft.age_month, history, adaptivePool(bank.items, progress), Math.random, draft.target_probability)
+      if (!testing || inspectRequested) active.decisions.push(decisionEvidence(active.decision))
+      item = active.decision.selected.item
+    }
+    if (!item) throw new Error('No next question')
+    showQuestion(item)
+  } catch {
+    stopSession()
+    showSetup('模型選題失敗，本次施測已停止且不上傳。請重新載入並檢查模型與題庫。')
+  }
 }
 
 function showQuestion(item: Item) {
   const session = active!
-  const { draft, progress, history } = session
+  const { draft, progress } = session
   const practice = item.level === 0
   const seq = Object.keys(draft.responses).length + 1
   if (!practice && seq === 1) draft.started_at = Date.now()
@@ -333,6 +358,7 @@ function showQuestion(item: Item) {
         ${item.options.map((option, index) =>
           `<button class="choice" type="button" aria-label="圖片 ${index + 1}" disabled>${shape(option.features)}</button>`).join('')}
       </div>
+      ${!practice && testing && inspectRequested && session.decision ? inspectView(session.decision) : ''}
     </main>`, true)
   const presentedAt = Date.now()
   const choices = Array.from(element('choices').querySelectorAll('button'))
@@ -380,15 +406,8 @@ function showQuestion(item: Item) {
           presented_at: presentedAt,
         }
         if (draft.condition === 'B') {
-          const before = estimateAbility(history)
-          const params = parameters(item)
-          history.push({ ...params, correct: response.is_correct })
-          const after = estimateAbility(history)
-          Object.assign(response, {
-            theta_before: before.theta, se_before: before.se,
-            p_predicted: probability(before.theta, params),
-            theta_after: after.theta, se_after: after.se,
-          })
+          // Preserve the probability that actually selected this question, before this answer.
+          response.p_predicted = session.decision!.selected.p_correct
         }
         draft.responses[String(seq)] = response
         try {
@@ -435,6 +454,7 @@ function celebrate() {
 
 async function finish(session: ActiveSession, feedbackMs: number) {
   const completed: CompletedSession = { ...session.draft, ended_at: Date.now() }
+  let diagnosticLocalFailure = false
   const showEnd = (message: string, saved: boolean, canRetry = false) => {
     const hasNext = saved && nextCondition(session.progress) !== undefined
     layout(`
@@ -444,6 +464,8 @@ async function finish(session: ActiveSession, feedbackMs: number) {
           <h1>尋寶完成！</h1>
           <p id="finish-status" role="status"></p>
           ${testing ? '<details class="result"><summary>查看本次測試紀錄</summary><pre id="result"></pre></details>' : ''}
+          ${testing && inspectRequested ? '<button class="button secondary" id="download-evidence">下載本次測試證據</button>' : ''}
+          ${diagnosticLocalFailure ? '<button class="button secondary" id="retry-local-diagnostics">重試保存選題診斷</button>' : ''}
           <div class="finish-actions">
             ${canRetry ? '<button class="button secondary" id="retry-save">再試一次</button>' : ''}
             ${hasNext ? '<button class="button primary" id="next-session">繼續第二場 <span aria-hidden="true">→</span></button>' : ''}
@@ -452,7 +474,25 @@ async function finish(session: ActiveSession, feedbackMs: number) {
         </section>
       </main>`)
     element('finish-status').textContent = message
+    element('retry-local-diagnostics')?.addEventListener('click', async () => {
+      try {
+        diagnostics.enqueue(session.id, buildDiagnostics(session.id, completed, session.initialSeen, session.decisions))
+        diagnosticLocalFailure = false
+        element('retry-local-diagnostics').remove()
+        if (store.isUploaded(session.id)) await diagnostics.upload(session.id)
+        element('finish-status').textContent = store.isUploaded(session.id) ? '選題診斷已儲存。' : '診斷已保留，請先補送作答。'
+      } catch { element('finish-status').textContent = '診斷尚未儲存成功；已進入佇列者可從設定畫面補送，否則請留在本頁重試。' }
+    })
     if (testing) element('result').textContent = JSON.stringify(completed, null, 2)
+    element('download-evidence')?.addEventListener('click', () => {
+      const evidence = { model_sha256: MODEL_SHA256, session: completed, initial_seen: session.initialSeen, decisions: session.decisions }
+      const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 2)], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `lr-test-${session.id}.json`
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    })
     element('finish-home').addEventListener('click', showHome)
     element('next-session')?.addEventListener('click', () => showSetup())
     element('retry-save')?.addEventListener('click', async (event) => {
@@ -466,6 +506,7 @@ async function finish(session: ActiveSession, feedbackMs: number) {
   async function saveAndSend() {
     let message = '已完成 10 題。'
     let saved = false
+    let diagnosticSaved = true
     try {
       testerLog.enqueue(session.id, completed, session.testerId)
       store.enqueue(session.id, completed)
@@ -475,10 +516,25 @@ async function finish(session: ActiveSession, feedbackMs: number) {
     } catch {
       message = '本機儲存失敗。請釋放瀏覽器空間後再試一次。'
     }
+    if (saved && !testing && completed.condition === 'B') {
+      try {
+        diagnostics.enqueue(session.id, buildDiagnostics(session.id, completed, session.initialSeen, session.decisions))
+      } catch {
+        diagnosticSaved = false
+        diagnosticLocalFailure = true
+      }
+    }
     if (saved && !testing) {
       try {
         await store.upload(session.id)
         message = '資料已成功上傳至資料庫。'
+        if (completed.condition === 'B') {
+          if (!diagnosticSaved) message += '選題診斷本機儲存失敗；請勿離開，聯絡管理者保存本次資料。'
+          else {
+            try { await diagnostics.upload(session.id); message += '選題診斷已儲存。' }
+            catch { message += '選題診斷待補送，可從設定畫面重送。' }
+          }
+        }
         try {
           await testerLog.upload(session.id)
           message += 'Google Sheet 施測登記成功。'
@@ -510,11 +566,14 @@ async function init() {
     if (!testOnly) createLocalStore(false, localStorage, sessionStorage).clearDraft()
     const response = await fetch(base + 'question_bank.json')
     if (!response.ok) throw new Error('Question bank unavailable')
-    bank = await response.json()
-    if (bank.bank_version !== mockModel.bank_version) throw new Error('Question bank version mismatch')
+    const bankRaw = await response.text()
+    await verifyDeliveryBank(bankRaw)
+    bank = JSON.parse(bankRaw)
+    predictor = await loadDeliveryModel(modelRaw)
+    if (bank.bank_version !== predictor.bank_version) throw new Error('Question bank version mismatch')
     showHome()
   } catch {
-    layout('<main class="center-screen"><section class="finish-card"><h1>無法啟動遊戲</h1><p>請確認瀏覽器允許本機儲存，再重新載入。</p><button class="button primary" id="reload">重新載入</button></section></main>')
+    layout('<main class="center-screen"><section class="finish-card"><h1>無法啟動遊戲</h1><p>請使用 HTTPS（本機可用 localhost），確認模型、題庫及瀏覽器儲存設定後重新載入。</p><button class="button primary" id="reload">重新載入</button></section></main>')
     element('reload').addEventListener('click', () => location.reload())
   }
 }

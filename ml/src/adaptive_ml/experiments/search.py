@@ -5,7 +5,7 @@ from math import prod
 from typing import NamedTuple
 
 import numpy as np
-from sklearn.model_selection import GroupKFold
+from ..data.group_kfold import ALGORITHM, PortableGroupKFold
 
 from ..data.ingest import fingerprint
 from ..evaluation.metrics import additive_scores
@@ -51,7 +51,7 @@ def inner_partitions(records, count):
         raise ValueError(f"Outer train has fewer than {count} children for inner GroupKFold")
     cover = np.zeros(len(records), dtype=int)
     assignments, partitions = {}, []
-    splitter = GroupKFold(n_splits=count, shuffle=False)
+    splitter = PortableGroupKFold(n_splits=count)
     for fold, (train, validation) in enumerate(splitter.split(range(len(records)), groups=groups)):
         train_children = {groups[index] for index in train}
         validation_children = {groups[index] for index in validation}
@@ -67,6 +67,7 @@ def inner_partitions(records, count):
     if not np.all(cover == 1) or assignments.keys() != set(groups):
         raise ValueError("Inner GroupKFold coverage failure")
     binding = {
+        "algorithm": ALGORITHM,
         "outer_train_fingerprint": fingerprint(records),
         "child_assignments": [{"child_id": child, "validation_fold": fold}
                               for child, fold in sorted(assignments.items())],

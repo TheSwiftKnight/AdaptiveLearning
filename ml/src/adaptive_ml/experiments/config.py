@@ -1,4 +1,4 @@
-"""Resolve engineering-only experiment policy alongside fixed T6/T7 profiles."""
+"""Resolve experiment configuration alongside fixed T6/T7 profiles."""
 
 import json
 from dataclasses import dataclass
@@ -175,7 +175,7 @@ class ExperimentConfig:
     def document(self):
         return {
             "schema_version": CONFIG_VERSION,
-            "purpose": "engineering",
+            "purpose": self.training.purpose,
             "formal_research_eligible": False,
             "baseline": {"training": self.training.document(), "evaluation": self.evaluation.document()},
             "feature_schema_version": FEATURE_VERSION,
@@ -193,12 +193,12 @@ class ExperimentConfig:
 def resolve_experiment_config(document):
     """Validate external config and bind it to the existing baseline and schema."""
     _object(document, ("schema_version", "purpose", "baseline", "feature_sets", "tuning"), "Experiment config")
-    if document["schema_version"] != CONFIG_VERSION or document["purpose"] != "engineering":
-        raise ValueError("Experiment config requires t10-experiment-v1 and engineering purpose")
+    if document["schema_version"] != CONFIG_VERSION or document["purpose"] not in ("engineering", "research"):
+        raise ValueError("Experiment config requires t10-experiment-v1 and a supported purpose")
     baseline = _object(document["baseline"], ("training_budget", "evaluation_profile"), "baseline")
-    training = TrainingConfig("engineering", baseline["training_budget"], 42, tuple(sorted(REGISTRY)))
+    training = TrainingConfig(document["purpose"], baseline["training_budget"], 42, tuple(sorted(REGISTRY)))
     validate_config(training, REGISTRY, test_run=False)
-    evaluation = EvaluationConfig(baseline["evaluation_profile"], "engineering")
+    evaluation = EvaluationConfig(baseline["evaluation_profile"], document["purpose"])
     validate_evaluation_config(evaluation)
 
     raw = _object(document["tuning"], ("outer_folds", "inner_folds", "seed", "primary_metric", "search", "spaces"),
@@ -216,6 +216,8 @@ def resolve_experiment_config(document):
         _integer(raw["outer_folds"], 2, 5, "outer_folds"), _integer(raw["inner_folds"], 2, 5, "inner_folds"),
         _integer(raw["seed"], 0, UINT32 - 1, "seed"), raw["primary_metric"], search["strategy"], budget, spaces,
     )
+    if training.purpose == "research" and tuning.outer_folds != 5:
+        raise ValueError("Research requires five outer folds")
     return ExperimentConfig(training, evaluation, _projections(document["feature_sets"]), tuning)
 
 

@@ -20,7 +20,7 @@ def binding(monkeypatch):
         calls.append((path, expected_model_version, bank, trusted_local))
         return {
             "model_version": expected_model_version,
-            "models": dict.fromkeys(models),
+            "models": dict.fromkeys(models), "purpose": "engineering", "formal_research_eligible": False,
             "input_provenance": {"bank_version": bank["bank_version"], "validation_policy_version": "m1-v2"},
         }
 

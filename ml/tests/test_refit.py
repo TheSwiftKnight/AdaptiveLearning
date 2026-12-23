@@ -113,7 +113,7 @@ def test_rounds_must_be_explicit_and_match_model_and_budget(tmp_path, rounds, me
 def test_research_refit_is_pending(tmp_path, source_kind):
     features = _pipeline(tmp_path, children=1, source_kind=source_kind)
     research = TrainingConfig("research", "full", 42, tuple(REGISTRY))
-    with pytest.raises(ValueError, match="Research refit is pending"):
+    with pytest.raises(ValueError, match="Research refit requires refit-approved"):
         refit_models(features, research, xgboost_rounds=ROUNDS)
     if source_kind == "real":
         with pytest.raises(ValueError, match="requires synthetic or fixture"):

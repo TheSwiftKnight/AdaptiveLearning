@@ -11,7 +11,7 @@ import numpy as np
 from ..data.ingest import canonical, fingerprint
 from ..data.split import load_splits
 from ..models.artifacts import oof_fingerprint, publish_directory, raw_sha256, write_json, write_jsonl
-from ..models.config import UINT32, validate_config
+from ..models.config import UINT32, validate_config, validate_eligibility
 from ..models.inputs import TrainingInputs, project_model_inputs, target_value, targets
 from ..models.registry import REGISTRY, package_versions
 from ..models.train import _environment, _predict_fold, validate_oof
@@ -207,8 +207,8 @@ def _execute(stage, split, config, packages, progress):
         write_jsonl(stage / model_id / "oof_predictions.jsonl", rows)
     write_json(stage / "experiment_config.json", config.document())
     run = {
-        "schema_version": ARTIFACT_VERSION, "status": "completed", "purpose": "engineering",
-        "formal_research_eligible": False, "mode": "tuned", "models": list(models),
+        "schema_version": ARTIFACT_VERSION, "status": "completed", "purpose": config.training.purpose,
+        "formal_research_eligible": config.training.purpose == "research", "mode": "tuned", "models": list(models),
         "outer_fold_count": fold_count, **bindings, "inner_split_fingerprints": inner_fingerprints,
         "fold_fingerprints": model_fingerprints,
         "oof_fingerprints": {model_id: oof_fingerprint(rows) for model_id, rows in predictions.items()},
@@ -235,15 +235,14 @@ def _execute(stage, split, config, packages, progress):
 
 
 def run_nested_training(features_dir, folds_dir, config, out, *, progress=None):
-    """Run engineering Nested CV and publish a new verified directory.
+    """Run Nested CV and publish a new verified directory.
 
     The optional progress callback receives completed operation events. A failed
     run retains its staging directory, partial search logs and failure.json.
     """
-    if type(config) is not ExperimentConfig or config.training.purpose != "engineering" or (
-        config.evaluation.purpose != "engineering" or set(config.training.models) != REGISTRY.keys()
-    ):
-        raise ValueError("Nested training requires an engineering experiment with all six models")
+    if (type(config) is not ExperimentConfig or config.training.purpose != config.evaluation.purpose
+            or set(config.training.models) != REGISTRY.keys()):
+        raise ValueError("Nested training requires matching purposes and an experiment with all six models")
     validate_config(config.training, REGISTRY, test_run=False)
     features_dir, folds_dir = Path(features_dir).resolve(), Path(folds_dir).resolve()
     out = Path(out)
@@ -257,6 +256,7 @@ def run_nested_training(features_dir, folds_dir, config, out, *, progress=None):
     tracker = _Progress(stage, progress)
     try:
         split = load_splits(features_dir, folds_dir)
+        validate_eligibility(config.training, split)
         if split.report["split_configuration"]["actual_n_splits"] != config.tuning.outer_folds:
             raise ValueError("Experiment outer fold count must match the validated T5 assignments")
         packages = {model_id: package_versions(spec) for model_id, spec in REGISTRY.items()}

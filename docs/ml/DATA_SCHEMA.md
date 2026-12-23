@@ -2,7 +2,7 @@
 
 > `archive/` 不納入 Git；本文提及的本機快照僅供歷史追溯，其他組員不必取得。需要歷史版本時可查 Git history。現行開發與驗收不依賴 archive。
 
-當前 ML 產物以 T4–T7 各節為準。§1–19 的前端／RTDB 來源證據主要來自 2026-12-02 audit (`8661ce295e36437765b28b3040d1a2065eeed6a6`)，及後續相容性補驗；SOURCE 行號、VERIFIED/UNKNOWN 均按原稽核時點解讀，不是本次重新驗證。當前題庫 `prototype-0.5.0`，正式題皆 9 選項；歷史版本分開。原快照與範例見 歷史資料契約（選用本機參考：`archive/2026-12-05/snapshot/docs/ml/DATA_SCHEMA.md`）。精確驗證規則見 [Validation Policy](VALIDATION_POLICY.md)，研究資格另見 [Research Decisions](RESEARCH_DECISIONS.md)。
+當前 ML 產物見 T4–T10 各節。§1–19 的前端／RTDB 來源證據主要來自 2026-12-02 audit (`8661ce295e36437765b28b3040d1a2065eeed6a6`)，及後續相容性補驗；SOURCE 行號、VERIFIED/UNKNOWN 均按原稽核時點解讀，不是本次重新驗證。當前題庫 `prototype-0.5.0`，正式題皆 9 選項；歷史版本分開。原快照與範例見 歷史資料契約（選用本機參考：`archive/2026-12-05/snapshot/docs/ml/DATA_SCHEMA.md`）。精確驗證規則見 [Validation Policy](VALIDATION_POLICY.md)，研究資格另見 [Research Decisions](RESEARCH_DECISIONS.md)。
 
 ## 1. Firebase RTDB Structure
 
@@ -10,9 +10,12 @@
 /children/{child_id}/created_at
 /sessions/{session_id}/{session 欄位}
 /sessions/{session_id}/responses/{1 … 10}/{response 欄位}
+/selection_diagnostics/{session_id}  # B 場獨立選題診斷，不加入 session/response 或 Sheet 欄位
 ```
 
-SOURCE：`web/src/firebase/index.ts:73 uploadSession,101 ensureChild`、`database.rules.json:2–18`。根層拒讀寫；上述兩種記錄只准新增，無 Auth。child 與 session 是兩次獨立 set。題庫與模型由應用程式帶入。正式研究的平表粒度為一筆有效正式作答，主鍵為 (session_id, seq_num)；session_id 從路徑取出。SPEC §5.3 的 time_stamp 是 started_at 別名，RTDB 沒有獨立同名欄位。
+SOURCE：歷史 child/session 契約見 `web/src/firebase/index.ts`、`database.rules.json`。根層拒讀寫；記錄只准新增，無 Auth。child 與 session 是兩次獨立 set。題庫與模型由應用程式帶入。正式研究的平表粒度為一筆有效正式作答，主鍵為 (session_id, seq_num)；session_id 從路徑取出。SPEC §5.3 的 time_stamp 是 started_at 別名，RTDB 沒有獨立同名欄位。
+
+2026-12-12 新增獨立 `selection-diagnostics-v1` 契約：型別見 `web/src/types/index.ts:SelectionDiagnostics`，操作與完整結構見 [LR 診斷保存與驗收](../game/LR_DIAGNOSTICS.md)。B 的十次選題保存當時全部候選、選中標記、機率、距離及特徵；`values` 中的缺值用字串 `missing`，`initial_seen.count=0` 時 `question_ids` 可因 RTDB 空集合語意而省略。診斷在完成十題及作答成功後獨立 set；不增加原 session、response、Sheet 欄位。原作答分析須匯出 sessions 子樹或用診斷報告工具拆分 root，不放寬 ML 的未知欄位及研究資格檢查。
 
 ## 2. Participant-level Schema
 
@@ -219,7 +222,7 @@ T4 對帳 `sessions.jsonl`、`cleaned.jsonl` 及 `quality_report.json`。只納�
 
 | 欄位 | 契約 |
 |---|---|
-| `schema_version`, `purpose` | `t10-experiment-v1`、`engineering`。正式研究設定仍待核准。 |
+| `schema_version`, `purpose` | `t10-experiment-v1`，`engineering` 或 `research`。Config 的資格預設為 false；研究 run 於驗證 current real、正式五折和 Full 六模型後取得資格。 |
 | `baseline` | `training_budget` 與 `evaluation_profile` 各為 `full` 或 `smoke`，對應現行版本。T7 Sequential 為搜尋及比較的基準模式。 |
 | `feature_sets` | 四個表格模型 ID 各有 1–16 個候選。每個候選為 `{"kind":"static"}`、`{"kind":"optimized"}`、`{"kind":"custom","columns":[...]}` 或 `{"kind":"ablation","base":"optimized","drop":[...]}`，`base` 亦可為 `static`。欄位只取完整 T4 的 15 欄，消融只能移除基底欄位。拒絕空結果、重複／未知欄名及同模型重複投影。所有結果依 T4 欄序正規化。Static XGBoost 只接受靜態欄。Mean／IRT 使用既有結構化輸入。 |
 | `tuning` | `outer_folds`、`inner_folds` 為 2–5 的整數。範本為 5／4，Outer 須符合供比較的 T5 assignments，正式 outer 仍須五折。`seed` 為 uint32。`primary_metric` 為 `sequential_brier`（範本）或 `sequential_log_loss`，皆以合併的 inner validation 作答計算並最小化。 |
@@ -235,15 +238,15 @@ T4 對帳 `sessions.jsonl`、`cleaned.jsonl` 及 `quality_report.json`。只納�
 
 B 以相同的 inner splits 評估各候選。GroupKFold 使用不打亂分組。搜尋以 `(seed + family_offset) % 2**32` 初始化各家族的 PCG64，LR／RF／XGBoost 的 offset 依序為 0／1／2，所有 outer folds 重用同一批候選。Tuned 估計器以 `(seed + outer_fold_id + inner_fold_id + 1) % 2**32` 作 inner seed，以 `(seed + outer_fold_id) % 2**32` 作 outer refit seed。Mean／IRT 使用 Baseline 的 fold seed。全資料搜尋的 seed 規則由 C 定義。精確同分時先取較少欄位，再依含 `feature_names` 和 `parameters` 的 canonical 候選 JSON 位元組升序。折數／訓練資格不符、fit 失敗或預測非有限值時中止並保留診斷。
 
-T8/T9 現行 v1 Bundle 依 registry 的固定投影驗證；自訂投影待 C 版本化支援。交接身分需綁定 T4／題庫、T5／T7 比較、完整資料搜尋、選定模型及其欄序、超參數、適用的固定輪數和人工核准。新 Bundle 應保存明確有序欄名及 fitted preprocessing，reload 核對欄數、欄序與模型狀態。T9 在既有答前特徵建構後按 Bundle 欄序投影，並驗證空／非空歷史、缺值、重載與推論 parity。既有 v1 Bundle 仍由固定投影的版本路徑重載。
+T8/T9 現行 v1 Bundle 依 registry 的固定投影驗證；自訂投影已由 C 的 v2 版本支援。交接身分需綁定 T4／題庫、T5／T7 比較、完整資料搜尋、選定模型及其欄序、超參數、適用的固定輪數和人工核准。新 Bundle 應保存明確有序欄名及 fitted preprocessing，reload 核對欄數、欄序與模型狀態。T9 在既有答前特徵建構後按 Bundle 欄序投影，並驗證空／非空歷史、缺值、重載與推論 parity。既有 v1 Bundle 仍由固定投影的版本路徑重載。
 
 ## T10 Checkpoint B Tuned 產物
 
-Python 入口 `adaptive_ml.experiments.nested.run_nested_training(features_dir, folds_dir, config, out, progress=None)` 接受 A 已解析的工程設定，核對 T4 和 T5 產物及實際外折數，回傳 `run_report.json` 內容。`progress` 可傳入接收已完成操作事件的函式。各 outer fold 的搜尋只接收該折 train rows；每個候選的評估以該折 inner validation 的逐題分數合併計算，按作答列加權。所有候選各自全新 fit 前處理及模型。Outer test 只在各模型已選定並重訓之後用於 OOF 與重載對照。Tuned XGBoost 的 `n_estimators` 即單一候選及其勝出重訓的固定輪數。
+Python 入口 `adaptive_ml.experiments.nested.run_nested_training(features_dir, folds_dir, config, out, progress=None)` 接受 A 已解析的 engineering 或 research 設定，核對 T4 和 T5 產物及實際外折數，回傳 `run_report.json` 內容。`progress` 可傳入接收已完成操作事件的函式。各 outer fold 的搜尋只接收該折 train rows；每個候選的評估以該折 inner validation 的逐題分數合併計算，按作答列加權。所有候選各自全新 fit 前處理及模型。Outer test 只在各模型已選定並重訓之後用於 OOF 與重載對照。Tuned XGBoost 的 `n_estimators` 即單一候選及其勝出重訓的固定輪數。
 
 | 路徑 | 內容 |
 |---|---|
-| `manifest.json`, `experiment_config.json` | `t10-tuned-artifacts-v1` run 身分、工程資格標記、T4 dataset、T5 split、resolved config、有序 inner split／模型指紋、OOF 語意指紋、逐檔 SHA-256。重跑身分排除成本與進度的執行時間。 |
+| `manifest.json`, `experiment_config.json` | `t10-tuned-artifacts-v1` run 身分、用途及資格標記、T4 dataset、T5 split、resolved config、有序 inner split／模型指紋、OOF 語意指紋、逐檔 SHA-256。重跑身分排除成本與進度的執行時間。 |
 | `inner_splits/fold_<id>.json` | 每個 outer fold 的共用 inner validation assignments，保存匿名幼兒與作答鍵、outer train 指紋及 T5／config 綁定。 |
 | `<model>/fold_<id>/search.jsonl` | 每個完成候選的 ID、實際欄序、超參數、pooled Brier／Log Loss、主要分數及逐內折的 seed、計數和警示。固定 Mean／IRT 沿用 T6 配置與種子。 |
 | `<model>/fold_<id>/fold_manifest.json` 及模型檔 | 該折勝出設定、明確欄序、完整外折重訓配置、實際輪數、診斷、模型 bytes 與 codec 綁定。沿用 T6 JSON 或 joblib codec。 |
@@ -264,9 +267,9 @@ Python 入口 `adaptive_ml.experiments.nested.run_nested_training(features_dir, 
 | `decision`, `reviewer`, `review_reference` | 人工提供 `approved`、非空審核人及非空審核紀錄參照。`approval_request()` 只回傳待核准欄位。 |
 | `binding` | 綁定 `dataset`、`feature_raw_sha256`、`experiment`、`comparison`、`final_tuning_fingerprint`、`models`、`selections`。每筆表格模型勝出紀錄含實際欄序、超參數與 XGBoost 固定輪數。固定模型的 selection 為 `null`。 |
 
-`adaptive_ml.delivery.refit.refit_approved_models(...)` 要求由可信審核紀錄取得的 `expected_approval_fingerprint`，重核實際資料及比較／搜尋證據。核准使用 canonical JSON 指紋和明示信任，審核人身分由外部紀錄確認。正式 Research Refit 仍需合格當前真實資料及研究政策核准。Synthetic／Fixture 只可產出 Engineering Bundle。
+`adaptive_ml.delivery.refit.refit_approved_models(...)` 重核實際資料、比較／搜尋證據與核准 binding。預設讀取 FinalTuningRun 下的 `approval.json`（腳本），內部計算核准指紋；若傳入 `expected_approval_fingerprint` 則必須相符。核准使用 canonical JSON 指紋和明示信任，審核人身分由外部紀錄確認。Research Refit 使用合格當前 Real R1 並要求 purpose 與 Experiment 一致。Synthetic／Fixture 只可產出 Engineering Bundle。
 
-核准後的工程 Refit 使用 `t8-approved-refit-v2`，透過原 `export_model_bundle` 輸出 `t8-engineering-bundle-v2`，保存核准證據、特徵欄序、原生或已擬合的前處理與固定輪數。發布前以相同案例比較原始與重載模型。T9 依 manifest 欄序投影，`t9-inference-v1` 請求／回應契約可用於兩版 Bundle。既有 `generate-inference-vectors.py` 針對 v2 產出 `t9-cross-language-v2`，含每個表格模型的實際有序輸入，以及空歷史、三題 Sequential 與三題 Frozen-prefix 的機率及適用的 θ／SE。v1 Bundle 與 v1 vectors 保持原格式。
+核准後的 Refit 使用 `t8-approved-refit-v2`，透過原 `export_model_bundle` 輸出 `t8-engineering-bundle-v2`，Research v2 保留六模型 training configuration，以 `approval.binding.models` 與 manifest 模型清單記錄交付子集。保存核准證據、特徵欄序、原生或已擬合的前處理與固定輪數。發布前以相同案例比較原始與重載模型。T9 依 manifest 欄序投影，`t9-inference-v1` 請求／回應契約可用於兩版 Bundle。既有 `generate-inference-vectors.py` 針對 v2 產出 `t9-cross-language-v2`，含每個表格模型的實際有序輸入，以及空歷史、三題 Sequential 與三題 Frozen-prefix 的機率及適用的 θ／SE。v1 Bundle 與 v1 vectors 保持原格式。
 
 ## T5 共用 outer folds
 
@@ -279,6 +282,8 @@ Python 入口 `adaptive_ml.experiments.nested.run_nested_training(features_dir, 
 | `split_report.json` | `split_configuration` 保存模式、折數、調整原因、演算法與套件版本。`input_provenance` 保存來源、T4 版本、正式資格和原檔／語意指紋。`dataset_summary` 保存總數和 assignment 筆數，`folds` 保存各折診斷，另有 `integrity_checks` 與 `fingerprints`。 |
 
 `formal` 預設五折，至少需要五位幼兒。`smoke` 接受 2–5 折，實際折數取請求值和幼兒數的較小值，至少兩折。兩種模式的 `test_fold` 均從 0 起算。一折的 train 集合由所有 `test_fold` 與該折不同的列組成。`formal_protocol` 表示採用正式五折規格，`formal_research_eligible` 與 `formal_round1_eligible_sessions` 表示原資料資格，fixture 與 synthetic 的正式資格為 false／0。
+
+新建 `split_configuration.algorithm` 為 `adaptive_ml.data.group_kfold.PortableGroupKFold-v1`。分組依幼兒筆數降序，同筆數時依 `child_id` 降序；每次放入當前筆數最少的折，同量取較小 fold ID。Inner 與 Final Tuning 的 assignments 同樣保存 `algorithm`。舊 `sklearn.model_selection.GroupKFold` 分組可依原 assignments、配置及指紋重載；新的演算法身分會產生新的 split 指紋。
 
 每折保存 train/test 幼兒、場次、列數、正誤數與答對率、關卡及題型分布。關卡 1–5 和六個題型保留零計數，歷史資料觀察到第六關也記錄。月齡統計以逐題列為權重，提供月齡計數及最小值、最大值和平均值。單類和缺關警示保存在 `warnings`。彙總報告省略幼兒或場次識別，逐筆對照留在 Git 忽略的資料目錄。
 
@@ -388,13 +393,19 @@ Reliability 表的 `child_count` 與 `positive_count` 為箱內分母。其 `row
 
 `artifact_raw_sha256` 以相對 POSIX 路徑綁定每個發布檔案，manifest 本身由 `bundle_fingerprint` 綁定。計算指紋時，取 manifest 移除 `bundle_fingerprint`、`model_version` 後的 canonical JSON 做 SHA-256。整個 Bundle 的 `model_version` 為 `t8-eng-<bundle_fingerprint>`，多模型 Bundle 以 `models` 下的 model ID 指定候選模型。選取子集時只發布指定模型的模型檔與診斷。
 
-來源限 Synthetic／Fixture，Bundle 只保存合計統計及虛構示例，不含來源路徑、逐筆訓練特徵或實際的幼兒／場次身分。SHA-256 用於完整性核對。包含 joblib 的產物僅適用於可信本機載入。TypeScript 部署格式待確認。
+v1 來源限 Synthetic／Fixture，Bundle 只保存合計統計及虛構示例，不含來源路徑、逐筆訓練特徵或實際的幼兒／場次身分。SHA-256 用於完整性核對。包含 joblib 的產物僅適用於可信本機載入。TypeScript 部署格式待確認。
+
+### v3：真實資料選參、混合資料重訓的 LR 交付
+
+`t8-engineering-bundle-v3` 使用 `t8-augmented-refit-v1` 配置。`tuning_provenance` 與 `approval.binding` 綁定真實幼兒調參資料；`target_binding`、manifest 的 `input_provenance` 與 `input_raw_sha256` 綁定混合重訓資料。`cohort` 保存真實／模擬場次數及保留的真實特徵指紋。匯出前逐筆核對真實作答與答前特徵，並確認新增模擬個案的幼兒代碼互斥。Bundle 使用 `purpose=engineering`、`formal_research_eligible=false`，只包含 Logistic Regression。
+
+遊戲檔 `game-logistic-regression-v1` 由已重載的模型匯出：`model_version`、`bank_version`、`ordered_feature_names`、`imputer_statistics`、`scaler_mean`、`scaler_scale`、`coefficients`、`intercept`、`positive_class=1` 與 `parameters`。各欄依序補值、標準化，再計算線性分數與 sigmoid；相同版本的 `t9-cross-language-v2` 向量核對特徵順序及候選題預測。當前交付詳見 [Final Model Handoff](FINAL_MODEL_HANDOFF.md)。
 
 ## T8 Checkpoint C Bundle 驗證與重載
 
 `delivery.reload.validate_model_bundle(path, *, expected_model_version, bank, trusted_local=True)` 回傳驗證後的 manifest，驗證階段不呼叫模型 codec。`delivery.reload.load_model_bundle` 使用相同參數完成驗證後，依 model ID 回傳已擬合的 T6 模型物件。兩者支援六模型及合法的非空模型子集。
 
-呼叫端須從可信匯出紀錄取得預期的 `model_version`，並確認 Bundle 位於載入期間穩定的可信本機目錄。逐檔 SHA-256 與 manifest 指紋用於完整性及版本綁定，本機信任由呼叫端確認。驗證要求完整的檔案清單、固定相對路徑、相符的題庫及特徵契約、核准的工程配置、Synthetic／Fixture provenance，以及精確相符的 Python 實作／版本和各模型依賴版本。符號連結、Windows reparse points、路徑逸出與額外檔案皆拒絕。
+呼叫端須從可信匯出紀錄取得預期的 `model_version`，並確認 Bundle 位於載入期間穩定的可信本機目錄。逐檔 SHA-256 與 manifest 指紋用於完整性及版本綁定，本機信任由呼叫端確認。驗證要求完整的檔案清單、固定相對路徑、相符的題庫及特徵契約、與用途相符的配置與來源（工程使用 Synthetic／Fixture，研究交付限合格 Real v2），以及精確相符的 Python 實作／版本和各模型依賴版本。符號連結、Windows reparse points、路徑逸出與額外檔案皆拒絕。
 
 重載直接使用 fitted 模型及其前處理，無須讀取 T4 原始產物。測試使用兩種歷史情境比對存檔前後機率，並比對 sklearn fitted 前處理及 IRT 五關參數、p、θ、SE。重載比對的 `rtol=0`，兩款 XGBoost 的 `atol=1e-7`，其他模型及 IRT 診斷的 `atol=1e-12`。IRT Python／TypeScript 契約比對使用絕對誤差小於 `1e-6`。
 
@@ -408,7 +419,7 @@ Synthetic run 的 `engineering-bundle-<budget>/` 為可供 T9 重用的工程輸
 
 ## T9 Checkpoint A 推論契約
 
-`t9-inference-v1` 每次對一個 Bundle 內的模型、同一場次與目前題序的一組候選題建立推論輸入。`InferenceContract(path, expected_model_version=…, bank=…, trusted_local=True)` 沿用 T8 的唯讀 preflight，從可信匯出紀錄取得預期版本，核對逐檔雜湊、執行環境、工程來源、題庫版本及題庫指紋。契約保留已驗證的題庫快照。Research Bundle 與正式研究用途仍受 T8 Research Gate 阻擋。
+`t9-inference-v1` 每次對一個 Bundle 內的模型、同一場次與目前題序的一組候選題建立推論輸入。`InferenceContract(path, expected_model_version=…, bank=…, trusted_local=True)` 沿用 T8 的唯讀 preflight，從可信匯出紀錄取得預期版本，核對逐檔雜湊、執行環境、Bundle 來源與用途、題庫版本及題庫指紋。契約保留已驗證的題庫快照。合格 Real v2 回應沿用 Bundle 驗證後的用途與資格。
 
 | `InferenceRequest` 欄位 | 型別與驗證 |
 |---|---|
@@ -421,7 +432,7 @@ Synthetic run 的 `engineering-bundle-<budget>/` 為可供 T9 重用的工程輸
 
 Python 的歷史與候選序列使用 tuple，跨語言資料形狀使用 array。`prepare(request)` 從題庫補上題型、關卡及實際格數，以選項 ID 和正解推導歷史 `is_correct`，產生 T4 的 `PriorResponse` 和同一位置的 `CandidateQuestion`。候選只傳題號，輸入無候選正誤、RT 或重播次數。跨場、不同幼兒、不同題庫或條件、當題／未來作答及不合法題目會使整批輸入拋出 `ValueError`。
 
-輸出 `InferenceResult` 含 `schema_version`、`model_id`、Bundle 的 `model_version`、`seq_num`、`purpose=engineering`、`formal_research_eligible=false`、`predictions` 與 `irt`。每筆 `predictions` 含 `question_id` 和有限的 `p_correct`（0–1），順序及數量對應候選。共用 `model_version` 適用於整批。IRT 的 `irt` 含共用的有限 `theta_before` 與有限非負 `se_before`，其他模型的 `irt` 為 `null`。空歷史的既有 IRT prior 為 θ=0、SE=1。
+輸出 `InferenceResult` 含 `schema_version`、`model_id`、Bundle 的 `model_version`、`seq_num`、`purpose`、`formal_research_eligible`（Engineering 為 false，Research v2 為 true）、`predictions` 與 `irt`。每筆 `predictions` 含 `question_id` 和有限的 `p_correct`（0–1），順序及數量對應候選。共用 `model_version` 適用於整批。IRT 的 `irt` 含共用的有限 `theta_before` 與有限非負 `se_before`，其他模型的 `irt` 為 `null`。空歷史的既有 IRT prior 為 θ=0、SE=1。
 
 ## T9 Checkpoint B Python 推論
 

@@ -12,13 +12,56 @@ from adaptive_ml.delivery.reload import load_model_bundle
 from adaptive_ml.evaluation.bootstrap import child_draws
 from adaptive_ml.experiments.approval import approval_request, run_final_tuning
 from adaptive_ml.experiments.artifacts import run_fingerprint
+from adaptive_ml.experiments.config import resolve_experiment_config
 from adaptive_ml.experiments.evaluation import run_comparison
 from adaptive_ml.experiments.nested import run_nested_training
 from adaptive_ml.models.artifacts import oof_fingerprint, raw_sha256, write_json, write_jsonl
 from adaptive_ml.models.train import run_training
 from conftest import CURRENT_BANK, ROOT
 from test_nested_training import config, inputs
-from training_support import read_json, read_jsonl
+from training_support import pipeline, read_json, read_jsonl
+
+
+def test_research_subset_handoff_without_operator_pin(tmp_path):
+    # Isolated mock export exercises the real-source branch. Its scores have no research use.
+    features, folds = pipeline(tmp_path, children=15, source="real")
+    settings = read_json(ROOT / "ml/configs/experiment_smoke.json")
+    settings.update(purpose="research", baseline={"training_budget": "full", "evaluation_profile": "full"})
+    settings["tuning"]["spaces"]["xgboost"]["n_estimators"] = [2]
+    config = resolve_experiment_config(settings)
+    baseline, tuned, comparison, final, bundle = (
+        tmp_path / name for name in ("models-full", "tuned", "comparison", "final", "bundle")
+    )
+    run_training(features, folds, config.training, baseline)
+    nested = run_nested_training(features, folds, config, tuned)
+    evidence = run_comparison(features, folds, baseline, tuned, config, comparison,
+                              expected_tuned_fingerprint=nested["run_fingerprint"], trusted_local=True,
+                              mode="sequential")
+    assert evidence["purpose"] == "research" and len(evidence["models"]) == 6
+    assert read_json(comparison / "tuned/evaluation_report.json")["formal_evaluation_eligible"]
+    selection = run_final_tuning(features, comparison, config, final, model_ids=["xgboost_optimized"],
+                                 expected_comparison_fingerprint=evidence["comparison_fingerprint"])
+    request = approval_request(final, expected_final_fingerprint=selection["final_tuning_fingerprint"])
+    approval = {**request, "decision": "approved", "reviewer": "test", "review_reference": "unit-test"}
+    args = (features, config, comparison, final)
+    with pytest.raises(ValueError, match="explicit"):
+        refit_approved_models(*args, approval=request, purpose="research")
+    changed = deepcopy(approval)
+    changed["binding"]["models"] = ["random_forest"]
+    with pytest.raises(ValueError, match="does not match"):
+        refit_approved_models(*args, approval=changed, purpose="research")
+    result = refit_approved_models(*args, approval=approval, purpose="research")
+    assert result.configuration["approval_fingerprint"] == fingerprint(approval)
+    bank = read_json(CURRENT_BANK)
+    manifest = export_model_bundle(result, bundle, bank=bank)
+    assert manifest["schema_version"] == APPROVED_BUNDLE_VERSION
+    assert manifest["input_provenance"]["source_kind"] == "real"
+    assert list(manifest["models"]) == ["xgboost_optimized"]
+    vectors = run_path(str(ROOT / "ml/scripts/generate-inference-vectors.py"))["generate_vectors"](
+        bundle, expected_model_version=manifest["model_version"], bank=bank, trusted_local=True)
+    for case in vectors["cases"].values():
+        prediction = case["expected_by_model"]["xgboost_optimized"]
+        assert prediction["purpose"] == "research" and prediction["formal_research_eligible"] is True
 
 
 def test_comparison_final_approval_and_versioned_inference(inputs, config, tmp_path):

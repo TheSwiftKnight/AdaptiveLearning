@@ -1,0 +1,30 @@
+﻿ML PIPELINE EXECUTION REPORT
+Script: run-real Delivery | Source: real | Purpose: research | Profile: Delivery
+Started: 2026-12-12T00:11:11.1036431+08:00 | Duration: 28.36 s
+Overall Status: PASS
+
+STAGES AND CHECKS
+Output  PASS (0.01 s)
+Environment  PASS (0.87 s)
+Dependencies  PASS (1.72 s)
+Experiment-Config  PASS (2.52 s)
+Reuse-Experiment  PASS (0.03 s)
+Approved-Refit  PASS (2.94 s)
+Approved-Vectors  PASS (3.95 s)
+Verify-Approved-Inference  PASS (16.25 s)
+
+Python: 3.11.18
+Python executable: C:\Users\User\anaconda3\envs\adaptive-ml\python.exe
+Platform: Windows-10-10.0.26300-SP0
+numpy: 2.4.6
+scipy: 1.17.1
+scikit-learn: 1.8.0
+joblib: 1.6.0
+xgboost: 3.2.0
+No broken requirements found.
+Approved v2 Bundle: 6 CLI replay requests passed. Vector SHA256 093eb3102dcd761883dc175a8034b69b2ade40cdf8f63562c25ff4acc4390e1d
+artifact_retention=complete
+Artifact directories: v2-bundle
+Run directory: C:\Users\User\Desktop\MLproject\AdaptiveLearning\data\report\real\r1-01\delivery
+Logs: C:\Users\User\Desktop\MLproject\AdaptiveLearning\data\report\real\r1-01\delivery\logs
+Report: C:\Users\User\Desktop\MLproject\AdaptiveLearning\data\report\real\r1-01\delivery\report.txt

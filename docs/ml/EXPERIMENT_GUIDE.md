@@ -4,7 +4,7 @@
 
 ## 1. Experiment Overview
 
-```mermaid
+```mermaid 
 flowchart TD
     A[Experiment Config and Data] --> B[Baseline Training]
     A --> C[Nested CV Tuning]
@@ -26,7 +26,7 @@ Nested CV 在每個 Outer Train 中進行 Inner CV 調參，再以完整 Outer T
 | 更改特徵、超參數或搜尋預算 | 第 4 章 |
 | 完整驗收、重用產物或單階段 CLI | 第 5 章 |
 
-> Research Gate：目前工程實作及驗收已完成，但正式研究評估與交付仍待團隊核准。Synthetic／Fixture 只能交付 Engineering Bundle。
+> Research Gate：合格當前 Real R1 支援六模型研究比較與人工確認後的 v2 交付。Synthetic／Fixture 只能交付 Engineering Bundle。
 
 ## 2. Synthetic Experiments
 
@@ -46,7 +46,7 @@ Nested CV 在每個 Outer Train 中進行 Inner CV 調參，再以完整 Outer T
     -ExperimentConfig .\ml\configs\experiment_smoke.json
 ```
 
-此指令執行到六模型比較報告即停止。開啟 `data/report/synthetic/<run>/experiment/comparison/` 下的兩組 HTML（報告解讀見第 3 章 Step 2）。
+此指令執行到六模型比較報告即停止。開啟 `data/report/synthetic/<run>/experiment/comparison/` 下的兩組 HTML（報告解讀見第 3 章 Step 3）。
 
 ### 2.3 完整工程交付演練
 
@@ -60,90 +60,184 @@ Nested CV 在每個 Outer Train 中進行 Inner CV 調參，再以完整 Outer T
 
 ## 3. Real Data — Step-by-step Workflow
 
-### Step 1 — Run Experiment
+本章是正式實驗操作手冊。全程只執行三次 `run-real.ps1`；中間人工選模及確認最終配置。Research 不是無條件放行：Config 表達用途，實際資料及產物決定資格。團隊先確認 [研究政策](RESEARCH_DECISIONS.md)，再使用授權的當前 R1 匯出。
 
-使用授權的本機匯出，將 `$export` 換成實際路徑。以下各階段的 `-OutputDir` 都須位於既有父目錄下，且每次使用新目錄。
+### Step 0 — 安裝環境與準備輸入
+
+從 repo 根目錄執行（Python 3.11+；驗收環境為 3.13.2）：
 
 ```powershell
-$config = '.\ml\configs\experiment_full.json'
-$export = '.\data\raw\round1.json'
-$experiment = '.\data\report\r1-experiment'
-.\ml\scripts\run-real.ps1 -Stage Experiment -InputPath $export -Format root `
-    -Budget full -ExperimentConfig $config -OutputDir $experiment
+python -m pip install -e './ml[dev]'
+python -m pip check
+adaptive-ml --help
+New-Item -ItemType Directory -Force -Path '.\data\real','.\data\report\real' | Out-Null
 ```
 
-### Step 2 — Read Reports & Select Models
+將授權 Firebase root JSON 放到 `data/real/round1.json`。若是 sessions 或 single 匯出，使用相應 `-Format`，不可自行猜測來源。題庫 `content/question_bank.json` 與出題表 `web/src/setup/question-plans.json` 隨 Git 提供，須與施測版本一致。Real single 匯出須以 `-SessionId` 提供原始 Firebase session key。若 PowerShell 阻擋腳本，在允許的工作階段執行 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force`。新環境可先跑第 2.2 節；無須為每次實驗重跑完整 regression。
 
-先閱讀下方報告，再執行 Step 3。
+### Step 1 — 建立本次 Config
 
-| 檔案（位於 `$experiment/experiment/comparison/`） | 看什麼 |
+```powershell
+$run = '.\data\report\real\r1-01'
+New-Item -ItemType Directory -Path $run -ErrorAction Stop | Out-Null
+$config = "$run\experiment-config.json"
+Copy-Item .\ml\configs\experiment_full.json $config
+notepad $config
+```
+
+將 `"purpose": "engineering"` 改為 `"purpose": "research"`，保留 Full training/evaluation、正式五個 outer folds。依事先討論的特徵、搜尋空間與主要指標編輯，其餘見第 4 章。每次實驗使用新 run 名稱；後續三階段不可修改已綁定 Config。
+
+```powershell
+adaptive-ml validate-experiment-config --config $config
+if ($LASTEXITCODE -ne 0) { throw 'Invalid config' }
+```
+
+成功後確認 resolved config 與 `planned_nested_fits`。Config 通過只表示設定合法，尚不代表資料具研究資格。
+
+### Step 2 — Experiment（第一次 Script）
+
+```powershell
+.\ml\scripts\run-real.ps1 -Stage Experiment `
+    -InputPath .\data\real\round1.json -Format root `
+    -ExperimentConfig $config -OutputDir "$run\experiment"
+if ($LASTEXITCODE -ne 0) { throw 'Experiment failed' }
+```
+
+預設 Full/formal；三階段從同一 Config 取得 purpose，明示 `-Purpose` 時須一致。系統依序 ingestion、validation、features、split、Baseline、Nested CV、比較及驗證；不會自動選模。此路徑的單獨 Evaluate 步驟標為 SKIPPED（已由 comparison 涵蓋），不是失敗。
+
+先確認 `$run\experiment\report.txt` 為 PASS 且 Nested fits 已完成。再從 Step 3 的 `comparison` 下讀取兩組 `evaluation_report.json`，核對 `support` 的幼兒／場次／作答數、`outer_fold_count=5`、`six_model_coverage=true` 與 `formal_evaluation_eligible=true`。題庫版本見資料來源的 `features/feature_report.json`。不得用 Synthetic 的 140 人或固定正誤數當作實收驗收門檻。若資料被排除或待覆核，先看資料來源 run 的 `clean/` 與 logs，團隊確認收案；若錯誤，保留原 run 並用新目錄重跑，不覆寫。
+
+### Step 3 — 讀取報告、人工選模
+
+```powershell
+$comparison = "$run\experiment\experiment\comparison"
+Invoke-Item "$comparison\baseline\report\index.html"
+Invoke-Item "$comparison\tuned\report\index.html"
+```
+
+| 檔案（相對於 comparison） | 用途 |
 |---|---|
-| `baseline/report/index.html` | 原始固定設定的六模型表現 |
-| `tuned/report/index.html` | 各模型經內折搜尋後的外折表現 |
-| `paired_comparisons.csv` | 同模型調參前後的差值 |
-| `paired_bootstrap_intervals.csv` | 差值的 95% 幼兒層級 bootstrap CI |
-| `fold_settings.jsonl` | 各外折選出的特徵及超參數 |
-| `search_cost.json` | 搜尋成本 |
+| `baseline/report/index.html` | 固定設定的六模型評估 |
+| `tuned/report/index.html` | 內折調參後的外折評估 |
+| `baseline/report/`、`tuned/report/` | HTML、CSV、SVG；保留完整相對目錄 |
+| `paired_comparisons.csv` | 同一模型 Tuned 減 Baseline |
+| `paired_bootstrap_intervals.csv` | 幼兒層級配對 95% CI |
+| `fold_settings.jsonl` | 各折勝出特徵及超參數 |
+| `search_cost.json` | 搜尋次數與耗時 |
 
 | Metric | 解讀 | 方向 |
 |---|---|---|
-| Brier | 預測機率與實際正誤的平方誤差 | 越低越好 |
-| Log Loss | 對高信心的錯誤預測給予較重懲罰 | 越低越好 |
-| AUC | 區分答對與答錯的能力 | 越高越好 |
-| Accuracy | 以 0.5 為分類門檻的正確率 | 越高越好 |
-| ECE | 分箱後的機率校準誤差 | 越低越好 |
-| Calibration | 截距理想為 0，斜率理想為 1 | 接近理想值 |
+| Brier | 預測機率與實際正誤平方誤差 | 越低越好 |
+| Log Loss | 高信心錯誤的懲罰 | 越低越好 |
+| AUC | 區分答對／答錯能力 | 越高越好 |
+| Accuracy | 0.5 門檻分類正確率 | 越高越好 |
+| ECE | 分箱後機率校準誤差 | 越低越好 |
+| Calibration | Intercept / Slope | 接近 0 / 1 |
 
-`delta = tuned − baseline`：Brier、Log Loss、ECE 的負值代表改善；AUC、Accuracy 的正值代表改善。CI 包含 0 時，不宜宣稱有明確改善；這些區間基於既有 OOF 預測的幼兒抽樣，不包含重新訓練的全部變異。
+`delta = tuned − baseline`：Brier、Log Loss、ECE 負值代表改善；AUC、Accuracy 正值代表改善。CI 包含 0 時，證據不足以明確判定方向；區間條件於既有 OOF，不涵蓋全部重訓變異。Sequential 使用每題之前的歷史；Cold-start 以固定 k=0/3/5 筆歷史預測共同 Q6–Q10。依預先討論的準則、校準、冷啟動及部署成本共同選模。Outer CV 評估各模型程序；依外折結果選出的模型仍有選擇偏差，獨立 Round 2 才能提供外部驗證。
 
-Sequential 使用每題之前的作答；Cold-start 比較固定 k=0、3、5 筆歷史對相同 Q6–Q10 的預測。選模須兼顧機率品質、Cold-start、校準及部署需求，不必選單一指標最高的模型。Outer CV 用於比較模型程序；人工選出的勝出模型仍可能存在選擇偏誤，應以後續獨立 Round 2 資料驗證。
+交給研究報告負責人的是經檢查、去除逐筆或個人資料的彙總表、圖、Config、資料品質摘要與選模紀錄；完整 comparison 證據留在受控 run。模型 ID 見第 4.1 節。
 
-### Step 3 — Final Tuning
+### Step 4 — FinalTuning（第二次 Script）
 
-輸入團隊已選定的一個或多個模型 ID（見第 4 章）。固定模型沿用既定設定。
-
-```powershell
-$selected = (Read-Host '輸入已人工選定的模型 ID，以逗號分隔').Split(',') | ForEach-Object { $_.Trim() }
-$final = '.\data\report\r1-final'
-.\ml\scripts\run-real.ps1 -Stage FinalTuning -ExperimentRun $experiment `
-    -ExperimentConfig $config -Models $selected -OutputDir $final
-```
-
-Final Tuning 在全資料上對所選表格模型執行分組 CV。`$final/final/manifest.json` 記錄勝出設定，`$final/approval-request.json` 提供待審核的綁定。此階段分數僅供調參；泛化表現讀前一階段的 outer OOF。
-
-### Step 4 — Review & Approve
-
-審核人核對資料、模型清單、比較證據與最終設定，以新檔保留請求中的 `schema_version`、`binding`，加入 `decision`（值為 `approved`）、非空的 `reviewer`、`review_reference`。從獨立可信的審核紀錄取得核准檔 canonical JSON 的 SHA-256（64 位小寫十六進位）。下例先計算手上檔案的指紋供比對，傳給 Delivery 的 `$pin` 則取自審核紀錄。
-
-### Step 5 — Delivery
+同一台電腦、同一 run 執行：
 
 ```powershell
-$approval = '.\data\raw\r1-model-approval.json'
-python -c "import json,sys; from pathlib import Path; from adaptive_ml.data.ingest import fingerprint; print(fingerprint(json.loads(Path(sys.argv[1]).read_bytes())))" $approval
-$pin = Read-Host '輸入可信審核紀錄中的核准指紋'
-.\ml\scripts\run-real.ps1 -Stage Delivery -Purpose research -ExperimentRun $experiment `
-    -FinalTuningRun $final -ExperimentConfig $config -ApprovalPath $approval `
-    -ApprovalFingerprint $pin -OutputDir '.\data\report\r1-delivery'
+$selected = (Read-Host '輸入團隊已選模型 ID，以逗號分隔').Split(',') |
+    ForEach-Object { $_.Trim() }
+.\ml\scripts\run-real.ps1 -Stage FinalTuning `
+    -ExperimentRun "$run\experiment" -ExperimentConfig $config `
+    -Models $selected -OutputDir "$run\final-tuning"
+if ($LASTEXITCODE -ne 0) { throw 'Final tuning failed' }
 ```
 
-Real Delivery 必須指定 `research`，目前會受到 Research Gate 阻擋。Fixture 工程演練從 Experiment 起每階段都要指定 `-Fixture`，以對應資料的明示核准紀錄與 `-Purpose engineering` 交付。
+核對 `final-tuning/report.txt` 與 `final-tuning/final/manifest.json` 的模型、欄序、參數及 XGBoost 固定輪數；搜尋紀錄及成本位於 `final/`。固定模型不做超參數搜尋。全資料 CV 分數標記 `tuning_only`，不可當獨立測試分數。
 
-### Output map
+### Step 5 — 人工確認最終配置
+
+```powershell
+if (Test-Path "$run\final-tuning\approval.json") { throw 'approval.json already exists' }
+Copy-Item "$run\final-tuning\approval-request.json" "$run\final-tuning\approval.json"
+notepad "$run\final-tuning\approval.json"
+```
+
+保留原 `schema_version` 和完整 `binding`，在 JSON 頂層加入三個欄位（填真實姓名及紀錄參照）：
+
+```json
+"decision": "approved",
+"reviewer": "實際審核人",
+"review_reference": "團隊討論日期或紀錄名稱"
+```
+
+上方為要加入的欄位片段，不是完整 JSON；注意逗號，不要覆寫原 binding。未確認就停止。操作者不需要計算或手動輸入 Approval Fingerprint；程式核對實際資料及實驗證據後自行計算。舊 `-ApprovalPath`、`-ApprovalFingerprint` 仍可選用，提供 pin 則須相符。
+
+### Step 6 — Delivery（第三次 Script）
+
+```powershell
+.\ml\scripts\run-real.ps1 -Stage Delivery `
+    -ExperimentRun "$run\experiment" -FinalTuningRun "$run\final-tuning" `
+    -ExperimentConfig $config -OutputDir "$run\delivery"
+if ($LASTEXITCODE -ne 0) { throw 'Delivery failed' }
+```
+
+預設讀取 `final-tuning/approval.json`，核對資料、Config、比較、最終選擇及檔案雜湊，只重訓核准子集，驗證重載與向量重播。查看 `delivery/report.txt` 的 PASS，並從可信 `delivery/logs/Approved-Refit.log` 取得模型版本。核對 manifest 中 `purpose=research`、`formal_research_eligible=true` 及選定模型。Fixture 工程演練每階段須明示 `-Fixture` 並使用 engineering Config；普通 refit 不允許正式研究交付。
+
+### Step 7 — 保留產物及交接
 
 ```text
-Experiment run/
-└── experiment/
-    ├── tuned/                # Nested CV 搜尋、外折模型與 OOF
-    └── comparison/           # 比較報告、配對 CI 與各折設定
-FinalTuning run/
-├── final/                    # manifest、assignments、候選評分及 cost
-└── approval-request.json      # 待審查的核准請求
-Delivery run/                 # 工程交付成功時
-├── v2-bundle/
-└── v2-vectors.json
+data/
+├── real/round1.json                         # 授權原始資料，受控保存
+└── report/real/r1-01/
+    ├── experiment-config.json
+    ├── experiment/                          # 保留整個階段，不只 HTML
+    │   ├── report.txt
+    │   ├── logs/
+    │   ├── experiment-inputs.json
+    │   ├── raw/
+    │   ├── clean/
+    │   ├── features/
+    │   ├── folds/
+    │   ├── models-full/
+    │   └── experiment/
+    │       ├── tuned/
+    │       └── comparison/
+    ├── final-tuning/
+    │   ├── report.txt
+    │   ├── logs/
+    │   ├── final/
+    │   ├── approval-request.json
+    │   └── approval.json
+    └── delivery/
+        ├── report.txt
+        ├── logs/Approved-Refit.log
+        ├── v2-bundle/
+        └── v2-vectors.json
 ```
 
-Synthetic 的最終搜尋、核准與 v2 交付均保存於同一個 `experiment/`。不要修改已綁定的證據檔案。詳細 schema 見 Data Schema。
+- Training → Freeze：完整 Experiment run、同一 Config、選模紀錄；若重用 Baseline，還須保留原 Baseline run。已完成 FinalTuning 時亦交接整個該階段及確認檔。
+- Training → Report：經檢查的彙總報告、Config、資料品質摘要、方法及選模理由。不要無條件分享含 child/session ID 的逐筆 OOF、分折或原始資料。
+- Freeze → Inference：完整 Bundle、配對 vectors、可信 refit receipt、題庫 JSON/版本及交付報告，不需提供原始作答資料。
+
+**跨電腦交接。** 單靠 Git clone 無法接續 FinalTuning 或 Delivery。兩個 Real 目錄只追蹤 .gitkeep。用團隊授權的受控管道交接完整 run（含 logs、Config 及重用的 Baseline），以封裝檔保留原始 bytes，避免 Git 的 CRLF 轉換破壞 SHA-256。接收端使用相同程式版本、bank/plans、Python 與套件版本。Report 和 Inference 角色只需上列各自的交付物。
+
+原機續跑可直接用 Step 4–6。現有腳本用 `experiment-inputs.json` 的絕對 `data_root` 尋找 T4。換機時若路徑不同，最小調整是保留原件，在**受控的工作副本**中只更新這個定位欄位；其他證據及 receipt 保持原始 bytes。一般 run 的新資料根是接收端的 `$run\experiment`；曾用 `-BaselineRun` 時則是交接的 Baseline 根。以下在接收端設定好 `$run`、`$config` 後、Step 4 或 6 前執行：
+
+```powershell
+$dataRoot = (Resolve-Path -LiteralPath (Read-Host '輸入包含 features 的資料根目錄')).ProviderPath
+$locator = (Resolve-Path -LiteralPath "$run/experiment/experiment-inputs.json").ProviderPath
+$comparisonManifest = Get-Content -ErrorAction Stop -LiteralPath "$run/experiment/experiment/comparison/manifest.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+foreach ($name in 'features.jsonl','feature_report.json','feature_schema.json') {
+    $hash = (Get-FileHash -ErrorAction Stop -LiteralPath "$dataRoot/features/$name" -Algorithm SHA256).Hash
+    if ($hash -ne $comparisonManifest.feature_raw_sha256.$name) { throw "T4 hash mismatch: $name" }
+}
+$binding = Get-Content -LiteralPath $locator -Raw -Encoding UTF8 | ConvertFrom-Json
+$binding.data_root = $dataRoot
+[IO.File]::WriteAllText($locator, ($binding | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+```
+
+FinalTuning 與 Delivery 仍會檢查 Config、資料與 comparison 的語意指紋和檔案雜湊，Delivery 另核對 final 及人工確認。實際跨機器的完整續跑尚待驗收。
+
+這兩個目錄的資料內容皆由 Git 忽略。正式 run 在研究及交接完成前完整保留；Automatic/Synthetic 測試產物可在記錄驗收摘要、保留所需工程 Bundle 及配對向量後刪除。勿刪除其他 run 仍引用的資料。真實資料及備份依團隊同意的保存期限、存取權限及刪除政策處理。詳見 [ML README](../../ml/README.md) 及 [Inference Integration Guide](INFERENCE_INTEGRATION_GUIDE.md)。
 
 ## 4. Experiment Configuration
 
@@ -166,7 +260,7 @@ Synthetic 的最終搜尋、核准與 v2 交付均保存於同一個 `experiment
 
 | 欄位 | 合法值與用途 | Smoke / Full 範本 |
 |---|---|---|
-| `schema_version`、`purpose` | 固定為 `t10-experiment-v1`、`engineering` | 兩者相同 |
+| `schema_version`、`purpose` | `t10-experiment-v1`；`engineering` 或 `research` | 兩份範本預設 engineering |
 | `baseline.training_budget` | `smoke` 或 `full`，須與比較用的 T6 配置一致 | smoke / full |
 | `baseline.evaluation_profile` | `smoke` 或 `full`，各以幼兒為單位 bootstrap 50 或 1,000 次 | smoke / full |
 | `feature_sets` | 四個表格模型各列 1–16 組投影，解析後不得重複 | 詳見下方 JSON |
@@ -271,12 +365,12 @@ stdout JSON 列出 resolved config、配置指紋與 `planned_nested_fits`。總
 
 ### 產物重用
 
-- **Real Baseline → Experiment**：在第 3 章 Step 1 指令中以 `-BaselineRun $acceptedRun` 取代 `-InputPath $export -Format root`。`$acceptedRun` 須保有同來源的 `features/`、`folds/` 和相符的 `models-<budget>/`。新 run 的 `experiment-inputs.json` 記錄資料根目錄；後續階段需要它及原產物。
+- **Real Baseline → Experiment**：在第 3 章 Step 2 指令中以 `-BaselineRun $acceptedRun` 取代 `-InputPath .\data\real\round1.json -Format root`。`$acceptedRun` 須保有同來源的 `features/`、`folds/` 和相符的 `models-<budget>/`。Research 重用的 Baseline 須已以 `-Purpose research -Budget full -SplitMode formal` 產生；Baseline 預設用途是 engineering，其 T6 配置指紋不同。新 run 的 `experiment-inputs.json` 記錄資料根目錄；後續階段需要它及原產物。
 - **Synthetic Bundle → T9**：已有可信的 Baseline Bundle 與匯出紀錄時，使用 `.\ml\scripts\run-synthetic.ps1 -Budget both -ReuseBundleRun $acceptedRun` 在新 run 重播兩組向量。此模式須有兩種 budget 的 Bundle，與 `-ExperimentConfig` 互斥。
 
 ### 單階段 CLI
 
-以下使用可信 synthetic／fixture run 的 `$features`、`$folds`、`$baseline`（對應 T4、T5、T6 目錄），以及相符的 `$config` 和新的 `$out`。逐步確認指令成功後，再將 stdout JSON receipt 的指紋傳入下一步。`--trusted-local` 須由呼叫端確認本機模型來源可信，且載入期間目錄穩定。比較完成後依第 3 章 Step 3 設定 `$selected`。
+以下使用可信 synthetic／fixture run 的 `$features`、`$folds`、`$baseline`（對應 T4、T5、T6 目錄），以及相符的 `$config` 和新的 `$out`。逐步確認指令成功後，再將 stdout JSON receipt 的指紋傳入下一步。`--trusted-local` 須由呼叫端確認本機模型來源可信，且載入期間目錄穩定。比較完成後依第 3 章 Step 4 設定 `$selected`。
 
 ```powershell
 $nested = adaptive-ml train-nested --input $features --folds $folds --config $config --out "$out/tuned" | ConvertFrom-Json
@@ -289,15 +383,15 @@ adaptive-ml request-approval --final "$out/final" --expected-final-fingerprint $
     --out "$out/approval-request.json"
 ```
 
-取得本次搜尋的明示核准檔 `$approval` 與獨立可信指紋 `$pin` 後，以工程用途重訓。下例的 `$request` 指向符合 T9 契約的 JSON；推論版本取自可信的匯出 receipt。[Inference Integration Guide](INFERENCE_INTEGRATION_GUIDE.md)
+取得本次搜尋的人工確認檔 `$approval` 後，以工程用途重訓。下例的 `$request` 指向符合 T9 契約的 JSON；推論版本取自可信的匯出 receipt。[Inference Integration Guide](INFERENCE_INTEGRATION_GUIDE.md)
 
 ```powershell
 $bundle = adaptive-ml refit-approved --input $features --config $config --comparison "$out/comparison" `
-    --final "$out/final" --approval $approval --expected-approval-fingerprint $pin --purpose engineering `
+    --final "$out/final" --approval $approval --purpose engineering `
     --out "$out/v2-bundle" | ConvertFrom-Json
 adaptive-ml predict --input "$out/v2-bundle" --expected-model-version $bundle.model_version --trusted-local --request $request
 ```
 
 ### Research Gate
 
-工程 Pipeline 會標記研究資格為 false。正式研究需要合格的當前 Real Round 1 資料，Synthetic 或 Fixture 僅供工程驗證。即使核准檔、指紋與產物全部相符，正式 T7 研究協定與 Research Refit 發布政策仍待團隊核准。遇到 `BLOCKED` 時查閱該次報告與 [Research Decisions](RESEARCH_DECISIONS.md)。
+工程 Pipeline 會標記研究資格為 false。正式研究需要合格的當前 Real Round 1 資料，Synthetic 或 Fixture 僅供工程驗證。團隊於執行前確認適用的收案與研究政策。驗證失敗時查閱該次報告與 [Research Decisions](RESEARCH_DECISIONS.md)。

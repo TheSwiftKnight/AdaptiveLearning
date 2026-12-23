@@ -52,13 +52,13 @@ def _write_tables(stage, tables):
     return metadata
 
 
-def _summary(inputs, xgboost, mode):
+def _summary(inputs, xgboost, mode, purpose):
     run = inputs.training_report["run"]
     provenance = inputs.split.report["input_provenance"]
     responses = len(inputs.responses)
     six_model_coverage = set(inputs.models) == REGISTRY.keys()
     sequential = mode != "cold-start"
-    eligibility = ["research_protocol_pending_team_decisions"]
+    eligibility = [] if purpose == "research" else ["engineering_purpose"]
     if not provenance["formal_research_eligible"]:
         eligibility.append("source_not_formal_research_eligible")
     if not six_model_coverage:
@@ -66,7 +66,7 @@ def _summary(inputs, xgboost, mode):
     return {
         "status": "completed", "requested_scope_complete": True, "six_model_coverage": six_model_coverage,
         "training_comparison_complete": run["comparison_complete"], "training_test_only": run["test_only"],
-        "source_formal_research_eligible": provenance["formal_research_eligible"], "formal_evaluation_eligible": False,
+        "source_formal_research_eligible": provenance["formal_research_eligible"], "formal_evaluation_eligible": not eligibility,
         "eligibility_reasons": eligibility, "training_budget": run["budget"], "training_purpose": run["purpose"],
         "model_ids": list(inputs.models), "training_model_ids": run["completed_models"],
         "outer_fold_count": run["actual_fold_count"],
@@ -111,7 +111,7 @@ def write_evaluation(stage, inputs, config, tables, unrequested, xgboost, *, tra
     identity_fingerprint = fingerprint(identity)
     support = inputs.split.report["dataset_summary"]
     summary = {
-        **_summary(inputs, xgboost, config.mode), "schema_version": ARTIFACT_VERSION,
+        **_summary(inputs, xgboost, config.mode, config.purpose), "schema_version": ARTIFACT_VERSION,
         "evaluation_profile": config.profile, "mode": config.mode,
         "support": {key: support[key] for key in ("child_count", "session_count", "response_count",
                                                   "correct_count", "incorrect_count")},

@@ -37,7 +37,7 @@ export function homeView(testOnly: boolean) {
 </main>`
 }
 
-export function setupView(testing: boolean) {
+export function setupView(testing = false) {
   return `
 <main class="setup-layout">
   ${introView}
@@ -67,10 +67,10 @@ export function setupView(testing: boolean) {
       <fieldset class="field">
         <legend>施測輪次</legend>
         <div class="segmented">
-          <label><input type="radio" name="round" value="1" checked><span>Round 1</span></label>
-          <label><input type="radio" name="round" value="2" ${testing ? '' : 'disabled'}><span>Round 2</span></label>
+          <label><input type="radio" name="round" value="1" ${testing ? 'checked' : 'disabled'}><span>Round 1</span></label>
+          <label><input type="radio" name="round" value="2" ${testing ? '' : 'checked'}><span>Round 2</span></label>
         </div>
-        ${testing ? '' : '<small>目前僅開放 Round 1。</small>'}
+        <small>Round 2 包含固定選題（A）與 LR 適性選題（B），各 10 題。</small>
       </fieldset>
       <fieldset class="field" id="round2-order" hidden disabled>
         <legend>Round 2 施測順序</legend>

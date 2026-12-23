@@ -64,7 +64,7 @@
 1. **施測者設定畫面**：
    - 每次從首頁進入都是一位新孩子，不需操作任何代號欄位。Round 2 在同一次進入流程中接續第二場。
    - 用按鈕選擇 3、4 或 5 歲，再用下拉選單選擇 0–11 個月。儲存時換算為總月齡。
-   - 目前僅開放 Round 1 正式蒐集：正式版的 Round 2 顯示為停用，附上「目前僅開放 Round 1」，開始施測時亦強制使用 Round 1。測試版仍可選擇 Round 2，第一場開始前手動選擇 A→B 或 B→A，設定畫面顯示目前的條件與場次。
+   - 2026-12-13 使用者確認正式版停用 Round 1，預設選取 Round 2，開始施測時亦強制使用 Round 2；測試版保留 Round 1／Round 2。Round 2 第一場開始前手動選擇 A→B 或 B→A，設定畫面顯示目前的條件與場次。
 2. **操作教學畫面**：用動畫示範「聽語音 → 點圖片」，接著做第零關的練習題。
 3. **正式 10 題**（1 個 session = 10 題，不含第零關）。
 4. **結束畫面**：上傳資料，並顯示上傳成功或失敗。
@@ -137,15 +137,20 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
 - FR-8.1 每位孩子做兩個 session：**A** 非適性（固定順序）和 **B** ML-based Adaptive，各 10 題。140 × 20 = **約 2,800 筆作答**。
 - FR-8.2 用 counterbalancing：隨機分成一半 A→B、一半 B→A，每組 70 人。施測者依分派結果在前端選擇順序，同一次施測的兩場沿用該順序。
 - FR-8.3 兩個條件都從**同一個題庫抽題**，可以用 Round 1 用過的題目，因為是不同的孩子。同一個孩子在 A 和 B 之間不能出現重複題。
-- FR-8.4 每個條件都從相同的初始 θ（prior）開始，只用該條件裡已經作答的資料更新 θ。
+- FR-8.4 每個條件都從空歷史開始，只使用該條件裡已完成的正式作答。歷史 IRT 模式另從相同初始 θ（prior）開始；目前 LR 不輸出 θ。
 - FR-8.6 條件 A 的固定題組在 5 個關卡之間要平衡，而且所有 Round 2 孩子都做同一份題組。這樣才能拿來做 §7.1 的外部驗證，也能和條件 B 公平比較。
 - FR-8.5 模型和題目參數用 Round 1 結束時凍結的版本，並記錄 `model_version`。
 
 ### FR-9 適性選題引擎（條件 B）
-- FR-9.1 流程：出題 → 記錄作答 → 更新 θ（用 EAP，並算出 SE）→ 預測候選題的答對率 → 選下一題 → 重複，共 10 題。
-- FR-9.2 選題規則：在這個孩子沒做過的題目中，選 **Fisher information 最大**的那題。因為有猜對的機率（見 §6 任務 B），資訊量最大的題目會比目前 θ 稍微難一點，不是剛好等於 θ。同一關卡有多題時，隨機挑一題。
-- FR-9.3 每一步的 θ、SE、所選題目和預測機率都要記錄下來。
-- FR-9.4 選題邏輯寫在前端（`web/src/adaptive/`，純函式），模型參數從凍結的 `models/item_params_vX.json` 讀取。
+- FR-9.1 2026-12-12 使用者確認：條件 B 使用最終凍結 LR，流程為同場正式題答前歷史 → 預測合法候選題答對率 → 選題 → 記錄作答，重複共 10 題。第一題使用空歷史；練習及另一場資料不進入特徵。
+- FR-9.2 2026-12-12 使用者於 90%／92% 實玩後確認：預設選擇 `abs(p_correct - 0.92)` 最小的候選題。92% 為目標答對率，不是最低門檻或已證實的幼兒最佳值。無候選題接近目標時仍選最近者；距離差小於 1e-12 視為同分並隨機選取，測試注入固定亂數。排除本場及同幼兒另一場已曝光題目，並沿用條件 A 保留題組規則。
+- FR-9.3 新場次記錄完整 `model_version`、`selection_policy = lr-target-v2`、預設 `target_probability = 0.92` 及每題答前 `p_predicted`。歷史 v2／0.9、v1／0.8 資料及待傳紀錄仍可驗證與重送。LR 不產生 θ、SE，故不寫入 mock IRT 診斷；歷史 IRT 紀錄與獨立 EAP parity 測試保留。
+- FR-9.4 推論與選題寫在前端（`web/src/adaptive/`，純函式），使用原封不動的 `models/game-lr.json` 及配對題庫。模型隨網站一起發布，平板不需 Python 或額外推論服務。部署前驗證交付 SHA-256、完整模型版本及配對向量；機率容差 1e-12。
+- FR-9.5 測試版 `?inspect=1` 提供模型身分、候選題機率、選題距離、特徵與耗時，完成後可下載含十題決策的測試證據，不寫入資料庫。2026-12-13 使用者確認開放正式版 Round 2；正式版仍不顯示候選機率或下載按鈕。
+- FR-9.6 只有測試版且 `inspect=1` 時，`target=0.9` 可比較 90%；其餘入口維持預設 92%。檢查面板、下載證據及驗證器都使用該場實際目標。
+- FR-9.7 正式版 B 另存 `/selection_diagnostics/{session_id}`，不擴充原 `sessions` 作答或 Google Sheets 欄位。保存版本、模型／題庫雜湊、目標、初始曝光及十次選題的完整候選特徵、機率、距離與選中標記。缺值以字串 `missing` 保存，避免 RTDB 刪除 null 或截短陣列。
+- FR-9.8 診斷只於十題完成後進入獨立本機待傳佇列，原作答上傳成功後才送診斷；診斷失敗不回退作答成功，也不重送作答或 Sheet，提供獨立補送。測試版及作廢場次不送診斷；舊場次無診斷仍可重送。正式版不顯示候選機率或下載按鈕。
+- FR-9.9 診斷禁止公開讀取、只允許新增，且須對應已存在的 B 場次。授權人員從 Console 匯出後，以離線工具驗證十次決策、候選池、預測與所選題，另產生摘要及候選 CSV。一般作答分析匯出 `/sessions` 子樹；整庫匯出須先拆分，不直接交給原 ML 匯入器。
 
 ---
 
@@ -155,11 +160,11 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
 
 | 欄位 | 型別 | 說明 |
 |---|---|---|
-| `item_id` | string（唯一） | 題目代號，例如 `color_shape_003` |
+| `item_id` | string（唯一） | 題目代號，例如 `v5_level1_01` |
 | `level` | int | 關卡 0–5 |
 | `question_type` | string | `practice` / `color` / `size` / `shape` / `knowledge` / `logic`（`hybrid` 保留相容歷史紀錄） |
 | `prompt_text` | string | 實際念給孩子聽的指令，例如「請找出紅色的」 |
-| `audio_ref` | string | 音檔路徑，例如 `audio/color_shape_003.mp3` |
+| `audio_ref` | string | 音檔路徑，例如 `audio/red.mp3` |
 | `target_features` | object | 單特徵題的條件；規則題為空物件，不同時使用兩種判斷方式 |
 | `target_rule` | object（選用） | 遞迴條件：`{"all":[規則,…]}` 為 AND、`{"any":[規則,…]}` 為 OR，葉節點 `{"feature":"color","value":"red"}`；可用 color/shape/size/legs/wings |
 | `options` | array | 所有選項。陣列順序就是畫面上的位置（0 起算） |
@@ -188,6 +193,8 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
     uploaded_at: number           // ServerValue.TIMESTAMP
     bank_version: string
     model_version: string | null
+    selection_policy: "lr-target-v2"  // LR 條件 B 必填；歷史可為 lr-target-v1 或省略
+    target_probability: 0.92         // LR 條件 B 必填；v2 可比較 0.9，歷史 v1 為 0.8
     app_version: string
     device: string                // userAgent 簡述
     responses: {
@@ -212,12 +219,13 @@ Level 3 與 Level 4 的差別是需排除的近似干擾數量與知識需求，
 | `response_time` | float | **秒**，從第一次語音播完到點擊 |
 | `audio_replays` | int | 重播次數 |
 | `presented_at` | number | 題目出現的時間（ms epoch） |
-| `theta_before`, `se_before`, `p_predicted`, `theta_after`, `se_after` | float | 只有條件 B 才有 |
+| `p_predicted` | float | LR 條件 B 必填，為選題當下、尚未回答的答對機率 |
+| `theta_before`, `se_before`, `theta_after`, `se_after` | float（選用） | 歷史 IRT 條件 B 使用；目前 LR 不輸出 |
 
 ### 5.3 分析用格式（一列 = 一次作答）
-- 匯出時把 session 的欄位（`child_id`、`age_month`、`round`、`condition`、`started_at`…）**複製到每一列 response**，變成一張平的表。
+- 離線匯入時把 session 的欄位（`child_id`、`age_month`、`round`、`condition`、`started_at`…）**複製到每一列 response**，變成一張平的表。
 - 每一列的欄位包含：`child_id`、`age_month`、`response_time`、`session_id`、`time_stamp`（= `started_at`）、`question_difficulty`、`is_correct`、`question_type`、`question_id`、`selected_option`、`seq_num`。
-- 匯出腳本：`ml/scripts/export_rtdb.py`。它用 Admin SDK 和 service account 讀取資料，金鑰**不進 git**。也可以從 Firebase Console 手動匯出 JSON。
+- 由授權組員從 Firebase Console 匯出 RTDB JSON 至本機 `data/real/`，再由 `ml/scripts/run-real.ps1` 讀取。
 
 ML pipeline 匯入時保留原始 `bank_version` 與題號，清理時依配對的題庫和出題表驗證。正式特徵只接受符合當前 metadata 指紋且具研究資格的清理資料。特徵、切分與訓練產物以各自的指紋和輸入 SHA-256 綁定，歷史快照可供獨立工程回歸驗收。詳見 [ML Data Schema](docs/ml/DATA_SCHEMA.md)。
 
@@ -250,7 +258,7 @@ ML pipeline 匯入時保留原始 `bank_version` 與題號，清理時依配對�
 }
 ```
 
-- 不允許從前端讀取、覆寫或刪除，資料只能由 Admin SDK 匯出。
+- 不允許從前端讀取、覆寫或刪除，授權組員可從 Firebase Console 匯出資料。
 - 這對 Pilot Study 足夠。如果之後要更安全，可以開 **Anonymous Auth**：孩子和施測者都不會看到登入畫面，但 rules 能限制寫入者，而且同樣免費。
 - 作答資料沿用匿名 `child_id` 作為分組欄位。前端使用隨機產生的 6 碼 A–Z／2–9 匿名識別值，Round 2 兩場共用此欄位。完成 10 題後才建立 `/children` 並上傳 `/sessions`；測試版完全不寫入。
 
@@ -291,6 +299,8 @@ T6 固定 Baseline 的 Static XGBoost 使用 10 個靜態欄位，Optimized XGBo
 
 ### T10 自動調參實驗
 
+Real 三階段共用同一份 Experiment Config 與用途。Research 比較須使用當前合格 R1 全資料、正式五折與 Full 六模型。FinalTuning 只搜尋人工選定的模型；Delivery 從該次 Final 的 approval.json 核對人工確認與實驗證據，內部計算核准指紋，並接受舊呼叫提供的指紋。核准子集沿用 Bundle v2 與 T9 推論契約，從已驗證的來源與用途標記研究資格。Synthetic／Fixture 僅供工程驗證。研究政策由團隊討論並記錄於研究決策文件。
+
 目標流程為 T1–T5 資料準備 → T6/T10 Baseline 與 Nested CV 自動調參 → T7 六模型比較報告 → 人工選模 → 全資料自動調參 → 人工核准 → T8 Refit & Freeze → T9 Inference。
 
 Checkpoint A 新增工程用 Experiment Config，引用固定 T6/T7 profiles 並保留 Baseline 身分與既有產物。T4 繼續產出完整 15 欄。Static、Optimized、自訂子集及消融作為版本化的模型欄位投影。Mean 與 IRT 沿用固定設定。兩版 XGBoost 共用搜尋空間、方法和預算。預設為 Outer 5-fold、Inner 4-fold，均以 `child_id` 分組；調參、欄位搜尋與所有需擬合的前處理限於 inner 流程。每折只以該折 inner 結果決定設定，再從頭擬合完整 outer train 並產生 held-out OOF。預設以 pooled inner Sequential Brier 最小化；搜尋與同分政策見 [資料契約](docs/ml/DATA_SCHEMA.md#t10-checkpoint-a-實驗設定契約)。
@@ -319,9 +329,11 @@ P(correct) = c + (1 - c) · 1 / (1 + exp(-(θ - b)))      c = 1 / n_options（�
 
 ### T8 指定模型全量重訓
 
-現行工程重訓使用已驗證的 Synthetic／Fixture Round 1 特徵，依明示的模型及版本化設定，重新擬合完整資料的前處理與模型。兩版 XGBoost 各需明示工程 boosting rounds，最終 fit 使用固定輪數。折模型及 held-out OOF 留在比較流程。正式重訓依 T10 核准流程交接，Research Bundle 待完整合格的當前真實資料、團隊核准配置及正式 XGBoost 輪數政策 **[TBD]**。
+現行工程重訓使用已驗證的 Synthetic／Fixture Round 1 特徵，依明示的模型及版本化設定，重新擬合完整資料的前處理與模型。兩版 XGBoost 各需明示工程 boosting rounds，最終 fit 使用固定輪數。折模型及 held-out OOF 留在比較流程。正式重訓依 T10 核准流程交接，合格當前 Real R1 可依人工確認的選擇與固定輪數產出同格式 v2 Bundle；研究上採用該輪數的規則 **[TBD]**。
 
 Engineering Bundle 以新目錄原子發布，記錄模型版本、來源與訓練身分、特徵契約、fitted model 與前處理、合計訓練摘要及逐檔 SHA-256。推論範例由綁定題庫及虛構場次建立。匯出格式供本機 Python 使用，正式部署格式 **[TBD]**。
+
+2026-12-12 遊戲模型交付採 LR：以當前 22 位真實幼兒的分組 CV 選參，經使用者確認後，以同版 22 real + 48 synthetic 重訓。新增 v3 Engineering Bundle，分別保存調參來源、核准紀錄與重訓資料綁定；匯出前核對真實作答及特徵完整保留於重訓資料。v1/v2 保持既有契約。遊戲另取得同模型版本的 JSON（補值、標準化、係數、截距）及 Python 參考預測向量，以供 JavaScript 實作與比對。
 
 ML 統一驗收腳本在終端顯示已完成的測試或階段及耗時。執行中的階段在沒有內部計數時定期更新耗時。進度通道獨立於 CLI JSON、原始日誌、報告與 JUnit XML。
 
@@ -345,13 +357,14 @@ Automatic 把本次 pytest 產物隔離在 `pytest-temp/`，成功後可整目�
 
 **資料切分（避免資料洩漏）**
 - 正式研究用 **五折 GroupKFold，以 `child_id` 分組**。六種比較模型共用同一份 T5 outer fold assignments，同一個孩子的所有場次都進入同一個 test fold。T5 以 T4 特徵資料集的語意指紋綁定切分；小樣本 smoke 模式供工程驗證。產物使用從 0 起算的 fold ID。詳見 [ML Data Schema](docs/ml/DATA_SCHEMA.md)。
+- **跨平台分組重現**：新建 outer／inner folds 使用版本化的 GroupKFold 實作，依幼兒作答筆數由多至少分派；筆數相同時依 `child_id` 降序，分派到目前作答筆數最少的折，同量時取較小 fold ID。分組產物記錄實作版本。既有已保存的分組、模型與評估維持原紀錄，重載時核對保存的 assignments 與指紋。
 - **新孩子情境（cold-start）**：既有 ML 規劃固定前 k 題（k = 0、3、5）作為歷史，三組共用 Q6–Q10 為預測目標。k = 0 使用空歷史，各模型依其輸入契約預測。正式研究的目標定義待團隊確認 **[TBD]**。
 - 140 位孩子做 5-fold，每個 fold 的 test 約有 28 位孩子、280 筆作答。
 - 題目參數 b 只能用 train fold 的資料估計。
 
 **T7 工程評估（Checkpoint A–D）**
 
-Sequential 評估使用 T6 保存的 held-out OOF 預測，以 `(session_id, seq_num)` 連結經過驗證的 T4 特徵與 T5 切分。評分前核對整個訓練 run 的身分、檔案 SHA-256、各模型 OOF 語意指紋與覆蓋率。Full 與 Smoke 評估使用同一組計算規則，並獨立記錄 T6 訓練預算。目前只開放 engineering，正式研究協定待團隊確認 **[TBD]**。
+Sequential 評估使用 T6 保存的 held-out OOF 預測，以 `(session_id, seq_num)` 連結經過驗證的 T4 特徵與 T5 切分。評分前核對整個訓練 run 的身分、檔案 SHA-256、各模型 OOF 語意指紋與覆蓋率。Full 與 Smoke 評估使用同一組計算規則，並獨立記錄 T6 訓練預算。Research 使用具資格的 Real R1、Full 與六模型共同五折；正式研究協定待團隊確認 **[TBD]**。
 
 Sequential 工程輸出含 pooled、分折及分難度 1–5 的 ROC-AUC、Log Loss、Brier Score、Accuracy、ECE 與聯合 logistic calibration intercept／slope，另含分折平均、樣本標準差、可靠度表、機率直方圖及配對點估計。只有 Log Loss 與校準 logit 使用 epsilon = 1e-6 截尾。Accuracy 門檻為 0.5，等頻箱依 `inverted_cdf` 建立，缺少有限估計時保存 null 與原因。
 
@@ -429,7 +442,7 @@ Checkpoint D 以 seed 42 對幼兒整群、有放回重抽樣（Full 1,000 次�
 
 題庫、語音、共同校準題與出題表均為原型素材，幼教系審查與 Round 1 正式出題排法仍為 **[TBD]**。Round 1 試玩使用事先產生的 140 份出題表，依第一至第五階段順序出題。Round 2 試玩可手動選擇 A→B 或 B→A。跨裝置的正式分派仍待研究團隊確認。
 
-條件 B 使用模擬題目難度及 §6 的 IRT 機率與 EAP。正式版使用 Firebase RTDB 上傳，開發環境只使用 Emulator。試玩紀錄請使用虛構的施測資料。
+條件 B 使用 FR-9 的凍結 LR 與預設 92% 目標選題政策，測試版可比較 90%。正式版使用 Firebase RTDB 上傳，開發環境只使用 Emulator。試玩紀錄請使用虛構的施測資料。
 
 ### 語音交付（2026-11-23）
 
@@ -441,7 +454,7 @@ Firebase 上傳等待超過 15 秒時顯示失敗並保留 pending。SDK 尚在�
 
 為符合 TTS 服務要求，每種語音指令至少 10 個中文字（不計標點），並由題庫驗證程式檢查。指令採親切的「一起來找找看，…在哪裡呢？」，練習題為「一起試試看，點一下圓形吧！」；新版單特徵題保留原有文字；複合指令明確念出所有條件與連接詞。文字稿是給音檔製作者使用的衍生清單，遊戲仍只讀題庫。
 
-新版 16 個 MP3 已由使用者提供並補齊，與題庫 `prototype-0.3.2` 對應；舊 TTS 不再使用。
+歷史題庫 `prototype-0.3.2` 使用 16 個 MP3。現行題庫引用 39 個語音檔，從根目錄以 `npm run validate:audio --prefix web` 核對。
 
 合併 main 後，根目錄與 `web/` 的 Firebase 部署入口均使用根目錄 `database.rules.json`；`web/database.rules.json` 保留相同安全規則，禁止使用限時開放讀寫的規則。
 

@@ -448,9 +448,10 @@ function Invoke-T10Final($ConfigPath, $Features, $Comparison, $ComparisonFingerp
 }
 
 function Get-T10RefitArgs($ConfigPath, $Features, $Comparison, $Final, $Approval, $Fingerprint, $Destination, $Purpose) {
-    @('refit-approved', '--input', $Features, '--config', $ConfigPath, '--comparison', $Comparison,
-        '--final', $Final, '--approval', $Approval, '--expected-approval-fingerprint', $Fingerprint,
-        '--purpose', $Purpose, '--out', $Destination)
+    $arguments = @('refit-approved', '--input', $Features, '--config', $ConfigPath, '--comparison', $Comparison,
+        '--final', $Final, '--approval', $Approval, '--purpose', $Purpose, '--out', $Destination)
+    if ($Fingerprint) { $arguments += @('--expected-approval-fingerprint', $Fingerprint) }
+    $arguments
 }
 
 function Invoke-T10Vectors($Bundle, $Destination, $Version, $Stage = 'Approved-Vectors') {
@@ -529,10 +530,10 @@ function Invoke-FeatureSplit($Source, $SplitMode, $OuterFolds = 5) {
     $run.Summary.Add("Split fingerprint: $($split.fingerprints.split_fingerprint)")
 }
 
-function Get-EvaluationArgs($Budget, $Destination, $Mode = 'both') {
+function Get-EvaluationArgs($Budget, $Destination, $Mode = 'both', $TrainingPurpose = 'engineering') {
     $out = $run.Directory
     @('evaluate', '--input', "$out/features", '--folds', "$out/folds", '--training', "$out/models-$Budget",
-      '--config', "ml/configs/evaluation_$Budget.json", '--purpose', 'engineering',
+      '--config', "ml/configs/evaluation_$Budget.json", '--purpose', $TrainingPurpose,
       '--mode', $Mode, '--out', $Destination)
 }
 
@@ -548,10 +549,10 @@ function Confirm-PipelineFiles([string[]]$Budgets, [switch]$Verify) {
     }
 }
 
-function Invoke-ModelTraining($Budget) {
+function Invoke-ModelTraining($Budget, $TrainingPurpose = 'engineering') {
     $out = $run.Directory
     Invoke-Cli "Train-$Budget" @('train', '--input', "$out/features", '--folds', "$out/folds",
-        '--config', "ml/configs/training_$Budget.json", '--purpose', 'engineering', '--out', "$out/models-$Budget")
+        '--config', "ml/configs/training_$Budget.json", '--purpose', $TrainingPurpose, '--out', "$out/models-$Budget")
     $training = Read-Artifact "$out/models-$Budget/training_report.json"
     $trainingManifest = Read-Artifact "$out/models-$Budget/manifest.json"
     $run.Summary.Add("Training $Budget fingerprint: $($trainingManifest.training_run_fingerprint)")
@@ -559,11 +560,11 @@ function Invoke-ModelTraining($Budget) {
     $run.Summary.Add("Training ${Budget} integrity: $($checks -join ', ')")
 }
 
-function Invoke-ModelEvaluation($Budget, [switch]$Verify) {
+function Invoke-ModelEvaluation($Budget, [switch]$Verify, $TrainingPurpose = 'engineering') {
     $out = $run.Directory
-    Invoke-ModelTraining $Budget
+    Invoke-ModelTraining $Budget $TrainingPurpose
     $evaluation = "$out/evaluation-$Budget"
-    Invoke-Cli "Evaluate-$Budget" (Get-EvaluationArgs $Budget $evaluation)
+    Invoke-Cli "Evaluate-$Budget" (Get-EvaluationArgs $Budget $evaluation 'both' $TrainingPurpose)
     if ($Verify) {
         Invoke-Step "Verify-$Budget" {
             Invoke-Logged "Verify-$Budget" python @('ml/scripts/_verify-pipeline.py', 'evaluation', $out, $Budget, $evaluation)

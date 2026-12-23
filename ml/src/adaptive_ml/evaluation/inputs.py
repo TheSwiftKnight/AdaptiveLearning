@@ -191,6 +191,8 @@ def _load_training(split, root, evaluation):
              "Training run dataset or split binding mismatch")
     config_bytes = _read_bound(root, "training_config.json", manifest["artifact_raw_sha256"])
     config = _training_config(_document(config_bytes), split)
+    if evaluation.purpose == "research" and config.purpose != "research":
+        raise ValueError("Research evaluation requires eligible current real Research training")
     _require(config.fingerprint == manifest["configuration_fingerprint"], "Training configuration fingerprint mismatch")
     ids = sorted(config.models)
     selected = tuple(ids if evaluation.models is None else sorted(evaluation.models))

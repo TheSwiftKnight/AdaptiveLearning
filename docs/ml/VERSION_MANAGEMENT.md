@@ -28,6 +28,8 @@ T3 report 保存 `bank_fingerprints` 與 `plan_fingerprints`，以版本為鍵�
 
 `load_splits` 依 T4 語意指紋重新驗證資料及對照；標籤或觀測變動即使產生同樣的分組也需要新切分產物。同版號的正式題庫或出題表指紋變更時，切分及載入都拒收原 T4 產物。正式資料於 repo 讀取目前兩份文件以核對識別，題目 metadata 取 T4 記錄。
 
+2026-12-12 新建分組的實作身分升為 `adaptive_ml.data.group_kfold.PortableGroupKFold-v1`，明定同筆數幼兒按匿名代碼降序、同量折按 fold ID 升序。140 人 seed 42 的幼兒與逐題 assignment fingerprints 維持原 Golden；當前題庫的新 split fingerprint 為 `afddb680c002846ee7397e5cf80dc3a18c2a948aedfb0b48ef058367b313cd13`，僅因配置中的演算法身分改變。驗收同時保留原演算法身分的 Golden 對照。舊分組可依已保存的 assignments 重載，新建 inner assignments 亦記錄實作身分。
+
 `scikit-learn==1.8.0` 鎖定重現所使用的 splitter 版本，符合 Python 3.11+，支援明示 `shuffle=False` 和 `random_state=None`。已在 Python 3.13.2 驗證。後續若升級 scikit-learn，應檢查 assignment 差異並保留實際版本與新切分指紋。 [PyPI 套件資料](https://pypi.org/project/scikit-learn/1.8.0/) · [GroupKFold API](https://scikit-learn.org/1.8/modules/generated/sklearn.model_selection.GroupKFold.html)
 
 ## T6 設定與訓練產物版本
@@ -53,7 +55,7 @@ IRT 實作版號為 `t6-irt-v1`，參數 schema 為 `t6-per-level-irt-v1`。重�
 
 ## T7 評估設定及產物版本
 
-T7 的 `t7-config-v1` 固定 engineering protocol 與 sequential 指標政策，Full／Smoke profile 共用計算規則。解析後的設定納入實際模型集合、purpose、profile 與 mode。相同模型集合的輸入順序及預設選擇等同於明示全部已訓練模型。
+T7 的 `t7-config-v1` 依 purpose 使用 engineering 或 research protocol，沿用 sequential 指標政策，Full／Smoke profile 共用計算規則。解析後的設定納入實際模型集合、purpose、profile 與 mode。相同模型集合的輸入順序及預設選擇等同於明示全部已訓練模型。
 
 `t7-artifacts-v1` 以 canonical JSON 對各表排序後的完整列計算語意指紋，再將表指紋納入 `t7-sequential-v1` run identity。身分另外綁定 bank、plans、T4 schema／dataset、T5 split、T6 resolved config／run／fold／OOF 身分、T7 resolved config 及 Python、NumPy、SciPy、scikit-learn 版本。原檔 SHA-256 另存於 manifest。輸出路徑、執行時間、絕對路徑與 report raw hash 均排除於語意身分。
 
@@ -73,3 +75,8 @@ Checkpoint D 沿用兩份 `t7-config-v1` 設定範本及 A–C 的既有 `t7-art
 | 排法、assignment | R1 份數動態；每份 10 個不同題號。Python 比對集合中的題序，前端依外層索引分派；T3 未驗 R2 A/B 配對 | 即使僅重排外層 list，仍應保存部署 revision 與 plans fingerprint。只改 plan 內容且符合契約，Python 無須更動。 |
 | 場長、資料欄位、單位或條件必填 | 場長與 seq 固定 10／1–10；未知 response 欄保留並警告，未自動參與驗證或平展 | 改場長、欄位語意或需要處理新欄時，更新資料契約、前端型別、Rules、ML reader／validator 與測試。 |
 | App、模型或 ML 政策 | app 與 B 的 model version 允許非空字串；model 必填與猜測下限仍受政策限制 | 純 UI 更新升 app；模型參數或推論設定更新升 model；清理判定變更升 validation policy。影響刺激或測量方式時同步記錄其契約。 |
+
+## T10 及 Bundle 交付版本
+
+`t10-experiment-v1`接受 engineering / research；Config 指紋不授予資料資格。`t8-engineering-bundle-v2` 及 `t8-eng-` 為歷史格式識別，實際用途依已驗 manifest 的 purpose 與資格欄位判斷。每次正式 run 保留原 Config、證據及 receipt；不可自行改寫已綁定檔案。交付時一併提供配對題庫、完整 Bundle、vectors 與可信版本紀錄。跨電腦續跑限制見 Experiment Guide。
+ 

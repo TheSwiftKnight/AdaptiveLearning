@@ -78,7 +78,7 @@ Checkpoint A 核准共用訓練基礎設施。Checkpoint B 核准 Per-level Mean
 |SPEC §5.3 描述 Admin SDK 匯出|後端負責交付本機 JSON；ML 從本機讀取開始。資料庫管理、Firebase 部署與匯出作業由其他人負責。|
 |SPEC §5.5 與附錄仍列 Round 1 排法 TBD／試玩|本次依現行題庫及預先產生的 140 份 plans 規劃。舊版曝光結果屬歷史開發驗收。|
 |SPEC §6 的六模型比較與固定猜測 IRT|正式 IRT 使用五個 per-level b。選模兼顧 Round 1 評估與部署需求。|
-|SPEC FR-9 描述 IRT 驅動的前端選題|現況使用 mock IRT。ML 負責序列化與候選題機率介面；適性選題策略與前端整合由其他組員負責。|
+|SPEC FR-9 的前端選題|2026-12-12 使用者於 90%／92% 實玩後確認預設最接近 92%，取代原 mock IRT 選題；不記錄 mock θ／SE，測試版可比較 90%。目標值是試玩設計設定，不是已證實的幼兒最佳值。前端整合與驗收依 SPEC FR-9。|
 |SPEC §7.2–7.3 包含獨立測驗與效度／效率比較|無獨立參考測驗。此次交付以 Round 1 預測評估為主；Round 2 正式分析待施測設計確認後另定。|
 
 ML 負責 ingestion、validation、cleaning、synthetic generator、features、校準／訓練、驗證比較、實驗報告、模型匯出、推論、測試及文件。題庫設計、遊戲與前端開發、招募、收案及參考測驗設計均在其他分工。正式原始作答、個別識別碼、憑證與逐筆產物留在受控目錄。
@@ -109,13 +109,27 @@ T10 A 以既有 T6/T7 Baseline 為對照，新增工程用搜尋設定。Mean �
 
 工程預設為 5 outer／4 inner `GroupKFold`，以 `child_id` 分組，Sequential Brier 為主要搜尋指標。以合併的 inner validation 列計算候選分數，單類驗證折仍可評分。所有需 fit 的量均在該 inner train 擬合，Tuned XGBoost 將固定 boosting rounds 視為搜尋維度。既有 Baseline 的 grouped early stopping 政策繼續適用於 Baseline。B 以同一批候選重用各 outer folds 的搜尋預算，Mean／IRT 沿用 Baseline 的 fold seed。Grid、Random、合法範圍、seed、同分與失敗政策見 [資料契約](DATA_SCHEMA.md#t10-checkpoint-a-實驗設定契約)。
 
-T7 呈現六模型與 Baseline／Tuned 對照，由團隊選定模型。全資料分組搜尋僅使用合格 Round 1 資料，結果與選模證據須人工核准，再交給 T8 全量 refit 及 freeze。T9 使用核准且凍結的版本及實際欄序。正式研究的搜尋空間、主要指標、選模與核准規則均為 Pending，既有資料資格及 Research Gate 繼續適用。
+T7 呈現六模型與 Baseline／Tuned 對照，由團隊選定模型。全資料分組搜尋僅使用合格 Round 1 資料，結果與選模證據須人工核准，再交給 T8 全量 refit 及 freeze。T9 使用核准且凍結的版本及實際欄序。正式研究的搜尋空間、主要指標、選模與核准規則均為 Pending，既有資料資格與三階段證據檢查繼續適用；團隊決策記於本文，不另設程式核准層。
 
-Checkpoint C 的配對區間共用同一組幼兒重抽樣，條件於兩組已生成的 held-out 預測。全資料 Group CV 的分數只用於所選模型的最終調參。人工核准契約已可用 Synthetic／Fixture 驗證全量重訓與交接。研究者核准紀錄綁定精確證據，正式研究政策與 Research Bundle 仍待團隊核准。
+Checkpoint C 的配對區間共用同一組幼兒重抽樣，條件於兩組已生成的 held-out 預測。全資料 Group CV 的分數只用於所選模型的最終調參。人工核准契約已可用 Synthetic／Fixture 驗證全量重訓與交接。合格當前 Real R1 沿用相同三階段與 v2 Bundle。比較涵蓋全六模型，Delivery 只重訓人工確認的子集與固定輪數。確認檔綁定實際證據；程式內部保存指紋，可選填舊 pin。研究指標、範圍、輪數採用規則與部署選擇由團隊討論，以下待決事項仍待確認。
+
+## 2026-12-12 最終 LR 調參決策
+
+使用者確認團隊已選定 Logistic Regression，並明確選擇：**以新版 22 位真實幼兒決定超參數，再以 22 real + 48 synthetic 學習遊戲模型的最後係數**。不納入 prototype-0.4.2 的 17 real / 53 synthetic，不把 48 synthetic 算作實收受試者。
+
+本次沿用 r1-01 已綁定的原搜尋政策：15 欄 optimized、4-fold GroupKFold、seed 42、Sequential Brier；C 為 0.01/0.1/1/10，class_weight 為 null/balanced。32 次 fit 完成，選出 C=0.1、class_weight=null；使用者已確認報告與設定，700 筆全量重訓及模型交接數值檢查完成。全資料搜尋分數僅供調參，模型泛化表現另看既有真實資料 OOF；增強後模型的效果由新 Round 2 真實幼兒驗證。
+
+Mixed cohort 須標記 synthetic / engineering。原 synthetic 新版 48 場中有 15 個 child ID 含非法 0/1；僅在新副本一致重編 ID 並保存對照，70 場/700 筆通過 T1/T3。生成器程式、設定及 seed 未交付，不宣稱這批 synthetic 可重現或與驗證幼兒獨立。
+
+現有 refit-approved 綁定調參與重訓使用同一 T4；不得將 22 real 的 approval-request 用於 70 mixed 資料，亦不得修改既有綁定來放行。本次以獨立的 v3 增強重訓流程保存 real-only 調參來源與 mixed 重訓來源，沿用 engineering 資格限制。兩批資料、核准紀錄、700 筆前處理及模型預測已核對；跨平台分組修復已通過完整 Python 回歸與 140 人 Full Nested CV；PowerShell／Windows 補跑列為部署前驗收事項。實測及交接見 [Final Tuning Report](FINAL_TUNING_REPORT.md) 與 [Final Model Handoff](FINAL_MODEL_HANDOFF.md)。
+
+## 2026-12-12 跨平台分組修復
+
+延續最後檢查，使用者同意繼續修復分組重現性。新建 outer／inner folds 採 `PortableGroupKFold-v1`：作答筆數降序、同筆數以 `child_id` 降序，再放入當前筆數最少的折，同量時優先較小 fold ID。這明確定義原 GroupKFold 在同筆數幼兒間的處理順序，並重現既有 140 人驗收的幼兒分派。新的分組指紋包含實作版本；既有研究分組與交付模型保留，重載沿用保存的分組。
 
 ## 待團隊確認
 
-- [TBD] 正式選模準則、參數合法範圍及部署格式。
+- [TBD] 正式報告如何陳述既有六模型選模理由及最終部署格式；LR 與本次調參資料政策已確認，見上節。
 - [TBD] T8 正式 XGBoost 全量重訓的 boosting rounds 來源與決定規則。工程測試用呼叫端明示的固定輪數。
 
 - [TBD] 正式比較時如何權衡校準、預測誤差與部署成本？誰核定最終版本及其設定？

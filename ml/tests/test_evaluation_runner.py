@@ -161,9 +161,9 @@ def test_cli_success_one_summary(training_run, tmp_path, capsys):
 
 
 @pytest.mark.parametrize(("extra", "purpose", "diagnostic"), [
-    ((), "research", "Research protocol"),
+    ((), "research", "Research evaluation requires"),
     (("--mode", "invalid"), "engineering", "invalid choice"),
-    (("--mode", "cold-start"), "research", "Research protocol"),
+    (("--mode", "cold-start"), "research", "Research evaluation requires"),
     (("--models", "test_dummy"), "engineering", "Unknown model"),
     (("--models", MEAN, MEAN), "engineering", "Duplicate model"),
     (("--models", "per_level_irt"), "engineering", "belong to the training run"),
