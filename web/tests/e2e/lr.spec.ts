@@ -17,7 +17,13 @@ async function database() {
 async function setup(page: Page, testing: boolean, first: 'A' | 'B') {
   await page.goto(testing ? '/test?inspect=1' : '/')
   await page.locator(testing ? '#enter-test' : '#enter-preview').click()
-  await page.locator('#tester').selectOption({ index: 1 })
+  const tester = page.locator('#tester')
+  if (testing) {
+    await expect(tester).toHaveCount(0)
+  } else {
+    await expect(tester).toHaveAttribute('required', '')
+    await tester.selectOption({ index: 1 })
+  }
   await page.locator('[name=years][value="5"]').check()
   await page.locator('#months').selectOption('0')
   await page.locator('[name=round][value="2"]').check()
@@ -102,6 +108,7 @@ for (const first of ['A', 'B'] as const) {
     const between = await database()
     const firstSession: any = Object.entries(between.sessions).find(([id]) => !existing.has(id))![1]
     await page.locator('#next-session').click()
+    await expect(page.locator('#tester')).toBeDisabled()
     await page.locator('#setup-form button[type=submit]').click()
     await playSession(page, false, undefined, async () => { expect(await database()).toEqual(between) })
     await expect(page.locator('#finish-status')).toContainText('成功上傳')

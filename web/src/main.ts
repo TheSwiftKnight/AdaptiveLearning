@@ -24,7 +24,7 @@ let predictor: Predictor
 
 interface ActiveSession {
   id: string
-  testerId: string
+  testerId: string | null
   draft: SessionDraft
   progress: ChildProgress
   plan: Item[]
@@ -127,9 +127,11 @@ function showSetup(message = '') {
   layout(setupView(Boolean(testing)))
   const form = element<HTMLFormElement>('setup-form')
   const months = element<HTMLSelectElement>('months')
-  const tester = element<HTMLSelectElement>('tester')
-  tester.value = selectedTester
-  tester.disabled = Boolean(lastSetup)
+  const tester = form.querySelector<HTMLSelectElement>('#tester')
+  if (tester) {
+    tester.value = selectedTester
+    tester.disabled = Boolean(lastSetup)
+  }
   const orderField = element<HTMLFieldSetElement>('round2-order')
   const condition = element('condition')
   const assignment = element('assignment')
@@ -211,8 +213,8 @@ function showSetup(message = '') {
     }
 
     const fields = new FormData(form)
-    const testerId = lastSetup ? selectedTester : String(fields.get('tester') ?? '')
-    if (!testers.some((entry) => entry.id === testerId)) {
+    const testerId = testing ? null : lastSetup ? selectedTester : String(fields.get('tester') ?? '')
+    if (testerId !== null && !testers.some((entry) => entry.id === testerId)) {
       showError('請選擇施測者。')
       return
     }
@@ -252,7 +254,7 @@ function showSetup(message = '') {
       return
     }
     active = session
-    selectedTester = testerId
+    if (testerId !== null) selectedTester = testerId
     lastSetup = setup
     layout(tutorialView, true)
     element('try-practice').addEventListener('click', () => showQuestion(bank.items.find((item) => item.level === 0)!))
@@ -508,7 +510,7 @@ async function finish(session: ActiveSession, feedbackMs: number) {
     let saved = false
     let diagnosticSaved = true
     try {
-      testerLog.enqueue(session.id, completed, session.testerId)
+      if (session.testerId !== null) testerLog.enqueue(session.id, completed, session.testerId)
       store.enqueue(session.id, completed)
       if (!session.progress.completed.includes(completed.condition)) session.progress.completed.push(completed.condition)
       store.saveChild(completed.child_id, session.progress)

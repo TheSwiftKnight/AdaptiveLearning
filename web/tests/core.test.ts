@@ -113,14 +113,17 @@ test('redesigned bank has unique answers, rendered animals and both OR branches 
   assert.deepEqual([...branches].sort(), [0, 1])
 })
 
-test('formal setup disables Round 1 and defaults to Round 2; testing keeps both rounds', () => {
+test('formal setup requires a tester and defaults to Round 2; testing skips the tester and keeps both rounds', () => {
   const view = setupView()
+  const testView = setupView(true)
+  assert.match(view, /<select id="tester" name="tester" required>/)
+  assert.doesNotMatch(testView, /(?:id|name|for)="tester"/)
   assert.match(view, /name="round" value="1" disabled/)
   assert.match(view, /name="round" value="2" checked/)
   assert.doesNotMatch(view, /name="round" value="2"[^>]*disabled/)
   assert.match(view, /LR 適性選題/)
-  assert.match(setupView(true), /name="round" value="1" checked/)
-  assert.doesNotMatch(setupView(true), /name="round" value="1"[^>]*disabled/)
+  assert.match(testView, /name="round" value="1" checked/)
+  assert.doesNotMatch(testView, /name="round" value="1"[^>]*disabled/)
 })
 
 test('EAP matches the Python reference for 3-, 6- and 9-option items', () => {
