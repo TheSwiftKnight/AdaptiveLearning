@@ -1,7 +1,7 @@
 # 施測資料契約與離線分析欄位
 
 > `archive/` 不納入 Git；本文提及的本機快照僅供歷史追溯，其他組員不必取得。需要歷史版本時可查 Git history。現行開發與驗收不依賴 archive。
-
+ 
 當前 ML 產物見 T4–T10 各節。§1–19 的前端／RTDB 來源證據主要來自 2026-12-02 audit (`8661ce295e36437765b28b3040d1a2065eeed6a6`)，及後續相容性補驗；SOURCE 行號、VERIFIED/UNKNOWN 均按原稽核時點解讀，不是本次重新驗證。當前題庫 `prototype-0.5.0`，正式題皆 9 選項；歷史版本分開。原快照與範例見 歷史資料契約（選用本機參考：`archive/2026-12-05/snapshot/docs/ml/DATA_SCHEMA.md`）。精確驗證規則見 [Validation Policy](VALIDATION_POLICY.md)，研究資格另見 [Research Decisions](RESEARCH_DECISIONS.md)。
 
 ## 1. Firebase RTDB Structure
