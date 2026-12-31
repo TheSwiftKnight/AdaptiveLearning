@@ -303,7 +303,7 @@ python ml/scripts/prepare-final-cohort.py --real data/real/round1.json `
 python docs/ml/round2/bootstrap_ci.py
 ```
 
-使用 `round2_data.json` 與凍結模型重算 6.4 的指標，並以幼兒為單位重抽樣 2,000 次計算 95% CI。0.92 目標的門檻掃描及瀏覽器實玩摘要見 [Round 2 Analysis](docs/ml/round2/README.md)。
+使用 `round2_data.json` 與凍結模型重算 6.4 的指標，並以幼兒為單位重抽樣 2,000 次計算 95% CI。0.92 目標的門檻掃描及瀏覽器測試摘要見 [Round 2 Analysis](docs/ml/round2/README.md)。
 
 **Verify the final model**
 
