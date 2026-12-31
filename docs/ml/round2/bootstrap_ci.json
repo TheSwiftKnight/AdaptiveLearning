@@ -1,0 +1,43 @@
+{
+  "method": "child-level percentile bootstrap",
+  "children": 30,
+  "resamples": 2000,
+  "seed": 0,
+  "results": {
+    "brier_A": {
+      "estimate": 0.10768834477556524,
+      "ci95_low": 0.057459188291540376,
+      "ci95_high": 0.16545767104827408
+    },
+    "roc_auc_A": {
+      "estimate": 0.6484431199260097,
+      "ci95_low": 0.5461596725181839,
+      "ci95_high": 0.7447876055460552
+    },
+    "brier_A_minus_constant_baseline": {
+      "estimate": -0.0031279817550469826,
+      "ci95_low": -0.010079603789137937,
+      "ci95_high": 0.0014753623929870743
+    },
+    "accuracy_A": {
+      "estimate": 0.8766666666666667,
+      "ci95_low": 0.8033333333333333,
+      "ci95_high": 0.94
+    },
+    "accuracy_B": {
+      "estimate": 0.9133333333333333,
+      "ci95_low": 0.8466666666666667,
+      "ci95_high": 0.9633333333333334
+    },
+    "mean_predicted_B": {
+      "estimate": 0.9270388774229898,
+      "ci95_low": 0.9244326254356948,
+      "ci95_high": 0.9296317654025235
+    },
+    "accuracy_B_minus_A": {
+      "estimate": 0.03666666666666667,
+      "ci95_low": -0.01,
+      "ci95_high": 0.08666666666666667
+    }
+  }
+}
