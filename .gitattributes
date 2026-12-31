@@ -1,2 +1,8 @@
 # The runtime verifies the exact bytes of this frozen delivery on every platform.
 models/game-lr.json -text
+
+# Preserve byte hashes for the original run and its source snapshots.
+data/report/real/r1-01/** -text
+/data/real/round1.json -text
+/round1_data.json -text
+/synthetic_data.json -text

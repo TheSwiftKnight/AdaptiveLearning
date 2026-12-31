@@ -46,10 +46,26 @@ database-debug.log*
 
 # Legacy data artifacts
 /data/raw/
-/data/processed/
+/data/processed/*
+!/data/processed/final-cohort-v1/
+/data/processed/final-cohort-v1/*
+!/data/processed/final-cohort-v1/augmented.manifest.json
+!/data/processed/final-cohort-v1/validation-summary.json
 
 # Generated synthetic data
 /data/synthetic/generated/
+
+# Research snapshots and private linkage files
+/synthetic/
+/request.json
+**/provenance.json
+**/provenance.csv
+**/approval.json
+**/identity_mapping.*
+**/child_id_mapping.*
+**/tester_log.*
+**/tester-log.*
+**/selection_diagnostics.json
 
 # Real data
 /data/real/*

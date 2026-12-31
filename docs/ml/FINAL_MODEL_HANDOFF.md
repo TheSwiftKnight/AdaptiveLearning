@@ -2,7 +2,9 @@
 
 模型使用 C=0.1、class_weight=null，以新版 22 位真實幼兒與 48 個模擬個案，共 700 筆作答訓練。題庫為 `prototype-0.5.0`。
 
-成果 ｀at：`data/report/real/final-lr-delivery-20261212-01/`。壓縮檔為同目錄的 `final-lr-handoff.zip`。
+本機已核對 `final-lr-handoff.zip`，將 Bundle、核准檔、向量與驗收證據放在 `data/report/real/final-lr-delivery-20261212-01/`。原 ZIP 及該目錄由團隊受控交付。Git 提供遊戲 JSON、題庫、向量、receipt 及交接清單。歷史 `r1-01/delivery/v2-bundle/` 使用 220 筆真實資料，遊戲載入 700 筆混合資料重訓的 v3。
+
+模型版本為 `t8-eng-0ffe1852377afb88cbc2f718096bdc22cee263b8df616366cdd00e0c6e38554a`。ZIP 內 71 個檔案包含清單本身。清單與 Git 副本一致，其餘 70 個檔案逐一通過 SHA-256。
 
 ## 給遊戲整合負責人的檔案
 
@@ -16,6 +18,7 @@
 | `bundle/` | Python 參考模型，使用 v3 Bundle 格式 |
 | `ml/` | 支援 v3 Bundle 的 Python 原始碼與套件設定 |
 | `handoff-manifest.json` | 交接套件逐檔 SHA-256 |
+| `approval.json`、`model-audit.json`、`verification-summary.json` | 核准與歷史驗收證據 |
 
 ## 在 JavaScript 計算答對機率
 
@@ -47,34 +50,61 @@
 
 ## 執行跨語言數值比對
 
-在解壓目錄執行：
+1. 從 repo 根目錄執行 `npm run replay:lr --prefix web` 和 `npm run test:lr --prefix web`。前者重播 15 筆預測，後者核對題庫、模型與前端特徵。使用 `models/game-lr.json` 和 `web/tests/fixtures/final-lr/`。
+2. Python 重載需要受控交付包。另行取得 ZIP 時，確認來源，解壓至新目錄，對照 Git 的 `web/tests/fixtures/final-lr/handoff-manifest.json` 核對每個檔案。從 repo 根目錄執行下列指令，檢查本機交付副本。
 
 ```bash
-node replay-game-lr.mjs game-lr.json vectors.json
+node ml/scripts/replay-game-lr.mjs models/game-lr.json data/report/real/final-lr-delivery-20261212-01/vectors.json
 ```
 
-本次結果：15 筆全數相符，最大機率差 0。另以全部 700 筆訓練特徵執行 JavaScript 比對，最大差 2.22e-16。檢查容差為 1e-12。向量檔的 `inputs_by_model.logistic_regression` 提供特徵陣列，`expected_by_model.logistic_regression.predictions` 提供對應機率；`request` 提供月齡、歷史與候選題，可用來驗證遊戲自己的特徵建立流程。
+本次 JS 重播 15 筆全部相符，最大差 0。原交付另有 700 筆 JS 比對，最大差 2.22e-16。容差 1e-12。向量包含原始 request、特徵陣列及預期預測。
 
 ## Python 參考推論
 
-使用 Bundle 中記錄的 Python 與套件版本。本次為 Python 3.13.7、numpy 2.4.6、scipy 1.17.1、scikit-learn 1.8.0、joblib 1.6.0。套件原始碼隨交接檔提供；在已備妥相同依賴的環境中，從解壓目錄執行 `python -m pip install --no-deps ./ml`，再執行下例。
+3. 使用 CPython 3.13.7 建立獨立虛擬環境並啟用。從 repo 根目錄安裝指定版本。若在新環境解壓整包，請將以下 Python 範例的 `root` 指向解壓目錄。
+
+```powershell
+python -m pip install numpy==2.4.6 scipy==1.17.1 scikit-learn==1.8.0 joblib==1.6.0 xgboost==3.2.0
+python -m pip install --no-deps ./ml
+python -m pip check
+```
+
+4. 僅從可信本機目錄載入。以下範例驗證、重載並比對遊戲模型及三組向量，預期輸出 `15 0.0`。
 
 ```python
 import json
 from adaptive_ml.delivery.inference import InferencePredictor
 from adaptive_ml.delivery.inference_contract import read_inference_request
 
-bank = json.load(open("question_bank.json"))
-model = json.load(open("game-lr.json"))
-vectors = json.load(open("vectors.json"))
-predictor = InferencePredictor(
-    "bundle", expected_model_version=model["model_version"], bank=bank, trusted_local=True,
-)
-request = {**vectors["cases"]["empty_history"]["request"], "model_id": "logistic_regression"}
-result = predictor.predict(read_inference_request(json.dumps(request)))
-print(result)
+from pathlib import Path
+from adaptive_ml.delivery.reload import validate_model_bundle
+from adaptive_ml.delivery.portable_lr import export_portable_lr
+
+root = Path("data/report/real/final-lr-delivery-20261212-01")
+bank = json.loads(Path("content/question_bank.json").read_bytes())
+model = json.loads(Path("models/game-lr.json").read_bytes())
+vectors = json.loads((root / "vectors.json").read_bytes())
+receipt = json.loads(Path("web/tests/fixtures/final-lr/delivery-receipt.json").read_bytes())
+version = receipt["model_version"]
+assert version == model["model_version"] == vectors["bundle"]["model_version"]
+bundle = root / "bundle"
+options = dict(expected_model_version=version, bank=bank, trusted_local=True)
+validate_model_bundle(bundle, **options)
+assert export_portable_lr(bundle, model_version=version, bank=bank) == model
+predictor = InferencePredictor(bundle, **options)
+errors = []
+for case in vectors["cases"].values():
+    request = {**case["request"], "model_id": "logistic_regression"}
+    result = predictor.predict(read_inference_request(json.dumps(request)))
+    expected = case["expected_by_model"]["logistic_regression"]["predictions"]
+    assert [row.question_id for row in result.predictions] == [row["question_id"] for row in expected]
+    errors.extend(abs(a.p_correct - b["p_correct"]) for a, b in zip(result.predictions, expected))
+assert len(errors) == 15 and max(errors) < 1e-12
+print(len(errors), max(errors))
 ```
 
+本次重載後匯出的 15 欄順序、補值、標準化、係數與截距均與遊戲 JSON 一致。三組向量重新計算後 JSON 內容相同。用本機 700 筆特徵比對 sklearn 與 JSON，最大差 2.22e-16。
+本次重載後匯出的 15 欄順序、補值、標準化、係數與截距均與遊戲 JSON 一致。三組向量重新計算後 JSON 內容相同。用本機 700 筆特徵比對 sklearn 與 JSON，最大差 2.22e-16。
 ## 遊戲整合驗收
 
 2026-12-12 前端接線已依使用者於比較後確認，預設採凍結 LR、最接近 92% 目標答對率選題，取代 mock IRT。遊戲不輸出 mock θ／SE；模型、題庫完整性驗證、測試檢查畫面及下載證據重算方式見 [遊戲整合與驗收指南](../game/LR_INTEGRATION.md)。最新本機驗收與實機待辦記於 [現行進度](DEVELOPMENT_PROGRESS.md)。下方清單為交付驗收範圍。
@@ -86,7 +116,7 @@ print(result)
 
 模型匯出、重新訓練及跨語言數值比對已完成。整包檔案以 `handoff-manifest.json` 記錄 SHA-256。遊戲接線與瀏覽器驗收由整合端完成，實際平板十題操作仍需驗收；詳見上述指南與現行進度。
 
-完整回歸為 737 通過、0 失敗、16 項平台測試待補跑；分組修復與驗收結果見 [調參報告](FINAL_TUNING_REPORT.md#測試結果)。
+歷史完整回歸 737 通過、0 失敗、16 項平台測試另於 Windows 補跑通過。詳見 [調參報告](FINAL_TUNING_REPORT.md#測試結果)。
 
 ## Windows 平台補測
 

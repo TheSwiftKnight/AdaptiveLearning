@@ -2,7 +2,7 @@
 
 > `archive/` 不納入 Git；本文提及的本機快照僅供歷史追溯，其他組員不必取得。需要歷史版本時可查 Git history。現行開發與驗收不依賴 archive。
 
-目標 Pipeline Ready；先以 fixture/synthetic 工程驗證，正式研究須有當前合格 real cohort 與團隊核准。已完成任務的原始詳細規格見 完整計畫快照（選用本機參考：`archive/2026-12-05/snapshot/docs/ml/IMPLEMENTATION_PLAN.md`），當前狀態見 [Development Progress](DEVELOPMENT_PROGRESS.md)。
+本頁保存各階段實作與驗收門檻。現行結果見 [Development Progress](DEVELOPMENT_PROGRESS.md)。最終 LR 的混合重訓使用 [v3 交付流程](DATA_AUGMENTATION_DEVELOPMENT_GUIDE.md)。
 
 ## 架構與相依
 
@@ -75,7 +75,7 @@ Inference Module & Integration Guide。提供 Python 參考實作、輸入輸出
 | A · Experiment Config、Feature Set、Search Space、Tuning Policy | 以 `t10-experiment-v1` 組合既有 T6/T7 設定，驗證有序特徵投影、搜尋值、預算、seed、指標及同分政策。驗證版本指紋、非法設定與既有 Baseline 契約。 [資料契約](DATA_SCHEMA.md#t10-checkpoint-a-實驗設定契約) |
 | B · Nested Group CV、Automated Tuning、Outer Refit & OOF | `run_nested_training` 重用且核對 T5 共同 outer assignments。各 outer train 建立共用的 child-grouped inner folds，由 inner validation 合併逐題分數決定欄位與超參數。以勝出組合從頭 refit 完整 outer train，outer test 用於 OOF 及重載驗證。輸出版本化搜尋、外折模型、OOF 及執行診斷，通過共同覆蓋與預測重載後原子發布。 [資料契約](DATA_SCHEMA.md#t10-checkpoint-b-tuned-產物) |
 | C · T7、Baseline vs. Tuned、Final Tuning、Manual Approval、T8 Handoff | `run_comparison` 以共用評估鍵交付六模型 T7 評估、配對差值與幼兒 bootstrap CI。`run_final_tuning` 僅搜尋人工指定模型，分數限供調參。`approval_request` 提供明示核准綁定，由 `refit_approved_models` 驗證後串接 T8 v2 Model Bundle 和 T9 有序特徵推論／向量。合格 Real R1 經既有人工確認可交付 Research v2，保留資料資格及證據一致性檢查。 [交接契約](DATA_SCHEMA.md#t10-checkpoint-c-比較核准與交接) |
-| D · Experiment Guide、CLI、Unified Acceptance | CLI 串接 A–C。既有 Automatic 提供 T10 targeted scope，Synthetic 提供明示工程核准測例與 v2 清理後重播，Real 提供可重用產物的分階段操作。實作完成且小型驗證已執行。既有完整 Regression 725/725、140 人 Nested 1,630/1,630 與完整 Synthetic Unified Acceptance 通過；簡化後 728/728 Regression 與完整 Synthetic Unified Acceptance 已通過；實收驗收仍待執行。 [操作與驗收](EXPERIMENT_GUIDE.md) |
+| D · Experiment Guide、CLI、Unified Acceptance | CLI 串接 A–C，Automatic 提供 T10 targeted scope，Synthetic 提供工程核准與 v2 重播。Real 支援分階段執行。現行結果見 [進度](DEVELOPMENT_PROGRESS.md) 與 [操作與驗收](EXPERIMENT_GUIDE.md)。 |
 
 ## 實作次序與 milestone 驗收門檻
 
@@ -85,9 +85,9 @@ Inference Module & Integration Guide。提供 Python 參考實作、輸入輸出
 |M2 · T4、T5|T4 通過答前、冷啟動、混場與 offline/online 特徵測試後，T5 對已驗證的 T4 產物建立所有模型共用的幼兒互斥 folds。|
 |M3 · T6 Checkpoint A → B → C → D|A 以測試替身驗收共用基礎設施。B–D 依序驗收正式模型的 fit 範圍、同鍵 OOF、EAP parity、校準與例外。|
 |M4 · T7 → T8 → T9|六模型對齊，比較報表、校準圖與 k 報告可重建；各類 bundle 可重載，由共同 predictor 得到一致機率。|
-|M5 · T10|整合 M1–4；單指令 smoke 與分段執行均通過，含單元／整合／E2E 測試與 README；將本機 real JSON 代入同一路徑。首份實收資料仍須獨立核對。|
+|M5 · T10|整合 M1–4，完成共用外折、Nested CV、外折比較與核准流程。實收 22 位幼兒的比較及最終 LR 交付見 [調參報告](FINAL_TUNING_REPORT.md)。|
 
 
 ## 待決事項
 
-正式研究的指標優先序、cohort、資料疑義、cold-start 目標、替代 IRT 與部署環境見 [Research Decisions](RESEARCH_DECISIONS.md)。未獲批准的提案保持待決，不因文件整理而視為已實作。
+後續研究的指標優先序、資料疑義、cold-start 目標、替代 IRT 與 Round 2 分析見 [Research Decisions](RESEARCH_DECISIONS.md)。未獲批准的提案保持待決。

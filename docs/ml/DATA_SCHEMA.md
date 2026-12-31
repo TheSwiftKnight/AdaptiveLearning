@@ -42,7 +42,8 @@ age_month 每場存在 session；child 節點無月齡、施測者或作答陣�
 | ended_at | int，裝置 epoch ms | 第十題首次點選後進入 finish 即賦值 | 必有、number |
 | uploaded_at | int，伺服器 epoch ms | uploadSession 於 set 附 serverTimestamp；草稿和 CompletedSession 無此欄 | 必有、number |
 | bank_version | string，取載入題庫的版本 | 建立 draft 時從載入題庫複製。回接 metadata 的必要條件 | 無 |
-| model_version | string 或 null | B 從 mockModel.model_version 複製；其餘 draft 寫 null | 無 |
+| model_version | string 或 null | B 使用凍結 LR 的完整版本，其餘 draft 寫 null | B 必填 |
+| selection_policy、target_probability | string、number | 新 B 使用 lr-target-v2、0.92。歷史配對見 SPEC FR-9 | LR B 必填 |
 | app_version | string，此版 0.1.0 | web/package.json 的 version；不同 commit 可能相同 | 無 |
 | device | string | 開始時取瀏覽器 navigator.userAgent；自由文字 | 無 |
 | responses | Record<string,Response> | draft 從空物件累積；完成時整場一次上傳 | 必有鍵 1–10、子鍵限此集合 |
@@ -67,13 +68,13 @@ SOURCE：`web/src/types/index.ts:30 Setup,57 SessionDraft,66 CompletedSession`�
 | response_time | 有限 number ≥0，秒 | 單調時鐘 performance.now() 減首次音訊 ended，再除 1,000；含首播後重播或停頓 | 必有 number ≥0 |
 | audio_replays | int ≥0，次 | 首次 ended 後成功再次啟動播放的次數 | 無 |
 | presented_at | int，裝置 epoch ms | 畫出題目後、開始播放前擷取 Date.now() | 無 |
-| theta_before | 有限 number，能力尺度 | B 以先前作答 EAP 的平均；空 history=0，網格 [−8,8] | 無 |
-| se_before | 有限 number ≥0，能力尺度 | B 的答前 posterior SD，初值 1 | 無 |
-| p_predicted | 有限 number，機率 [1/n,1] | B 用 before θ、該關 b 與 n 預測本題 | 無 |
-| theta_after | 有限 number，能力尺度 | B 加入本題 is_correct 後的 EAP 平均，網格同上 | 無 |
-| se_after | 有限 number ≥0，能力尺度 | B 加入本題後的 posterior SD | 無 |
+| theta_before | 有限 number，能力尺度 | 歷史 IRT 的答前 EAP，空 history=0，網格 [−8,8] | LR 省略 |
+| se_before | 有限 number ≥0，能力尺度 | 歷史 IRT 的答前 posterior SD，初值 1 | LR 省略 |
+| p_predicted | 有限 number，機率 [0,1] | B 保存選題當下的答前預測，歷史 IRT 下限為 1/n | LR B 必填 |
+| theta_after | 有限 number，能力尺度 | 歷史 IRT 加入本題後的 EAP | LR 省略 |
+| se_after | 有限 number ≥0，能力尺度 | 歷史 IRT 加入本題後的 posterior SD | LR 省略 |
 
-語音未播畢、重播中、播放失敗時答案按鈕鎖定；首擊後鎖定至轉題。RT 不含首播長度，也不是 epoch 時間差的直接量測。不存在錯誤點擊數、逐次 replay 時刻或點擊時刻。練習不進 responses，B 每場獨立 history。數值算法見 `web/src/adaptive/irt.ts:15,29`。
+語音未播畢、重播中、播放失敗時答案按鈕鎖定。RT 從首播 ended 起算。練習不進 responses，B 每場獨立 history。遊戲 LR 見 `web/src/adaptive/lr.ts`。
 
 ## 5. Question Bank Schema
 
@@ -109,7 +110,7 @@ VERIFIED 執行含音檔存在／非空檢查的 validator 成功，版本一致
 | 相關資料 | 欄位與用途 |
 |---|---|
 | 出題表 | web/src/setup/question-plans.json 的 bank_version、round1（140 個有序 ID 陣列）、conditionA（10 個 ID）；記錄表定安排，資料庫只存實際呈題。 |
-| IRT 參數 | models/item_params_mock_v1.json 的 model_version、bank_version、difficulty_by_level（以關卡字串為鍵，值為連續 b）。檔名與 model_version 分別管理。 |
+| 遊戲模型 | `models/game-lr.json` 保存 LR 欄序、補值、標準化與權重。歷史 IRT mock 參數另存 `models/item_params_mock_v1.json`。 |
 | 本機 receipt | 儲存 pending 內容與 uploaded_at；此時間來自 adapter 回傳的裝置時間，RTDB uploaded_at 才是伺服器值。 |
 | Sheets 旁路 | session_id、tester_id、tester_name、completed_at（即 ended_at）、child_id、age_month、round、condition；接收端新增 received_at，兩個時間以台灣時區顯示。無逐題資料。不需要施測者姓名即可做主要分析。 |
 | Baseline CSV | B 腳本接受 childId/ageMonths/questionId/skill/presetDifficulty/correct/seq/sessionId/isTestData 的別名；is_test_data 是外部平表旗標，非 RTDB 欄位。 |
@@ -118,9 +119,9 @@ SOURCE：`web/src/session/local.ts:73`、`web/src/session/tester-log.ts:5 Tester
 
 ## 7. Required / Optional / Nullable
 
-**應用層**要求 §2–5 表中列出的欄位，例外是五個 IRT 欄在 Response 型別為 optional，只有 B 寫入；order_in_round2、model_version 在 draft 可顯式 null。uploaded_at 直到上傳才存在，participant 建立也可能與 session 不同步。題庫物件沒有 nullable 欄。
+應用層的 Response 診斷欄位依模型區分。LR B 有 p_predicted，歷史 IRT 另有四個 θ／SE 欄位。order_in_round2、model_version 在 draft 可顯式 null。uploaded_at 由上傳時產生。
 
-**持久層**的 null 在 RTDB 表示沒有該子節點，因此 export 中 R1 的 order_in_round2/model_version、A 的 model_version 可缺鍵。B 的五個欄位在 Rules 都不強制；對現行前端產物則應全部存在。分開統計結構性缺值與應產生而遺失的值。Rules 未禁止 response 多出未定義的欄位，匯入時應保留來源版本資訊。
+RTDB 的 null 表示沒有該子節點。R1 的 order_in_round2／model_version 與 A 的 model_version 可缺鍵。現行 B 依 LR 契約檢查，分開統計結構性缺值與應產生而遺失的值。
 
 ## 8. Data Types and Units
 

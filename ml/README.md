@@ -6,16 +6,24 @@
 |---|---|---|
 | Training / Experiment | Experiment Guide 第 2–3 章、Research Decisions | 執行 Experiment，保存完整 run，提供經檢查的彙總結果 |
 | Research Report | Research Decisions、Experiment Guide 第 3 章 Step 3 | 分析 outer OOF、配對 CI、校準與冷啟動；共同選模，不需要重訓 |
-| Final Tuning / Freeze | Experiment Guide 第 3 章 Step 4–7 | 在原受控訓練電腦接續 FinalTuning、人工確認及 Delivery，交付 Bundle、vectors、可信 receipt |
-| Game / Inference | Inference Integration Guide | 使用配對 Bundle 及向量做 feature/prediction parity，再整合遊戲 |
+| Final Tuning / Freeze | Final Tuning Report、Data Augmentation Guide | 確認 LR 調參與混合資料來源，交付 v3 Bundle、vectors、可信 receipt |
+| Game / Inference | Final Model Handoff、Inference Integration Guide | 用已交付 JSON 與向量核對特徵及機率 |
 
-Git 僅保留 `data/real/` 與 `data/report/real/` 的 .gitkeep。前者存放使用者提供的授權匯出，後者在執行後存放受控 run。測試產物可在保存驗收摘要及所需工程模型後刪除。現行 Experiment receipt 保存 `data_root` 絕對路徑，跨電腦續跑尚未驗證；原機可直接續跑，換機交接與路徑處理見 [Experiment Guide Step 7](../docs/ml/EXPERIMENT_GUIDE.md#step-7--保留產物及交接)。報告與推論端只需各自所需的經檢查產物。
+Round 1 快照、折模型、搜尋結果與歷史 v2 交付見 [根 README](../README.md#資料取得與重現)。授權後可用 `data/real/round1.json` 與根目錄 `synthetic_data.json` 重建混合資料。跨電腦續跑請依 [Experiment Guide Step 7](../docs/ml/EXPERIMENT_GUIDE.md#step-7--保留產物及交接) 核對工作副本的 `data_root`。
 
 ## 1. Overall Architecture
 
-本模組負責預測幼兒的答對機率，包含資料處理、六種模型的訓練與評估、自動調參，以及凍結模型與遊戲端推論介面。Synthetic 資料供工程驗證，Real 資料供後續研究。
+本模組負責答對率預測。六模型比較與調參使用 22 位真實幼兒。遊戲 LR 另以 22 real + 48 synthetic 重訓，保留 engineering 標記。
 
-**工程狀態：** T1–T10 已通過完整驗收；合格當前 Real R1 可用既有三階段完成六模型比較、人工確認及子集交付。
+**交付狀態**
+
+- Round 1：六模型比較、Nested CV 與評估報告已完成。
+- Final Model：使用 220 筆真實作答與 480 筆合成作答
+  完成 Logistic Regression 重訓及 v3 模型交付。
+- Inference：Python Bundle 重載及 JavaScript 預測一致性驗證已完成。
+- Round 2：資料位於根目錄 `round2_data.json`，
+  實驗結果見 [Final Research Report](../docs/final_report.pdf)。
+  現有 ML Pipeline 不包含完整的 Round 2 分析流程。
 
 ![Round 1 ML pipeline 架構圖](../docs/assets/image.png)
 
@@ -62,7 +70,7 @@ flowchart TD
     end
 ```
 
-未指定 `-ExperimentConfig` 時，腳本執行既有 Baseline 流程；Synthetic 的 T10 流程可在比較報告後停止，也可繼續工程交付。正式 Research Delivery 讀取 FinalTuningRun 的 `approval.json`。
+未指定 `-ExperimentConfig` 時只跑 Baseline。圖中 Real 路徑為同一批資料的 v2 交付。遊戲採 [混合重訓 v3](../docs/ml/DATA_AUGMENTATION_DEVELOPMENT_GUIDE.md)，分開綁定 real-only 調參與 mixed refit。
 
 ## 2. File Structure & Documentation
 
@@ -73,6 +81,9 @@ ml/
 ├── pyproject.toml         套件、依賴與 adaptive-ml 入口
 ├── configs/               Full／Smoke 訓練、評估與實驗設定
 ├── scripts/               PowerShell 流程、驗證與推論向量工具
+│   ├── prepare-final-cohort.py  選取同版場次、核對來源與合併
+│   ├── run-final-lr.py          稽核比較證據與 LR 搜尋
+│   └── deliver-final-lr.py      依核准設定重訓與交付 v3
 ├── src/adaptive_ml/
 │   ├── data/              生成、匯入、清理與幼兒分折
 │   ├── features/          同場答前特徵與資料集
@@ -96,6 +107,9 @@ ml/
 | [AUDIT_REPORT.md](../docs/ml/AUDIT_REPORT.md) | 查閱相容性分析與稽核風險。 |
 | [IMPLEMENTATION_PLAN.md](../docs/ml/IMPLEMENTATION_PLAN.md) | 查閱任務相依、Checkpoint 與驗收門檻。 |
 | [DEVELOPMENT_PROGRESS.md](../docs/ml/DEVELOPMENT_PROGRESS.md) | 查詢實測結果、目前進度及待辦事項。 |
+| [DATA_AUGMENTATION_DEVELOPMENT_GUIDE.md](../docs/ml/DATA_AUGMENTATION_DEVELOPMENT_GUIDE.md) | SDV 生成與混合資料重建。 |
+| [FINAL_TUNING_REPORT.md](../docs/ml/FINAL_TUNING_REPORT.md) | 外折成績及 LR 調參結果。 |
+| [FINAL_MODEL_HANDOFF.md](../docs/ml/FINAL_MODEL_HANDOFF.md) | 遊戲 JSON、v3 重載及跨語言核對。 |
 
 <a id="3-usage--acceptance"></a>
 
@@ -109,7 +123,7 @@ ml/
 | 使用合成資料測試模型與整套流程 | `run-synthetic.ps1` |
 | 使用實際 Round 1 資料進行實驗 | `run-real.ps1` |
 | 單獨執行某個 Task | `adaptive-ml <command>` |
-| 使用已凍結的模型 | [Inference Integration Guide](../docs/ml/INFERENCE_INTEGRATION_GUIDE.md) |
+| 使用已凍結的模型 | [Final Model Handoff](../docs/ml/FINAL_MODEL_HANDOFF.md) · [Inference Integration Guide](../docs/ml/INFERENCE_INTEGRATION_GUIDE.md) |
 
 ### Run Directory
 
@@ -136,9 +150,11 @@ data/report/
 
 ### 3.1 Environment Setup
 
-需要 Python 3.11+ 與 PowerShell。選定 Python 環境後執行：
+使用 Python 3.11+ 與 PowerShell。下列指令安裝 [pyproject.toml](pyproject.toml) 的 NumPy、SciPy、scikit-learn、Joblib、XGBoost 及 pytest。v3 重載另用 CPython 3.13.7 與 [模型交接](../docs/ml/FINAL_MODEL_HANDOFF.md) 指定版本。
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -e './ml[dev]'
 python -m pip check
 adaptive-ml --help
@@ -158,11 +174,11 @@ adaptive-ml --help
 | `-Scope Experiment` | 僅測試 T10；省略時執行完整回歸 |
 | `-Cleanup` / `-KeepTemp` | 成功後清理暫存（預設）或保留暫存；互斥 |
 
-輸出：`data/report/automatic/<run>/`，包含 `report.txt`、`junit.xml` 和 `logs/`。Research Gate 簡化後完整工程基準為 728/728 tests passed；歷次結果見 Development Progress。
+輸出 `data/report/automatic/<run>/`，含 `report.txt`、`junit.xml` 及 `logs/`。最近完整 Python 回歸 753 項，737 通過、16 跳過。Windows 另補跑 16 項通過。定向驗證可用 `python -m pytest ml/tests/test_validate.py ml/tests/test_final_tuning_scripts.py -q`。
 
 ### 3.3 Synthetic Data Pipeline
 
-**快速試跑 T10（15 人）：**
+**快速試跑 T10（15 人）**　下列命令使用工程生成器。若要重建 700 筆交付資料，依 [增強指南](../docs/ml/DATA_AUGMENTATION_DEVELOPMENT_GUIDE.md) 使用兩份快照。選用 SDV 重新生成需另裝 pandas、sdv，無法保證原始樣本逐筆一致。
 
 ```powershell
 .\ml\scripts\run-synthetic.ps1 -Children 15 -Budget smoke `
@@ -189,13 +205,19 @@ adaptive-ml --help
 
 ### 3.4 Real Data Pipeline
 
-**執行六模型比較：** 將授權匯出放在 `data/real/`；先建立 `data/report/real/r1-01/`，複製現有 Full Config 為 `experiment-config.json`，並設 `purpose=research`。
+**執行六模型比較**　依 [資料取得方式](../README.md#資料取得與重現) 放置授權匯出。使用新目錄，複製 Full Config 並只改 `purpose`。
 
 ```powershell
+$run = 'data/report/real/reproduce-01'
+New-Item -ItemType Directory -Path $run -ErrorAction Stop | Out-Null
+$config = "$run/experiment-config.json"
+(Get-Content ml/configs/experiment_full.json -Raw -Encoding UTF8).Replace('"purpose": "engineering"', '"purpose": "research"') |
+    Set-Content $config -Encoding ascii
+adaptive-ml validate-experiment-config --config $config
+if ($LASTEXITCODE -ne 0) { throw 'Invalid configuration' }
 .\ml\scripts\run-real.ps1 -Stage Experiment `
     -InputPath '.\data\real\round1.json' -Format root -Budget full `
-    -ExperimentConfig .\data\report\real\r1-01\experiment-config.json `
-    -OutputDir .\data\report\real\r1-01\experiment
+    -ExperimentConfig $config -OutputDir "$run/experiment"
 ```
 
 | Stage | 用途 |
@@ -205,7 +227,9 @@ adaptive-ml --help
 | `FinalTuning` | 人工選模後，以完整資料搜尋最終配置 |
 | `Delivery` | 核對人工核准後重訓與交付 |
 
-輸出：`data/report/real/<run>/`，保留全部產物。`-Format` 支援 `auto`（預設）、`root`、`sessions`、`single`；測試樣本須明示 `-Fixture`。各階段操作與核准方式見 [Experiment Guide](../docs/ml/EXPERIMENT_GUIDE.md)。`approval.json` 預設放在 `final-tuning/`；Delivery 驗證完整證據並在 `delivery/v2-bundle/` 發布核准模型。
+輸出 `data/report/real/<run>/`。預期 22 位／220 筆、六模型、1,630 次 Nested fits、168 筆配對區間。新切分使用 PortableGroupKFold-v1，核對歷史數字時先比對分組。已保存的 [Baseline](../data/report/real/r1-01/experiment/experiment/comparison/baseline/report/index.html) 及 [Tuned](../data/report/real/r1-01/experiment/experiment/comparison/tuned/report/index.html) 報告可直接開啟。
+
+`-Format` 支援 `auto`、`root`、`sessions`、`single`，測試樣本須明示 `-Fixture`。一般 v2 核准流程見 [Experiment Guide](../docs/ml/EXPERIMENT_GUIDE.md)。遊戲 LR 的調參與 v3 重訓見 [增強指南](../docs/ml/DATA_AUGMENTATION_DEVELOPMENT_GUIDE.md)。使用已交付模型時直接依 [交接說明](../docs/ml/FINAL_MODEL_HANDOFF.md) 重載或重播。
 
 ### 3.5 CLI Reference
 
@@ -229,13 +253,13 @@ adaptive-ml --help
 | `refit` | 對 Synthetic／Fixture T4 全量重訓、匯出並驗證預測一致性。 |
 | `validate-bundle` | 核對 manifest、檔案雜湊、題庫、特徵契約與環境。 |
 | `reload-bundle` | 先完成完整性檢查，再重載已擬合模型並檢查狀態。 |
-| `predict` | 使用可信 v1 Engineering 或 v2 Engineering／Research Bundle 對同場當題的候選題推論。 |
+| `predict` | 使用可信 v1／v2 或混合 LR v3 Bundle 推論同場候選題。 |
 
 產物指令以 `--out` 指定新位置；驗證、重載與推論結果輸出至 stdout。僅在本機模型來源可信且目錄於載入期間穩定時使用 `--trusted-local`。`--expected-model-version` 取自可信的匯出紀錄。推論輸入及輸出見 [Inference Integration Guide](../docs/ml/INFERENCE_INTEGRATION_GUIDE.md)。
 
 ### 3.6 Output Artifacts
 
-每次執行使用新的 run 目錄。三支腳本皆支援 `-Help` 和 `-OutputDir`（父目錄須存在，目標不得存在）。失敗時保留診斷；真實資料與逐筆紀錄須保存在受控本機位置。
+每次執行使用新的 run 目錄。三支腳本皆支援 `-Help` 和 `-OutputDir`（父目錄須存在，目標不得存在）。失敗時保留診斷。逐筆資料及對照檔的保存範圍見 [稽核報告](../docs/ml/AUDIT_REPORT.md)。
 
 | 位置（相對於 run） | 內容 |
 |---|---|
@@ -247,8 +271,46 @@ adaptive-ml --help
 | `engineering-bundle-<budget>/` | Synthetic Baseline 模型 Bundle |
 | `inference-vectors-<budget>.json` | Baseline 跨語言測試向量 |
 | `experiment/` | T10 搜尋、比較及選用的工程核准、v2 Bundle 與向量 |
+| `bundle/`、`game-lr.json`、`vectors.json`、`delivery-receipt.json` | `deliver-final-lr.py` 的 v3 輸出。受控交付目錄為 `data/report/real/final-lr-delivery-20261212-01/`，遊戲載入 `models/game-lr.json` |
 
 Synthetic 使用 `-Cleanup` 後，部分資料與 Baseline 折模型需要重建，報告、主 Bundle、向量及 T10 experiment 產物仍保留。詳細輸出格式見 Data Schema。
+
+### 3.7 Final Model Reproduction
+
+最終遊戲模型為 Logistic Regression，使用 220 筆真實作答
+與 480 筆合成作答進行全量擬合。
+
+| Artifact | Location |
+|---|---|
+| Round 1 Dataset | `data/real/round1.json` |
+| Synthetic Dataset | `synthetic_data.json` |
+| Final Model Handoff | `final-lr-handoff.zip` |
+| Game Model | `models/game-lr.json` |
+| Test Vectors | `web/tests/fixtures/final-lr/vectors.json` |
+
+#### Rebuild Combined Dataset
+
+```powershell
+python ml/scripts/prepare-final-cohort.py --real data/real/round1.json `
+    --synthetic synthetic_data.json --out data/processed/reproduce-01
+```
+
+輸出目錄必須尚未存在。預期產出 700 筆正式作答。
+
+#### Reload Final Model
+
+依 [Final Model Handoff](../docs/ml/FINAL_MODEL_HANDOFF.md)
+解壓可信的 v3 交付包，安裝指定 Python 與依賴版本，
+執行模型驗證、重載與參考推論。
+
+#### Verify Game Inference
+
+```powershell
+npm.cmd run replay:lr --prefix web
+```
+
+既有驗收中，Python 與 JavaScript 共用 15 筆推論向量，
+最大預測差為 0。遊戲推論不需要重新訓練模型。
 
 ## 4. Version Information
 
@@ -259,7 +321,6 @@ Synthetic 使用 `-Cleanup` 後，部分資料與 Baseline 折模型需要重建
 | T4 特徵／T5 分折 | Feature Schema `m2-v1`；T5 的 `split_fingerprint` 綁定 T4、分組配置、實際 splitter 版本與折次。 |
 | T6 訓練 | `t6-config-v5`、`t6-artifacts-v1`；參數格式 `t6-per-level-mean-v1`、`t6-per-level-irt-v1`。 |
 | T7 評估 | `t7-config-v1`、`t7-artifacts-v1`、`t7-report-v1`；執行識別為 `t7-<mode>-v2`。 |
-| T8 重訓與匯出 | 固定設定 `t8-refit-v1`、`t8-engineering-bundle-v1`；核准設定 `t8-approved-refit-v2`、`t8-engineering-bundle-v2`。 |
+| T8 重訓與匯出 | `t8-refit-v1`、`t8-engineering-bundle-v1`，核准設定 `t8-approved-refit-v2`、`t8-engineering-bundle-v2`，混合 LR `t8-augmented-refit-v1`、`t8-engineering-bundle-v3`、`game-logistic-regression-v1`。 |
 | T9 推論 | 請求／回應 `t9-inference-v1`；跨語言向量 `t9-cross-language-v1`、`t9-cross-language-v2`。 |
 | T10 實驗 | `t10-experiment-v1`、`t10-tuned-artifacts-v1`、`t10-comparison-v1`、`t10-final-tuning-v1`、`t10-manual-approval-v1`。 |
-

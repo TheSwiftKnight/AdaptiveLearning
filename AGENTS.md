@@ -4,11 +4,12 @@
 專案要做什麼、需求有哪些，以 [SPEC.md](SPEC.md) 為準。**開始寫功能前先讀 SPEC.md 的相關需求章節。** ML 已核准方法與待決事項見 [RESEARCH_DECISIONS.md](docs/ml/RESEARCH_DECISIONS.md)；文件衝突不得自行裁決。`AGENTS_LEGACY.md` 為歷史參考文件，不具現行指令效力。
 
 ## 專案摘要
-幼兒在平板上玩的 九宮格圖形選擇語音遊戲（第 0 關單格練習、第 1–5 關正式題，每個 session 10 題），加上 IRT 能力估計和適性選題。
+幼兒在平板上玩的九宮格圖形選擇語音遊戲（第 0 關單格練習、第 1–5 關正式題，每個 session 10 題）。Round 2 B 使用凍結 LR 選題，IRT 用於離線分析。
 - `web/`：前端（Vite + TypeScript），分**測試版**和**正式版**，部署到 Firebase Hosting 或 Vercel
 - `content/`：題庫和正解（`question_bank.json`）、語音檔。題庫是題目的**唯一來源**，跟著前端一起部署
 - `ml/`：Python，負責離線分析、IRT 校準、預測模型與評估
 - Firebase：**Hosting + Realtime Database**，只用免費的 Spark 方案。**不用 Authentication、Firestore、Storage、Cloud Functions**
+- `docs/google-sheets/`：正式版施測登記用 Apps Script。操作見 [根 README](README.md)。
 
 ## 建議檔案結構
 ```
@@ -23,14 +24,13 @@ AdaptiveLearning/
 │   ├── question_bank.json   # 題目 + 選項特徵 + 正解（改動要開 PR，並經幼教系確認）
 │   └── audio/               # 預先錄好的語音指令
 ├── web/
-│   ├── .env.example         # VITE_FIREBASE_* 範本（真正的 .env 不進 git）
+│   ├── .env.example         # VITE_FIREBASE_* 範本，根目錄亦可設定
 │   ├── src/
-│   │   ├── setup/           # 施測者設定畫面（child_id、月齡、Round、條件）
+│   │   ├── setup/           # 施測設定及 question-plans.json
 │   │   ├── tutorial/        # 操作教學 + 第零關
 │   │   ├── game/            # 九宮格、SVG 圖形、語音播放、反應時間計算
 │   │   ├── session/         # 暫存作答、作廢（長按）、完成後上傳、失敗重送
-│   │   ├── adaptive/        # θ 更新（EAP）＋ 選題，純函式、不碰 Firebase
-│   │   ├── firebase/        # 初始化、RTDB 寫入封裝（測試版要停用）
+│   │   ├── adaptive/        # LR 推論與選題、診斷、EAP 參考實作
 │   │   └── types/           # 和 SPEC §5 對應的資料型別
 │   ├── scripts/validate-bank.ts
 │   └── tests/
@@ -40,18 +40,18 @@ AdaptiveLearning/
 │   │   ├── data/            # 讀取匯出資料、攤平成一列一筆作答、切分（GroupKFold by child）
 │   │   ├── features/
 │   │   ├── models/          # baseline / logreg / irt / rf / xgb
-│   │   ├── cat/             # EAP、選題、模擬 CAT（Python 參考實作）
-│   │   └── evaluation/      # brier / logloss / auc / ECE / calibration plot
-│   ├── notebooks/           # 探索用，正式邏輯要搬到 src/
-│   ├── scripts/             # 統一 PowerShell 驗收腳本與共用工具
+│   │   ├── evaluation/      # brier / logloss / auc / ECE / calibration plot
+│   │   ├── experiments/     # Nested CV、調參與核准
+│   │   └── delivery/        # Bundle、LR 匯出及推論
+│   ├── scripts/             # 驗收腳本、調參、重訓與交付
 │   └── tests/
-├── data/                    # 不進 git（除了 synthetic/）
-│   ├── raw/                 # RTDB 匯出的 JSON
-│   ├── report/              # 本機驗收報告，不進 git
-│   ├── processed/
-│   └── synthetic/           # 模擬資料，可以進 git
-├── models/                  # 凍結的題目參數，例如 item_params_v1.json（前端會讀）
-└── reports/figures/         # calibration graph 等圖表
+├── data/
+│   ├── generator.py         # SDV 合成資料
+│   ├── real/                # 授權原始匯出
+│   ├── report/              # Round 1 比較、折模型與交付證據
+│   ├── processed/           # 混合資料摘要與本機中間檔
+│   └── synthetic/           # 公開測例
+└── models/                  # game-lr.json 與歷史基準
 ```
 
 ## Git 工作流程
@@ -84,12 +84,12 @@ AdaptiveLearning/
 ## 前端規則
 - **測試版不能寫入資料庫**：寫入函式在測試版要直接 no-op，不能只是把資料寫到另一個路徑。
 - 正式版在 session **10 題全部完成後才一次上傳**。作答過程中只暫存在記憶體和 `localStorage`。
-- 作廢（左上角長按 3 秒並確認）或中途離開時，**丟棄暫存資料、不上傳**。
+- `npm run build` 讀取 production 環境設定，`web/` 優先於根目錄。確認 `VITE_USE_EMULATOR=false` 及 prod 目標後才使用正式資料庫。
 - 反應時間從音檔的 `ended` 事件開始算，語音播放時選項要鎖住。
 
 ## 資料與隱私
 - 資料庫只存匿名 `child_id` 和月齡，**不存姓名、生日、照片、錄音**。
-- `data/raw/`、`data/processed/`、`data/report/` 不進 git。範例資料只能用 `data/synthetic/`。
+- Private repository 可追蹤已審查的研究資料與實驗證據。逐筆資料、含原始代碼與時間的快照及混合資料須先由團隊確認。身分對照、施測登記、憑證與核准人資料留在受控空間。見 [交付清單](README.md#資料取得與重現) 與 [稽核報告](docs/ml/AUDIT_REPORT.md)。
 - 題目和正解只改 `content/question_bank.json`。改完要跑 `npm run validate:bank` 檢查；正式部署前另跑 `npm run validate:audio`。
 - Round 2 開始後，題庫和 `models/` 裡的參數凍結，不能修改。
 
@@ -98,7 +98,8 @@ AdaptiveLearning/
 - 特徵只能用該題**之前**的作答（不能 look-ahead）。
 - 第零關（練習題）不進入 IRT 和評估。
 - IRT 要用固定猜測參數 `c = 1/n_options`（見 SPEC §6）。
-- `web/src/adaptive/`（TS）和 `ml/src/adaptive_ml/cat/`（Python）必須算出相同結果，要有 parity test（同一組輸入，θ 和 SE 的誤差 < 1e-6）。
+- `web/src/adaptive/`（TS）和 `web/tests/irt-reference.py`（Python）必須算出相同結果，EAP parity test 的 θ 和 SE 誤差 < 1e-6。
+- 遊戲 LR 另用 `npm run replay:lr --prefix web` 驗證 15 筆向量，容差 1e-12。
 - 固定 random seed，評估結果要附不確定性（CI 或 fold 標準差）。
 - 六模型共用 outer folds；fit、補值、調參及校準只使用該折訓練資料，inner 分割亦以幼兒分組。同場歷史不得混場。
 - 固定版本及 artifact 綁定；fixture/synthetic 僅供工程驗證，正式研究資格門檻不得放寬。
@@ -113,7 +114,7 @@ npm run dev            # 正式版（本機 Emulator）
 npm run dev:test       # 測試版（不寫 DB）
 npm run validate:bank
 npm run test
-npm run build          # 正式版 build（連 shape-hunt-prod，讀 .env.production）
+npm run build          # 正式版 build（讀 production 環境設定）
 npm run build:test     # 測試版 build
 
 # Firebase

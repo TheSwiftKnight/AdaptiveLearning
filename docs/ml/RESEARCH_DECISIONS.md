@@ -1,6 +1,6 @@
 # Phase 2 研究決策紀錄
 
-2026-12-02（Asia/Taipei）。本頁記錄團隊提供的最新研究方向。本頁保留已核准的 ML 研究決策；與 SPEC 的歷史差異見下方分工表。新衝突須由團隊確認。欄位證據見 [DATA_SCHEMA.md](DATA_SCHEMA.md)，實作與驗收見 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)。
+本頁記錄已核准的 ML 研究決策及後續修訂。與 SPEC 的歷史差異見下方分工表。新衝突須由團隊確認。欄位證據見 [DATA_SCHEMA.md](DATA_SCHEMA.md)，實作與驗收見 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)。
 
 ## 已確認的研究設計
 
@@ -9,7 +9,7 @@
 |Round 1|使用重新設計的題庫全面重測，目標 140 位幼兒，每人一場十題。新版實收資料用來校準 IRT、訓練及比較模型。舊 prototype-0.3.3 的 35 場與 350 筆作答退出正式研究，資料刪除由團隊另行處理。以幼兒分組做交叉驗證，報告對新幼兒在此施測設計下的逐題預測表現。|
 |Round 2|另一批幼兒參與固定選題 A 和適性選題 B。凍結模型後，A 可用於新 cohort 的外部**預測**驗證。B 的曝光由選題策略決定，需分開解讀。Round 2 資料不參與 Round 1 的調參或選模。|
 |能力估計|不另做獨立參考測驗。θ 及 posterior SD 僅描述指定 IRT 模型下的估計與不確定性，不能宣稱有獨立測驗支持的能力外部效度。|
-|現階段|交付可替換本機 JSON 的 pipeline。正式收案完成、品質確認與團隊選模後才進行全量重訓與正式匯出。|
+|現階段|Round 1 比較採 22 位幼兒。最終 LR 使用混合重訓，詳見 2026-12-12 決策。Round 2 評估待取得獨立資料。|
 
 ## 模型與特徵
 
@@ -20,7 +20,7 @@
 |Optimized XGBoost|相同 XGBoost 訓練器加入五個場內答前歷史欄，共 15 欄。共用 outer folds、訓練設定與評估列，檢驗歷史資訊增加多少預測價值。|
 |Logistic Regression|線性機率分類器；用 static + 核心歷史特徵共 15 欄，以相同資訊與樹模型比較。|
 |Random Forest|非線性比較；採用同 Logistic 的 15 欄輸入並限制樹深與葉節點樣本數。|
-|Per-level IRT|L1–5 各一個 b，鑑別度 1，猜測下限 1/n_options，EAP 只用同場答前歷史。前端已有 mock 參數。部署模型仍待選定。|
+|Per-level IRT|L1–5 各一個 b，鑑別度 1，猜測下限 1/n_options，EAP 只用同場答前歷史。用於離線比較，遊戲採 LR。|
 
 前五種模型皆預測答對機率。IRT 另輸出任務特定的 θ 和 SE。T4 已固定 `m2-v1` 的 10 欄 `static` 與 15 欄 `optimized`，最近答對率視窗為最多三筆同場先前作答，空歷史保留缺值。Cold-start 的 k=0、3、5 共用 Q6–Q10，整段預測保持相同前綴。其他歷史特徵與需 fit 的前處理由後續研究階段處理。
 
@@ -33,7 +33,7 @@ Round 1 的正式比較固定使用以 `child_id` 分組的五折 GroupKFold。�
 |實際操作測試版的 fixture|`data/synthetic/round1_test_session.json`。單一 CompletedSession，10 筆，prototype-0.3.3，無外層 session_id 與 uploaded_at。|T1/T3/T4 regression；T2 格式依據。操作人員的測試作答不進研究樣本。|
 |舊 fixture|同目錄 completed_session.json，prototype-0.1.0，包含 L6。|保留既有 Firebase integration test 與跨版本測例。|
 |T2 synthetic|依題庫和 plans 產生多位虛構幼兒的本機 JSON，保存 seed 與生成設定。|跑相同 parsing、驗證、fold、訓練、評估及測試匯出流程。效能數字僅作工程檢查。|
-|正式資料|研究團隊於蒐集與交付時確認受測資格，操作者確認 real 來源與使用範圍。正式模型只用當前題庫有效 R1 資料。禁止跨版本合併訓練、難度校準及沿用舊參數。|正式 R1 使用 eligible_formal_round1；fixture／synthetic 僅供工程測試。答對率、RT 或裝置資訊不作為任意排除依據。正式比較另評估錯答群組數及收案完整性。詳見 [驗收紀錄](DEVELOPMENT_PROGRESS.md#m11-最終驗收)。|
+|正式資料|團隊確認資格及使用範圍。正式 R1 比較使用 eligible_formal_round1，不跨版本合併。答對率、RT 或裝置資訊不作為任意排除依據。混合重訓僅供工程交付。詳見 [調參報告](FINAL_TUNING_REPORT.md)。|
 
 ## T6 Checkpoint 核准範圍
 
@@ -119,7 +119,7 @@ Checkpoint C 的配對區間共用同一組幼兒重抽樣，條件於兩組已�
 
 本次沿用 r1-01 已綁定的原搜尋政策：15 欄 optimized、4-fold GroupKFold、seed 42、Sequential Brier；C 為 0.01/0.1/1/10，class_weight 為 null/balanced。32 次 fit 完成，選出 C=0.1、class_weight=null；使用者已確認報告與設定，700 筆全量重訓及模型交接數值檢查完成。全資料搜尋分數僅供調參，模型泛化表現另看既有真實資料 OOF；增強後模型的效果由新 Round 2 真實幼兒驗證。
 
-Mixed cohort 須標記 synthetic / engineering。原 synthetic 新版 48 場中有 15 個 child ID 含非法 0/1；僅在新副本一致重編 ID 並保存對照，70 場/700 筆通過 T1/T3。生成器程式、設定及 seed 未交付，不宣稱這批 synthetic 可重現或與驗證幼兒獨立。
+Mixed cohort 須標記 synthetic / engineering。原 synthetic 新版 48 場中有 15 個 child ID 含非法 0/1，僅在新副本一致重編並保存對照。70 場／700 筆通過 T1/T3。現有 SDV 程式可另行生成，原快照缺少可核對的生成設定與版本。以保存快照重建，無法確認與驗證幼兒獨立。
 
 現有 refit-approved 綁定調參與重訓使用同一 T4；不得將 22 real 的 approval-request 用於 70 mixed 資料，亦不得修改既有綁定來放行。本次以獨立的 v3 增強重訓流程保存 real-only 調參來源與 mixed 重訓來源，沿用 engineering 資格限制。兩批資料、核准紀錄、700 筆前處理及模型預測已核對；跨平台分組修復已通過完整 Python 回歸與 140 人 Full Nested CV；PowerShell／Windows 補跑列為部署前驗收事項。實測及交接見 [Final Tuning Report](FINAL_TUNING_REPORT.md) 與 [Final Model Handoff](FINAL_MODEL_HANDOFF.md)。
 
@@ -129,10 +129,10 @@ Mixed cohort 須標記 synthetic / engineering。原 synthetic 新版 48 場中�
 
 ## 待團隊確認
 
-- [TBD] 正式報告如何陳述既有六模型選模理由及最終部署格式；LR 與本次調參資料政策已確認，見上節。
+- [TBD] 正式報告如何陳述六模型選模理由。遊戲已採 LR JSON，調參資料政策見上節。
 - [TBD] T8 正式 XGBoost 全量重訓的 boosting rounds 來源與決定規則。工程測試用呼叫端明示的固定輪數。
 
 - [TBD] 正式比較時如何權衡校準、預測誤差與部署成本？誰核定最終版本及其設定？
 - [TBD] 資料疑義如何覆核及決定正式納入？正式比較前記錄決議。
 - [TBD] 後續交付若有重做或跨裝置重複個案，由研究團隊確認使用範圍。本批歷史版本僅做相容性核對。
-- [TBD] Round 2 的實際分派、曝光偏差分析、模型交付環境與正式評估範圍，由相關組員確認。
+- [TBD] Round 2 的實際分派、曝光偏差分析與正式評估範圍，由相關組員確認。

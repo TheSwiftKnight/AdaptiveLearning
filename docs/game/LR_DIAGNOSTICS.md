@@ -36,9 +36,9 @@ selection_diagnostics/{session_id}           新增診斷，僅 B 條件
 2. 另一終端以本機 Node 24 執行：
 
    ```powershell
-   .\.tools\node_modules\node\bin\node.exe --version
+   node --version
    Set-Location web
-   ..\.tools\node_modules\node\bin\node.exe scripts/preview-e2e.mjs
+   node scripts/preview-e2e.mjs
    ```
 
 3. 開啟 http://127.0.0.1:4173/，進入正式版，使用虛構匿名資料選 Round 2、B→A，完成練習和十題；正式畫面不應有 LR 候選表或下載按鈕。完成訊息應包含「選題診斷已儲存」。
@@ -54,13 +54,14 @@ selection_diagnostics/{session_id}           新增診斷，僅 B 條件
 
 ```powershell
 $diagnosticExport = Invoke-RestMethod 'http://127.0.0.1:9000/.json?ns=demo-shape-hunt-default-rtdb' -Headers @{ Authorization = 'Bearer owner' }
+if (Test-Path data/report/diagnostic-root.json) { throw 'Choose a new export path' }
 $diagnosticExport | ConvertTo-Json -Depth 100 | Set-Content -Encoding utf8 data/report/diagnostic-root.json
 ```
 
 真實匯出只保存在 ignored 的資料目錄。從 repo 根目錄執行（輸出目錄必須是尚不存在的新目錄，父目錄需存在）：
 
 ```powershell
-.\.tools\node_modules\node\bin\node.exe web/scripts/diagnostics-report.mjs data/report/diagnostic-root.json data/report/diagnostic-review-01
+node web/scripts/diagnostics-report.mjs data/report/diagnostic-root.json data/report/diagnostic-review-01
 ```
 
 工具會核對身分、重建同場歷史與合法候選池、重算每一候選機率、檢查選中題距離最小及作答一致。任一現有診斷錯誤會使驗證失敗，不把錯誤列為通過，也不覆寫既有輸出。
@@ -106,10 +107,10 @@ Firebase 與瀏覽器測試需要本機 Emulator；Playwright 會自行啟動 41
 
 驗證目標為 `shape-hunt-prod` 的 `shape-hunt-prod-default-rtdb`。使用者限定不得修改既有資料；因此只將當時線上規則加上 `selection_diagnostics`，原 root／children／sessions 規則保持相同，不直接部署整份本機較嚴格的規則。
 
-全新驗證 ID：`653476f1c46d4734b51f1344907fb0c5`。只新增 `/sessions/{id}` 與 `/selection_diagnostics/{id}`，沒有新增 children、沒有傳送 Google Sheets，也沒有對既有資料發出更新或刪除。寫入前確認新路徑不存在；原 43 筆 session 鍵保留，事後新增清單只有上述一筆。驗證紀錄刻意保留供 Console 核對。
+驗證使用獨立的測試 ID，僅新增該場次與診斷，未傳送 Google Sheets。正式分析須排除此驗證場次。
 
 使用遊戲實際 `uploadSession` 和 `uploadDiagnostics`，編譯時設 DEV=false／VITE_USE_EMULATOR=false；未初始化 Auth、未傳入管理憑證。以管理權限唯讀取回新紀錄後，十筆作答／十次決策／455 筆候選重算通過，機率差為 0，所有資料與送出內容相同（uploaded_at 除外，由伺服器產生）。
 
 這是合成資料，`app_version=verification-only-20261213`，`device=synthetic-lr-write-verification-not-a-child`，不能當成真實幼兒樣本。沒有從正式網站操作新版本；此結果只證明程式的真實 client SDK 寫入與資料驗證。正式網站、Round 2 開放及實機驗收仍需後續處理。
 
-可在 [Firebase Console](https://console.firebase.google.com/project/shape-hunt-prod/database) 搜尋上述 session ID，分別展開 sessions 和 selection_diagnostics。本機完整稽核與 CSV：`data/report/firebase-live-verification-20261213-01/`，包括 live-rules-before／after、write-audit、record-check、firebase-readback、summary 及 report/。
+授權人員可用驗證標記查核 sessions 與 selection_diagnostics。實際匯出、逐筆資料及稽核證據保留在受控空間。
