@@ -1,0 +1,368 @@
+[
+  {
+    "pattern": "all-wrong",
+    "verification": {
+      "status": "passed",
+      "model_version": "t8-eng-0ffe1852377afb88cbc2f718096bdc22cee263b8df616366cdd00e0c6e38554a",
+      "questions": 10,
+      "max_abs_difference": 0,
+      "max_selection_ms": 1.5999999940395355
+    },
+    "responses": [
+      {
+        "seq": 1,
+        "question_id": "v5_level2_06",
+        "level": 2,
+        "expected_correct": false,
+        "displayed_probability": "93.630%",
+        "p_correct": 0.9363024972186754,
+        "response_time": 0.4828000000119209,
+        "candidate_min": 0.9363024972186754,
+        "candidate_max": 0.9935554628888184
+      },
+      {
+        "seq": 2,
+        "question_id": "v5_level5_01",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "93.830%",
+        "p_correct": 0.9382966554889302,
+        "response_time": 0.0995,
+        "candidate_min": 0.9382966554889302,
+        "candidate_max": 0.9916451247870692
+      },
+      {
+        "seq": 3,
+        "question_id": "v5_level5_08",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "93.134%",
+        "p_correct": 0.9313425461301846,
+        "response_time": 0.5329000000059605,
+        "candidate_min": 0.9313425461301846,
+        "candidate_max": 0.9906435560621485
+      },
+      {
+        "seq": 4,
+        "question_id": "v5_level5_04",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "92.153%",
+        "p_correct": 0.9215256289856155,
+        "response_time": 0.17240000000596045,
+        "candidate_min": 0.9215256289856155,
+        "candidate_max": 0.9892074774178663
+      },
+      {
+        "seq": 5,
+        "question_id": "v5_level5_06",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "91.161%",
+        "p_correct": 0.9116053264080878,
+        "response_time": 0.31140000000596046,
+        "candidate_min": 0.9116053264080878,
+        "candidate_max": 0.9877292165265336
+      },
+      {
+        "seq": 6,
+        "question_id": "v5_level5_03",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "90.009%",
+        "p_correct": 0.9000941110281142,
+        "response_time": 0.5105,
+        "candidate_min": 0.9000941110281142,
+        "candidate_max": 0.9859787773571428
+      },
+      {
+        "seq": 7,
+        "question_id": "v5_level5_09",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "88.690%",
+        "p_correct": 0.8868950986958314,
+        "response_time": 0.08380000001192092,
+        "candidate_min": 0.8868950986958314,
+        "candidate_max": 0.9839237131076197
+      },
+      {
+        "seq": 8,
+        "question_id": "v5_level5_05",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "87.306%",
+        "p_correct": 0.8730579895321848,
+        "response_time": 0.11040000000596047,
+        "candidate_min": 0.8730579895321848,
+        "candidate_max": 0.9817121935510766
+      },
+      {
+        "seq": 9,
+        "question_id": "v5_level5_12",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "85.763%",
+        "p_correct": 0.857626096538182,
+        "response_time": 0.048299999982118605,
+        "candidate_min": 0.857626096538182,
+        "candidate_max": 0.9791739265683748
+      },
+      {
+        "seq": 10,
+        "question_id": "v5_level5_11",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "84.068%",
+        "p_correct": 0.8406792356400803,
+        "response_time": 0.27880000001192096,
+        "candidate_min": 0.8406792356400803,
+        "candidate_max": 0.9762950897248018
+      }
+    ]
+  },
+  {
+    "pattern": "correct-then-wrong",
+    "verification": {
+      "status": "passed",
+      "model_version": "t8-eng-0ffe1852377afb88cbc2f718096bdc22cee263b8df616366cdd00e0c6e38554a",
+      "questions": 10,
+      "max_abs_difference": 0,
+      "max_selection_ms": 1.5999999940395355
+    },
+    "responses": [
+      {
+        "seq": 1,
+        "question_id": "v5_level2_06",
+        "level": 2,
+        "expected_correct": true,
+        "displayed_probability": "93.630%",
+        "p_correct": 0.9363024972186754,
+        "response_time": 0.5,
+        "candidate_min": 0.9363024972186754,
+        "candidate_max": 0.9935554628888184
+      },
+      {
+        "seq": 2,
+        "question_id": "v5_level5_01",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "95.470%",
+        "p_correct": 0.954701948163394,
+        "response_time": 0.5174000000059604,
+        "candidate_min": 0.954701948163394,
+        "candidate_max": 0.9939578039356592
+      },
+      {
+        "seq": 3,
+        "question_id": "v5_level5_08",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "94.843%",
+        "p_correct": 0.9484276557860793,
+        "response_time": 0.46409999999403956,
+        "candidate_min": 0.9484276557860793,
+        "candidate_max": 0.9930814879808824
+      },
+      {
+        "seq": 4,
+        "question_id": "v5_level5_04",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "94.148%",
+        "p_correct": 0.9414809895769569,
+        "response_time": 0.18019999998807906,
+        "candidate_min": 0.9414809895769569,
+        "candidate_max": 0.9920994779491354
+      },
+      {
+        "seq": 5,
+        "question_id": "v5_level5_06",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "93.410%",
+        "p_correct": 0.9340965642235773,
+        "response_time": 0.3000999999940395,
+        "candidate_min": 0.9340965642235773,
+        "candidate_max": 0.9910417458238169
+      },
+      {
+        "seq": 6,
+        "question_id": "v5_level5_03",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "92.543%",
+        "p_correct": 0.9254338144647948,
+        "response_time": 0.4208000000119209,
+        "candidate_min": 0.9254338144647948,
+        "candidate_max": 0.9897823407743527
+      },
+      {
+        "seq": 7,
+        "question_id": "v5_level5_09",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "90.849%",
+        "p_correct": 0.9084878450496181,
+        "response_time": 0.11309999999403954,
+        "candidate_min": 0.9084878450496181,
+        "candidate_max": 0.9872589305687862
+      },
+      {
+        "seq": 8,
+        "question_id": "v5_level5_05",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "88.927%",
+        "p_correct": 0.8892731253650348,
+        "response_time": 0.151,
+        "candidate_min": 0.8892731253650348,
+        "candidate_max": 0.9842978343823731
+      },
+      {
+        "seq": 9,
+        "question_id": "v5_level5_12",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "86.688%",
+        "p_correct": 0.8668815158974266,
+        "response_time": 0.07709999999403953,
+        "candidate_min": 0.8668815158974266,
+        "candidate_max": 0.9807055499746266
+      },
+      {
+        "seq": 10,
+        "question_id": "v5_level5_11",
+        "level": 5,
+        "expected_correct": false,
+        "displayed_probability": "84.970%",
+        "p_correct": 0.849697165949805,
+        "response_time": 0.2857000000178814,
+        "candidate_min": 0.849697165949805,
+        "candidate_max": 0.9778391920589138
+      }
+    ]
+  },
+  {
+    "pattern": "all-correct",
+    "verification": {
+      "status": "passed",
+      "model_version": "t8-eng-0ffe1852377afb88cbc2f718096bdc22cee263b8df616366cdd00e0c6e38554a",
+      "questions": 10,
+      "max_abs_difference": 1.1102230246251565e-16,
+      "max_selection_ms": 1.5
+    },
+    "responses": [
+      {
+        "seq": 1,
+        "question_id": "v5_level2_06",
+        "level": 2,
+        "expected_correct": true,
+        "displayed_probability": "93.630%",
+        "p_correct": 0.9363024972186754,
+        "response_time": 0.5394000000059604,
+        "candidate_min": 0.9363024972186754,
+        "candidate_max": 0.9935554628888184
+      },
+      {
+        "seq": 2,
+        "question_id": "v5_level5_01",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "95.451%",
+        "p_correct": 0.9545137557252275,
+        "response_time": 0.0757000000178814,
+        "candidate_min": 0.9545137557252275,
+        "candidate_max": 0.9939316647656599
+      },
+      {
+        "seq": 3,
+        "question_id": "v5_level5_08",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "94.950%",
+        "p_correct": 0.9495014658834386,
+        "response_time": 0.477,
+        "candidate_min": 0.9495014658834386,
+        "candidate_max": 0.9932321759053712
+      },
+      {
+        "seq": 4,
+        "question_id": "v5_level5_04",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "94.226%",
+        "p_correct": 0.9422643145991597,
+        "response_time": 0.14669999998807906,
+        "candidate_min": 0.9422643145991597,
+        "candidate_max": 0.9922108386713439
+      },
+      {
+        "seq": 5,
+        "question_id": "v5_level5_06",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "93.481%",
+        "p_correct": 0.9348103729947888,
+        "response_time": 0.30069999998807906,
+        "candidate_min": 0.9348103729947888,
+        "candidate_max": 0.9911446210279519
+      },
+      {
+        "seq": 6,
+        "question_id": "v5_level5_03",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "92.607%",
+        "p_correct": 0.9260737250403931,
+        "response_time": 0.43990000000596047,
+        "candidate_min": 0.9260737250403931,
+        "candidate_max": 0.9898760676276688
+      },
+      {
+        "seq": 7,
+        "question_id": "v5_level5_09",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "91.607%",
+        "p_correct": 0.9160695841300336,
+        "response_time": 0.045900000005960465,
+        "candidate_min": 0.9160695841300336,
+        "candidate_max": 0.9883978664363381
+      },
+      {
+        "seq": 8,
+        "question_id": "v5_level5_05",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "90.544%",
+        "p_correct": 0.9054428918644402,
+        "response_time": 0.08280000001192094,
+        "candidate_min": 0.9054428918644402,
+        "candidate_max": 0.9867968960415463
+      },
+      {
+        "seq": 9,
+        "question_id": "v5_level5_12",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "89.347%",
+        "p_correct": 0.8934722471644068,
+        "response_time": 0.7219000000059604,
+        "candidate_min": 0.8934722471644068,
+        "candidate_max": 0.9849542818682656
+      },
+      {
+        "seq": 10,
+        "question_id": "v5_level5_11",
+        "level": 5,
+        "expected_correct": true,
+        "displayed_probability": "87.929%",
+        "p_correct": 0.879291643625937,
+        "response_time": 0.189,
+        "candidate_min": 0.879291643625937,
+        "candidate_max": 0.9827158705415162
+      }
+    ]
+  }
+]

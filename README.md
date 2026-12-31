@@ -297,6 +297,14 @@ python ml/scripts/prepare-final-cohort.py --real data/real/round1.json `
 
 使用保存快照重建 700 筆混合資料；研究用 SDV generator 為 [data/generator.py](data/generator.py)。生成方式、混合資料驗證及最終 Refit 見 [Data Augmentation Guide](docs/ml/DATA_AUGMENTATION_DEVELOPMENT_GUIDE.md)。
 
+**Reproduce Round 2 metrics**
+
+```powershell
+python docs/ml/round2/bootstrap_ci.py
+```
+
+使用 `round2_data.json` 與凍結模型重算 6.4 的指標，並以幼兒為單位重抽樣 2,000 次計算 95% CI。0.92 目標的門檻掃描及瀏覽器實玩摘要見 [Round 2 Analysis](docs/ml/round2/README.md)。
+
 **Verify the final model**
 
 ```powershell
@@ -315,7 +323,7 @@ Python 重載須使用可信的 v3 交付包及與 Bundle 相符的 CPython 3.13
 
 - SDV 原始生成環境未完整保存；使用保存的快照可重建混合資料，但重新生成合成資料不保證逐筆一致。
 - 歷史實驗與現行跨平台分折實作的分派可能不同；歷史核准的 Final Tuning Brier 為 0.078423，跨平台修復後核對值為 0.077801。兩者不是 Round 1 outer OOF 或 Round 2 外部驗證分數。
-- Round 2 原始資料與彙總正確率已核對，但正式分析程式未隨 repo 交付，外部 Brier、AUC、bootstrap CI 與圖表以期末報告為準，無法從目前 repo 完全獨立重現。
+- Round 2 的 Brier、AUC、正確率及 bootstrap CI 可由 [docs/ml/round2/](docs/ml/round2/) 的腳本重現；報告圖表的繪圖程式未隨 repo 交付，圖表以期末報告為準。
 - 受控資料及 Python Bundle 僅限授權使用者存取。
 
 ## 7. Documentation
