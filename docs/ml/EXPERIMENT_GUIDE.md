@@ -4,7 +4,7 @@
 
 ## 1. Experiment Overview
 
-```mermaid 
+```mermaid
 flowchart TD
     A[Experiment Config and Data] --> B[Baseline Training]
     A --> C[Nested CV Tuning]
@@ -60,11 +60,11 @@ Nested CV 在每個 Outer Train 中進行 Inner CV 調參，再以完整 Outer T
 
 ## 3. Real Data — Step-by-step Workflow
 
-本章是正式實驗操作手冊。全程只執行三次 `run-real.ps1`；中間人工選模及確認最終配置。Research 不是無條件放行：Config 表達用途，實際資料及產物決定資格。團隊先確認 [研究政策](RESEARCH_DECISIONS.md)，再使用授權的當前 R1 匯出。
+本章前半適用 Round 1 六模型比較。Step 4–6 是同一批真實資料的 v2 交付流程。重現遊戲 LR 時，完成 Step 3 後改依 [增強指南](DATA_AUGMENTATION_DEVELOPMENT_GUIDE.md) 執行專用調參與混合重訓。先確認 [研究政策](RESEARCH_DECISIONS.md) 與資料授權。
 
 ### Step 0 — 安裝環境與準備輸入
 
-從 repo 根目錄執行（Python 3.11+；驗收環境為 3.13.2）：
+從 repo 根目錄執行（Python 3.11+）。歷史 r1-01 使用 CPython 3.11.18、numpy 2.4.6、scipy 1.17.1、scikit-learn 1.8.0、joblib 1.6.0、xgboost 3.2.0。重載需匹配原始環境。
 
 ```powershell
 python -m pip install -e './ml[dev]'
@@ -78,14 +78,14 @@ New-Item -ItemType Directory -Force -Path '.\data\real','.\data\report\real' | O
 ### Step 1 — 建立本次 Config
 
 ```powershell
-$run = '.\data\report\real\r1-01'
+$run = '.\data\report\real\reproduce-01'
 New-Item -ItemType Directory -Path $run -ErrorAction Stop | Out-Null
 $config = "$run\experiment-config.json"
 Copy-Item .\ml\configs\experiment_full.json $config
 notepad $config
 ```
 
-將 `"purpose": "engineering"` 改為 `"purpose": "research"`，保留 Full training/evaluation、正式五個 outer folds。依事先討論的特徵、搜尋空間與主要指標編輯，其餘見第 4 章。每次實驗使用新 run 名稱；後續三階段不可修改已綁定 Config。
+本次重現只將 `"purpose": "engineering"` 改為 `"purpose": "research"`。保留 Full 設定、特徵、搜尋空間及五折外層／四折內層。其他新研究設定見第 4 章。後續階段保留原 Config。
 
 ```powershell
 adaptive-ml validate-experiment-config --config $config
@@ -105,12 +105,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Experiment failed' }
 
 預設 Full/formal；三階段從同一 Config 取得 purpose，明示 `-Purpose` 時須一致。系統依序 ingestion、validation、features、split、Baseline、Nested CV、比較及驗證；不會自動選模。此路徑的單獨 Evaluate 步驟標為 SKIPPED（已由 comparison 涵蓋），不是失敗。
 
-先確認 `$run\experiment\report.txt` 為 PASS 且 Nested fits 已完成。再從 Step 3 的 `comparison` 下讀取兩組 `evaluation_report.json`，核對 `support` 的幼兒／場次／作答數、`outer_fold_count=5`、`six_model_coverage=true` 與 `formal_evaluation_eligible=true`。題庫版本見資料來源的 `features/feature_report.json`。不得用 Synthetic 的 140 人或固定正誤數當作實收驗收門檻。若資料被排除或待覆核，先看資料來源 run 的 `clean/` 與 logs，團隊確認收案；若錯誤，保留原 run 並用新目錄重跑，不覆寫。
+預期 22 位、22 場、220 筆，200 對／20 錯。17 場舊版隔離。確認 `report.txt` 為 PASS，`experiment/tuned/run_report.json` 完成 1,630 次 fits。兩組 `evaluation_report.json` 應有 `outer_fold_count=5`、`six_model_coverage=true` 與 `formal_evaluation_eligible=true`。若不符，保留 `clean/` 及 logs，請團隊核對收案。
 
 ### Step 3 — 讀取報告、人工選模
 
+查看已保存的結果時，從根目錄執行下列指令。若剛完成 Step 2，沿用原本的 `$run`，略過第一行。歷史 run 使用 sklearn GroupKFold，現行新分組使用 PortableGroupKFold-v1。
+
 ```powershell
-$comparison = "$run\experiment\experiment\comparison"
+$run = 'data/report/real/r1-01'
+$comparison = "$run/experiment/experiment/comparison"
 Invoke-Item "$comparison\baseline\report\index.html"
 Invoke-Item "$comparison\tuned\report\index.html"
 ```
@@ -124,6 +127,8 @@ Invoke-Item "$comparison\tuned\report\index.html"
 | `paired_bootstrap_intervals.csv` | 幼兒層級配對 95% CI |
 | `fold_settings.jsonl` | 各折勝出特徵及超參數 |
 | `search_cost.json` | 搜尋次數與耗時 |
+| `../tuned/<model>/fold_<id>/search.jsonl` | 可調模型各外折候選搜尋 |
+| `../../models-full/<model>/oof_predictions.jsonl`、`../tuned/<model>/oof_predictions.jsonl` | 受控逐筆外折預測 |
 
 | Metric | 解讀 | 方向 |
 |---|---|---|
@@ -136,7 +141,7 @@ Invoke-Item "$comparison\tuned\report\index.html"
 
 `delta = tuned − baseline`：Brier、Log Loss、ECE 負值代表改善；AUC、Accuracy 正值代表改善。CI 包含 0 時，證據不足以明確判定方向；區間條件於既有 OOF，不涵蓋全部重訓變異。Sequential 使用每題之前的歷史；Cold-start 以固定 k=0/3/5 筆歷史預測共同 Q6–Q10。依預先討論的準則、校準、冷啟動及部署成本共同選模。Outer CV 評估各模型程序；依外折結果選出的模型仍有選擇偏差，獨立 Round 2 才能提供外部驗證。
 
-交給研究報告負責人的是經檢查、去除逐筆或個人資料的彙總表、圖、Config、資料品質摘要與選模紀錄；完整 comparison 證據留在受控 run。模型 ID 見第 4.1 節。
+Git 保存完整歷史 `r1-01`，包括逐筆預測及分折。先確認 [資料存取範圍](AUDIT_REPORT.md)，再使用授權工作副本。模型 ID 見第 4.1 節。
 
 ### Step 4 — FinalTuning（第二次 Script）
 
@@ -187,7 +192,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Delivery failed' }
 ```text
 data/
 ├── real/round1.json                         # 授權原始資料，受控保存
-└── report/real/r1-01/
+└── report/real/reproduce-01/
     ├── experiment-config.json
     ├── experiment/                          # 保留整個階段，不只 HTML
     │   ├── report.txt
@@ -218,7 +223,7 @@ data/
 - Training → Report：經檢查的彙總報告、Config、資料品質摘要、方法及選模理由。不要無條件分享含 child/session ID 的逐筆 OOF、分折或原始資料。
 - Freeze → Inference：完整 Bundle、配對 vectors、可信 refit receipt、題庫 JSON/版本及交付報告，不需提供原始作答資料。
 
-**跨電腦交接。** 單靠 Git clone 無法接續 FinalTuning 或 Delivery。兩個 Real 目錄只追蹤 .gitkeep。用團隊授權的受控管道交接完整 run（含 logs、Config 及重用的 Baseline），以封裝檔保留原始 bytes，避免 Git 的 CRLF 轉換破壞 SHA-256。接收端使用相同程式版本、bank/plans、Python 與套件版本。Report 和 Inference 角色只需上列各自的交付物。
+**跨電腦交接。** 授權環境可讀取 Git 中的 `r1-01`。完整重載與續跑使用原始位元組的工作副本，核對 Config、bank/plans、Python 及套件版本。若另有封存，解壓至獨立目錄。
 
 原機續跑可直接用 Step 4–6。現有腳本用 `experiment-inputs.json` 的絕對 `data_root` 尋找 T4。換機時若路徑不同，最小調整是保留原件，在**受控的工作副本**中只更新這個定位欄位；其他證據及 receipt 保持原始 bytes。一般 run 的新資料根是接收端的 `$run\experiment`；曾用 `-BaselineRun` 時則是交接的 Baseline 根。以下在接收端設定好 `$run`、`$config` 後、Step 4 或 6 前執行：
 
@@ -237,7 +242,7 @@ $binding.data_root = $dataRoot
 
 FinalTuning 與 Delivery 仍會檢查 Config、資料與 comparison 的語意指紋和檔案雜湊，Delivery 另核對 final 及人工確認。實際跨機器的完整續跑尚待驗收。
 
-這兩個目錄的資料內容皆由 Git 忽略。正式 run 在研究及交接完成前完整保留；Automatic/Synthetic 測試產物可在記錄驗收摘要、保留所需工程 Bundle 及配對向量後刪除。勿刪除其他 run 仍引用的資料。真實資料及備份依團隊同意的保存期限、存取權限及刪除政策處理。詳見 [ML README](../../ml/README.md) 及 [Inference Integration Guide](INFERENCE_INTEGRATION_GUIDE.md)。
+保留原件與完整 run。歷史配對 CSV 有兩份須依原始換行核對，勿直接修改 Git 中的檔案。詳見 [稽核報告](AUDIT_REPORT.md) 及 [Inference Integration Guide](INFERENCE_INTEGRATION_GUIDE.md)。
 
 ## 4. Experiment Configuration
 

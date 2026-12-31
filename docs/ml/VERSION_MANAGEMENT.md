@@ -79,4 +79,4 @@ Checkpoint D 沿用兩份 `t7-config-v1` 設定範本及 A–C 的既有 `t7-art
 ## T10 及 Bundle 交付版本
 
 `t10-experiment-v1`接受 engineering / research；Config 指紋不授予資料資格。`t8-engineering-bundle-v2` 及 `t8-eng-` 為歷史格式識別，實際用途依已驗 manifest 的 purpose 與資格欄位判斷。每次正式 run 保留原 Config、證據及 receipt；不可自行改寫已綁定檔案。交付時一併提供配對題庫、完整 Bundle、vectors 與可信版本紀錄。跨電腦續跑限制見 Experiment Guide。
-  
+本次遊戲使用 `game-logistic-regression-v1`，對應 `t8-engineering-bundle-v3` 與 `t9-cross-language-v2`。以 `web/tests/fixtures/final-lr/delivery-receipt.json` 核對版本與原始 bytes，以 `vectors.json` 核對 m2-v1 欄序和題庫指紋。現行題庫與 plans 均為 prototype-0.5.0。歷史外折的 sklearn 分組保留原始指紋，新分組另行記錄。

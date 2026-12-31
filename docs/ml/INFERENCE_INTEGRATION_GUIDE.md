@@ -2,7 +2,7 @@
 
 本指南供遊戲端開發者使用：輸入幼兒月齡、同場答前歷史與候選題目，取得各題答對機率，再依遊戲的適性選題政策決定下一題。
 
-Python 推論 API、CLI 與測試向量已完成；TypeScript 移植、HTTP 服務（若採用）及遊戲選題整合尚待實作。**不必等待真實資料，也不必重新訓練模型。**
+遊戲使用 [凍結 LR](FINAL_MODEL_HANDOFF.md) 及瀏覽器端 TypeScript 推論。直接重播可在根目錄執行 `npm run replay:lr --prefix web`。Python 使用者請選 Step 2 的 D，使用已驗證的受控交付包。
 
 ## 1. Step-by-step Integration
 
@@ -17,13 +17,14 @@ T8 負責凍結並匯出模型，T9 負責載入、推論及生成跨語言測�
 | Test Vectors JSON | 驗證特徵、推論結果及跨語言一致性 |
 | `content/question_bank.json` | 必須與模型訓練時的題庫配對 |
 
-開發期間可向負責人取得已驗收的 Synthetic 工程產物。正式資料完成交付後才換成 Research Bundle。三種來源擇一，不混用：
+依來源選擇一組配對產物。遊戲用 v3，其他版本供歷史實驗及工程驗證。
 
 | 來源 | Bundle（相對 run 根目錄） | Receipt | Vectors |
 |---|---|---|---|
 | Synthetic v1 Full（六模型） | `engineering-bundle-full/` | `logs/Refit-full.log` | `inference-vectors-full.json` |
 | Synthetic v2（核准模型子集） | `experiment/v2-bundle/` | `logs/Approved-Refit.log` | `experiment/v2-vectors.json` |
-| Real v2（正式模型子集） | `delivery/v2-bundle/` | `delivery/logs/Approved-Refit.log` | `delivery/v2-vectors.json` |
+| Real v2（歷史交付） | `delivery/v2-bundle/` | `delivery/logs/Approved-Refit.log` | `delivery/v2-vectors.json` |
+| 遊戲 LR v3 | `bundle/` | `delivery-receipt.json` | `vectors.json` |
 
 Bundle 必須完整保留：
 
@@ -37,11 +38,11 @@ Bundle 必須完整保留：
 └── models/
 ```
 
-Git 提供程式、題庫及舊版範例向量。新 clone 需要向交付人取得 Bundle、receipt 和配對 vectors，只有無法取得時才使用第 2 節重建。不需要原始幼兒資料、clean、features、fold models 或完整實驗報告。模型及資料須依團隊授權分享；只信任來源已確認的本機 Bundle，Joblib 可能執行任意程式碼，SHA-256 不能取代來源信任。
+Git 提供遊戲 JSON、題庫、receipt 與向量。Python 重載需另取得可信的 `final-lr-handoff.zip`。推論無須原始作答或折模型。只載入來源已確認的本機 Bundle，Joblib 可能執行任意程式碼，SHA-256 不能取代來源信任。
 
 ### Step 2 — 設定環境與模型路徑
 
-以下 PowerShell 指令一律在 repo 根目錄 `AdaptiveLearning/` 執行。Python 參考環境如下；須使用 manifest 所列的 Python 實作及完整版本（含 patch），以及所選 Bundle 全部模型記錄的套件版本。
+以下 PowerShell 指令在 repo 根目錄執行。使用 manifest 所列的 Python 實作及完整版本與模型依賴。以下安裝範例適用於對應的工程環境，遊戲 v3 依 [模型交接](FINAL_MODEL_HANDOFF.md) 安裝指定版本。
 
 ```powershell
 python --version
@@ -50,7 +51,7 @@ python -m pip check
 Get-Command adaptive-ml
 ```
 
-已安裝且版本一致者可跳過安裝。若使用另行交付的題庫，將下文的 `content/question_bank.json` 換成該檔，並在三個 Bundle／推論 CLI 指令中傳入 `--bank <題庫路徑>`。以下三組路徑**只執行其中一組**，若收到另行存放的產物，直接替換各路徑即可。
+已安裝且版本一致者可跳過安裝。若使用另行交付的題庫，將下文的 `content/question_bank.json` 換成該檔，並在三個 Bundle／推論 CLI 指令中傳入 `--bank <題庫路徑>`。以下四組路徑**只執行其中一組**，若收到另行存放的產物，直接替換各路徑即可。
 
 **A. Synthetic v1（六模型參考）**
 
@@ -70,13 +71,26 @@ $receipt = "$run/logs/Approved-Refit.log"
 $vectors = "$run/experiment/v2-vectors.json"
 ```
 
-**C. Real v2（正式交付後才使用）**
+**C. Real v2（歷史交付）**
+
+本機 `data/report/real/r1-01/delivery/` 包含 v2 LR 與 Static XGBoost。使用完整授權副本，確認含 `v2-bundle/refit_config.json` 且環境與 manifest 相符。遊戲版本請選 D。
 
 ```powershell
 $run = Read-Host '輸入包含 delivery 的已交付 Real run 根目錄'
 $env:T9_BUNDLE = "$run/delivery/v2-bundle"
 $receipt = "$run/delivery/logs/Approved-Refit.log"
 $vectors = "$run/delivery/v2-vectors.json"
+```
+
+**D. 遊戲 LR v3（混合資料重訓）**
+
+依 [模型交接](FINAL_MODEL_HANDOFF.md) 安裝匹配環境並核對交付包。以下為本機位置，若另行解壓請替換 `$run`。
+
+```powershell
+$run = 'data/report/real/final-lr-delivery-20261212-01'
+$env:T9_BUNDLE = "$run/bundle"
+$receipt = "$run/delivery-receipt.json"
+$vectors = "$run/vectors.json"
 ```
 
 若收到的是單獨打包的三個產物，將上述變數直接設為本機對應位置。完成任一組設定後，執行共同檢查：
@@ -314,7 +328,7 @@ python inference_example.py
 3. v2 表格模型再比對 `cases.<case>.inputs_by_model[model_id]`，確認實際投影、順序與 null。Mean／IRT 不使用表格投影。
 4. 比對 `cases.<case>.expected_by_model[model_id]` 的所有候選題機率及適用的 IRT θ、SE，使用下列容許誤差。核對模型版本、題庫及候選順序。
 
-v1 Full 六模型、三種情境、每種五候選，共 90 筆預測；v2 按實際交付模型集合驗證。
+v1 Full 六模型、三種情境、每種五候選，共 90 筆預測。v2 按交付模型集合驗證，遊戲 v3 單一 LR 共 15 筆。
 
 **數值比對門檻**
 
@@ -408,10 +422,10 @@ python ml/scripts/generate-inference-vectors.py --bundle "$env:T9_BUNDLE" --bank
 | Item | Contract / Version |
 |---|---|
 | Inference | `t9-inference-v1` |
-| Bundle | `t8-engineering-bundle-v1` / `t8-engineering-bundle-v2`（v2 支援合格 Real Research） |
+| Bundle | `t8-engineering-bundle-v1` / `t8-engineering-bundle-v2` / `t8-engineering-bundle-v3`（混合 LR） |
 | Test Vectors | `t9-cross-language-v1` / `t9-cross-language-v2` |
 | Feature Schema | `m2-v1` |
 | Current Question Bank | `prototype-0.5.0` |
-| Reference Python | CPython 3.13.2 |
+| Reference Python | 依交付 manifest 選擇。遊戲 v3 為 CPython 3.13.7 |
 
 實際 model_version、runtime、題庫與模型集合以同一次可信交付為準；不固定使用歷史版本雜湊。

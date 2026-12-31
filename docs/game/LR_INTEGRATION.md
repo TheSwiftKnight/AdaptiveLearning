@@ -12,17 +12,15 @@
 - 模型 SHA-256：`3c3ff2deb7fbf1d632796ce0bc70e6174cdeff80a089cc268531a9510de0f2c7`
 - 題庫：`prototype-0.5.0`；交付 receipt 與配對 vectors 存於 `web/tests/fixtures/final-lr/`。
 - 政策：`lr-target-v2`，預設 `target_probability=0.92`；每題記錄真正選題當下的 `p_predicted`，不記錄 mock θ／SE。
-- 完整 ZIP 已匯入本機 `data/report/real/final-lr-delivery-20261212-01/`，此目錄依原規則不進 Git；既有題庫及 Python 程式沒有被覆蓋。
+- 完整套件由團隊受控交付，詳見 [模型交接](../ml/FINAL_MODEL_HANDOFF.md)。
 
 每次選題使用月齡、候選題資訊與同場已完成正式題的歷史。空歷史以模型內補值參數處理；數值 0 不會被當作缺值。排除 A 的保留題組與同幼兒已曝光題目後，預測全部候選題，選 `abs(p-0.92)` 最小者；距離差小於 1e-12 同分隨機。即使全部高於或低於 92%，仍選最近者。LR 同時使用題型等特徵，預測未必隨關卡單調變化；不應要求每次答錯必降一關或答對必升一關。
 
 ## 一起試玩：看得到選題依據
 
-以下 PowerShell 從 repo 根目錄執行。目前電腦已備妥 gitignored 的可攜式 Node 24.12；其他電腦可使用既有 Node 24.12+，先執行 `npm.cmd ci --prefix web`。不要把 `node_modules` 或 `.tools` 加入 Git。
+以下從 repo 根目錄執行。先安裝 Node 24.12+，執行 `npm.cmd ci --prefix web`。
 
 ```powershell
-# 只影響這個終端，不更改系統 Node。
-$env:Path = (Resolve-Path '.tools/node_modules/node/bin').Path + ';' + $env:Path
 node --version  # 預期 v24.12.0
 Set-Location web
 node scripts/preview-e2e.mjs
@@ -30,7 +28,7 @@ node scripts/preview-e2e.mjs
 
 開啟 **http://127.0.0.1:4173/test?inspect=1**。這是建置後網站；此預覽以 demo Emulator 設定建置，沒有 Google Sheet 網址。測試版不寫入資料庫，單純試玩不需先啟動 Emulator。4173 必須未被其他服務占用。
 
-1. 點「進入測試版」，選施測者、年齡，例如 5 歲 0 個月。
+1. 進入測試版，選年齡，例如 5 歲 0 個月。
 2. 選 Round 2、B→A，開始教學與練習；練習不計入模型歷史。
 3. 第一題下方的「LR 整合檢查」應顯示完整模型版本、SHA-256 核對成功、目標 92%、歷史 0 題。
 4. 查看候選表：綠色列是這次選中的題目，其距離目標應為最小值；同分可選其中任一題。展開特徵可看到 15 個答前欄位。
@@ -48,7 +46,7 @@ node scripts/preview-e2e.mjs
 在 `web/`，把路徑換成你剛下載的檔案：
 
 ```powershell
-node scripts/verify-lr-evidence.mjs 'C:\Users\user\Downloads\lr-test-實際檔名.json'
+node scripts/verify-lr-evidence.mjs (Read-Host '輸入下載的證據檔案路徑')
 ```
 
 預期 `status: passed`、`questions: 10`、`max_abs_difference <= 1e-12`。驗證器重新核對模型／題庫、重建每題合法候選池及答前特徵，重新計算每個機率，並檢查實際選題距離最小、作答正誤及記錄機率一致。下載 JSON 本身可被人修改；這是可重算的工程證據，不是防偽簽章。
@@ -71,13 +69,13 @@ npm.cmd test
 firebase.cmd emulators:start --project demo-shape-hunt --only database
 ```
 
-第二個終端，先依前文切換 Node 24，進入 `web/`：
+第二個終端進入 `web/` 後執行：
 
 ```powershell
 npm.cmd run test:e2e
 ```
 
-預設使用已安裝的 Chrome；若使用 Edge：`$env:PLAYWRIGHT_CHANNEL='msedge'`。測試自行建置及開啟 4173 預覽；先停止手動預覽服務。第一次執行 Emulator 可能下載 JAR；此電腦既有 Firebase CLI 14.1.0／Java 17 可啟動 RTDB Emulator，若更新 CLI，仍依根 README 準備 Java 21+。
+預設使用 Chrome。使用 Edge 時設 `$env:PLAYWRIGHT_CHANNEL="msedge"`。測試自行建置及開啟 4173 預覽，先停止手動預覽服務。第一次執行 Emulator 可能下載 JAR，請備妥 Java 21+。
 
 瀏覽器測試不模擬 Audio、不跳過真實音檔 ended 事件，使用平板大小視窗，涵蓋：
 
@@ -109,7 +107,7 @@ Emulator 已啟動時，可另外執行 `node tests/firebase.integration.ts`，�
 在 repo 根目錄驗證剛下載的證據（替換實際檔名）：
 
 ```powershell
-.\.tools\node_modules\node\bin\node.exe web/scripts/verify-lr-evidence.mjs 'C:\Users\user\Downloads\lr-test-實際檔名.json'
+node web/scripts/verify-lr-evidence.mjs (Read-Host '輸入下載的證據檔案路徑')
 ```
 
 「模型接線、跨語言數值一致、本機端到端及使用者操作驗收」通過後，可將工程整合交付給組員 review，附上本指南、最新驗收摘要與下載證據。repo 規則要求以 PR 合回 main 且至少一位組員 review；目前尚未 commit、push、merge 或部署。若工作範圍包含正式施測可用，還要完成相同版本的部署、正式 Round 2 入口開放及實際平板驗收。

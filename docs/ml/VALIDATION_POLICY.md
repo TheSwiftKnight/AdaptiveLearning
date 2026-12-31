@@ -1,6 +1,6 @@
 # m1-v2 作答驗證政策
 
-適用於本機 `adaptive-ml ingest` 與 `validate`。本頁描述目前執行行為；題庫釋出流程見[版本保存規範](VERSION_MANAGEMENT.md)，本次交付的彙總見[最終驗收紀錄](DEVELOPMENT_PROGRESS.md#m11-最終驗收)。
+適用於本機 `adaptive-ml ingest` 與 `validate`。版本見 [版本保存規範](VERSION_MANAGEMENT.md)，本次交付見 [調參報告](FINAL_TUNING_REPORT.md)。
 
 ## m1-v1 與 m1-v2
 
@@ -136,4 +136,6 @@ eligible_formal_round1 = eligible_round1 and source_kind == "real"
 
 ## 正式實驗交接
 
-本政策的 valid／eligible 標記僅說明已納入場次，不能證明完整收案。Research Config 仍須由實際 T4/T5 資格與正式切分通過後方可進行研究比較。保留原始授權匯出、清理摘要及完整正式 run 於受控位置；不得提交真實資料、逐筆作答或可連結幼兒的識別資訊至 Git。研究報告優先使用彙總數據。
+本政策的 valid／eligible 標記只說明已納入場次。Research Config 仍須通過 T4/T5 及正式切分。保留授權原始匯出、清理摘要及完整 run 於受控空間。
+
+本批 Round 1 讀取 39 場，22 場符合當前版，17 場以 unknown_bank_version 隔離。混合快照另以 synthetic 驗證，70 場皆有效，39 場有 round1_plan_mismatch 警示。Round 2 診斷另依 [離線指南](../game/LR_DIAGNOSTICS.md) 拆分與查核。

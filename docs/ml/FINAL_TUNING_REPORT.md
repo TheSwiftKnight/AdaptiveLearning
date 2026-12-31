@@ -20,11 +20,26 @@
 
 C 控制對係數大小的限制，C 越小限制越強。本次 C=0.1 的 Brier 與 Log Loss 都是八組設定中最低，因此採用這組設定。
 
+### Round 1 六模型比較
+
+以下為 [r1-01](../../data/report/real/r1-01/experiment/experiment/comparison/) 外折逐題預測的彙總。22 位幼兒共 220 筆，五個共用 outer folds，四個 inner folds，seed 42。Nested CV 完成 1,600 次內折訓練及 30 次外折重訓。每關平均與 IRT 使用固定設定。
+
+| 模型 | Baseline Brier | Tuned Brier | Tuned − Baseline 的 95% CI |
+|---|---:|---:|---:|
+| Per-level Mean | 0.080852 | 0.080852 | [0, 0] |
+| Per-level IRT | 0.077630 | 0.077630 | [0, 0] |
+| Logistic Regression | 0.084585 | 0.078193 | [−0.018016, 0.000630] |
+| Random Forest | 0.080717 | 0.080320 | [−0.001927, 0.001331] |
+| Static XGBoost | 0.079454 | 0.081654 | [−0.004133, 0.009073] |
+| Optimized XGBoost | 0.081100 | 0.085459 | [−0.000704, 0.011067] |
+
+從 `experiment/experiment/comparison/` 的 `paired_comparisons.csv` 和 `paired_bootstrap_intervals.csv` 取 sequential、pooled、brier_score。區間以幼兒為單位重抽 1,000 次，條件於既有 OOF。LR 的區間含零。0.077801 是全資料調參值。Round 2 結果以待加入的期末報告為準。
+
 ## 調參方法與八組結果
 
 把幼兒分成四組，輪流用三組訓練、一組驗證；訓練組各自計算補值與標準化參數，驗證組用這些參數預測。
 
-下表為分組重現性修復後的最新調參結果，將四組驗證資料的預測合併計算，用來比較八組參數。Brier 與 Log Loss 越低越好。最後一欄呈現四組 Brier 的樣本標準差。
+下表為四組驗證預測合併後的八組參數比較。Brier 與 Log Loss 越低越好。最後一欄呈現四組 Brier 的樣本標準差。數值已與 [LR 搜尋紀錄](../../data/report/real/r1-01/final-tuning/final/logistic_regression.jsonl) 核對。
 
 | C | class_weight | Brier ↓ | Log Loss ↓ | 四組 Brier 標準差 |
 |---:|---|---:|---:|---:|
@@ -53,23 +68,19 @@ C 控制對係數大小的限制，C 越小限制越強。本次 C=0.1 的 Brier
 | 最後模型 JSON 比對 | 700 筆預測與 sklearn 相符，最大差 2.22e-16 |
 | JavaScript 比對 | 15 筆參考向量最大差 0；另以全部 700 筆特徵比對，最大差 2.22e-16 |
 
-初次 macOS 調參 Brier 為 0.078423。修復同筆數幼兒的分派順序後，Brier 為 **0.077801**，與原 Windows 結果一致；再次完整重跑 32 次訓練，分組、候選結果及最終結果檔相同。三次都選出 C=0.1、class_weight=null，交付模型沿用設定。
+交付包 `approval.json` 綁定初次 macOS 調參（Brier 0.078423、Log Loss 0.278735）。修復同筆數幼兒的分派順序後，`verification-summary.json` 記錄 Brier 0.077801，與原 Windows 結果一致。三者均選出 C=0.1、class_weight=null，凍結模型及原核准紀錄沿用原版。
 
 ## 測試結果
-
-修復與驗收紀錄保存在 `data/report/real/portable-split-check-20261212-01/`，包含完整回歸、Full 訓練與比較、兩次真實資料調參及模型核對結果。
+本次交付驗證通過 Bundle 重載及遊戲 JSON 逐欄核對。15 筆向量預測最大差 0，700 筆 sklearn 與 JSON 機率最大差 2.22e-16。以下另列歷史驗收。
 
 另外以 140 個模擬個案完成六模型 Full 訓練、**1,630／1,630 次 Nested CV 訓練**及模型重載，並完成完整逐題與固定前三題／前五題歷史的比較，產出 168 筆配對信賴區間。新分組重現原本 140 人驗收的幼兒分派；分組檔另外記錄新的實作版本。
 
-| 剩餘平台補測 | 內容 |
-|---|---|
-| 15 項 PowerShell 測試 | 驗收腳本的清理範圍、路徑保護與輸出保留；本機缺少 PowerShell，且無法連線下載，待具備 PowerShell 的環境補跑。 |
-| 1 項 Windows 測試 | 檔案被暫時鎖定後的診斷輸出，待 Windows 補跑。 |
+另於 Windows 補跑 15 項清理防護及 1 項暫時鎖檔測試，16 項皆通過。詳見 [進度](DEVELOPMENT_PROGRESS.md)。
 
 
 ## 交付檔案與使用方式
 
-交付目錄：`data/report/real/final-lr-delivery-20261212-01/`。
+`final-lr-handoff.zip` 已核對並將必要檔案放在受控目錄 `data/report/real/final-lr-delivery-20261212-01/`。歷史 `r1-01/delivery/` 保存 v2 交付。
 
 | 檔案 | 用途 |
 |---|---|
@@ -81,6 +92,6 @@ C 控制對係數大小的限制，C 越小限制越強。本次 C=0.1 的 Brier
 
 v3 Bundle 分別記錄 22 位的調參證據及 70 個案的訓練資料，並核對原始真實資料完整保留。程式中的 engineering 標記表示這份模型的訓練包含模擬資料。Round 2 新幼兒將提供實際使用時的預測表現。
 
-遊戲串接與交付套件見 [最終模型交接說明](FINAL_MODEL_HANDOFF.md)。最新調參紀錄保存在 `data/report/real/portable-split-check-20261212-01/final-portable/`，包含八組搜尋結果與四組幼兒分派。原始調參、核准及交付紀錄保留於 `data/report/real/final-lr-20261212-01/` 與交付目錄。
+[最終模型交接說明](FINAL_MODEL_HANDOFF.md) 列出重載方式。歷史 `r1-01`、v3 核准及跨平台核對各有不同調參指紋。v3 核准與 receipt 一致。混合資料的逐筆特徵、schema 和資料指紋均相符，本機重建的 `feature_report.json` 原始雜湊有差異，因此僅確認上述資料及推論一致性。
 
 本次 Python 環境：3.13.7；numpy 2.4.6、scipy 1.17.1、scikit-learn 1.8.0、joblib 1.6.0、xgboost 3.2.0。
